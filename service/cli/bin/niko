@@ -49,6 +49,7 @@ Cloudflare tunnel:
   tunnel start         Start the tunnel service
   tunnel status        Show tunnel, token and service status
   tunnel restart       Restart the tunnel service
+  tunnel test [url]    Check the site and APIs answer locally and through the tunnel
 EOF
 }
 
@@ -69,6 +70,8 @@ Usage: niko tunnel <command>
   start      Start the tunnel service
   status     Show tunnel, token and service status
   restart    Restart the tunnel service
+  test       Check the site and APIs locally and through the tunnel URL
+             (uses PUBLIC_URL from .env unless a URL is given)
 EOF
 }
 
@@ -556,12 +559,18 @@ ensure_cloudflared() {
     install_cloudflared
 }
 
+# Read one KEY=value from the bot's .env, unquoted and without whitespace.
+env_value() {
+    local key="$1" value=""
+    [ -f "$NIKO_ENV_FILE" ] || return 0
+    value="$(sed -n "s/^[[:space:]]*$key[[:space:]]*=[[:space:]]*//p" "$NIKO_ENV_FILE" | tail -n 1)"
+    value="$(printf '%s' "$value" | tr -d '\r' | tr -d '"' | tr -d "'" | tr -d '[:space:]')"
+    printf '%s\n' "$value"
+}
+
 bot_port() {
-    local port=""
-    if [ -f "$NIKO_ENV_FILE" ]; then
-        port="$(sed -n 's/^[[:space:]]*PORT[[:space:]]*=[[:space:]]*//p' "$NIKO_ENV_FILE" | tail -n 1)"
-        port="$(printf '%s' "$port" | tr -d '\r' | tr -d '"' | tr -d "'" | tr -d '[:space:]')"
-    fi
+    local port
+    port="$(env_value PORT)"
     case "$port" in
         ""|*[!0-9]*) port="$TUNNEL_DEFAULT_PORT" ;;
     esac
@@ -737,15 +746,157 @@ cmd_tunnel_restart() {
     echo "Restarted $TUNNEL_SERVICE."
 }
 
+# --------------------------------------------------------------------------
+# Tunnel checks
+# --------------------------------------------------------------------------
+
+TEST_TIMEOUT=15
+TEST_TOTAL=0
+TEST_FAILED=0
+
+record() { # record <ok|fail> <label> <detail>
+    TEST_TOTAL=$((TEST_TOTAL + 1))
+    if [ "$1" = "ok" ]; then
+        printf '    ok    %-7s %s\n' "$2" "$3"
+    else
+        TEST_FAILED=$((TEST_FAILED + 1))
+        printf '    FAIL  %-7s %s\n' "$2" "$3"
+    fi
+}
+
+# Fetch a URL into a file and leave the status, type and any curl error behind.
+# A refused connection, unknown host or TLS failure leaves HTTP_CODE at 000 and
+# HTTP_ERR with curl's own message, so the report can say what went wrong.
+http_get() { # http_get <url> <body-file>
+    local out
+    HTTP_ERR=""
+    out="$(curl -sS -L --max-redirs 5 --max-time "$TEST_TIMEOUT" -o "$2" -w '%{http_code} %{content_type}' "$1" 2>"$TEST_ERR")" || true
+    HTTP_ERR="$(tr -d '\n' <"$TEST_ERR" 2>/dev/null || true)"
+    HTTP_CODE="${out%% *}"
+    HTTP_TYPE="${out#* }"
+    [ -n "$HTTP_CODE" ] || HTTP_CODE=000
+}
+
+http_detail() {
+    local detail="HTTP $HTTP_CODE"
+    [ -n "$HTTP_TYPE" ] && detail="$detail $HTTP_TYPE"
+    [ -n "$HTTP_ERR" ] && detail="$detail: $HTTP_ERR"
+    printf '%s' "$detail"
+}
+
+# The website, the dashboard API and the supervisor all answer on the same
+# origin, so each base is checked for the three separately: a tunnel that
+# reaches a stale or unrelated origin still has to answer /api/health as this
+# API ("niko-api"), not anything that happens to return 200.
+test_base() { # test_base <base-url>
+    local base="$1" needle="niko-api"
+
+    http_get "$base/" "$TEST_BODY"
+    if [ "$HTTP_CODE" = "200" ]; then
+        case "$HTTP_TYPE" in
+            text/html*)
+                # The built dashboard is the SPA that links this manifest; a
+                # tunnel error or another service's page does not.
+                if grep -q 'manifest.webmanifest' "$TEST_BODY" 2>/dev/null; then
+                    record ok website "GET / -> 200 $HTTP_TYPE (Niko dashboard)"
+                else
+                    record fail website "GET / -> 200 $HTTP_TYPE but not the Niko dashboard"
+                fi
+                ;;
+            *)
+                record fail website "GET / -> 200 but '$HTTP_TYPE', not the website HTML"
+                ;;
+        esac
+    else
+        record fail website "GET / -> $(http_detail)"
+    fi
+
+    http_get "$base/api/health" "$TEST_BODY"
+    if [ "$HTTP_CODE" = "200" ] && grep -q "\"$needle\"" "$TEST_BODY" 2>/dev/null; then
+        record ok api "GET /api/health -> 200, served by $needle"
+    elif [ "$HTTP_CODE" = "200" ]; then
+        record fail api "GET /api/health -> 200 but not Niko's API (wrong origin?) $(head -c 120 "$TEST_BODY" 2>/dev/null)"
+    else
+        record fail api "GET /api/health -> $(http_detail)"
+    fi
+
+    http_get "$base/health" "$TEST_BODY"
+    if [ "$HTTP_CODE" = "200" ] && grep -q '"status"' "$TEST_BODY" 2>/dev/null; then
+        record ok health "GET /health -> 200, answered by the supervisor"
+    elif [ "$HTTP_CODE" = "200" ]; then
+        record fail health "GET /health -> 200 but not the supervisor's JSON $(head -c 120 "$TEST_BODY" 2>/dev/null)"
+    else
+        record fail health "GET /health -> $(http_detail)"
+    fi
+}
+
+cmd_tunnel_test() {
+    local port local_base public
+
+    command -v curl >/dev/null 2>&1 || fail "curl is required for 'niko tunnel test'"
+    tunnel_paths
+
+    port="$(bot_port)"
+    local_base="http://127.0.0.1:$port"
+
+    public="${1:-}"
+    [ -n "$public" ] || public="$(env_value PUBLIC_URL)"
+    case "$public" in
+        "") ;;
+        http://*|https://*) ;;
+        *) public="https://$public" ;;
+    esac
+    public="${public%/}"
+
+    TEST_BODY="$(mktemp)"
+    TEST_ERR="$(mktemp)"
+    trap 'rm -f "$TEST_BODY" "$TEST_ERR"' EXIT
+
+    echo "==> Local  $local_base"
+    test_base "$local_base"
+
+    echo
+    if [ -z "$public" ]; then
+        echo "==> Public not configured"
+        record fail public "set PUBLIC_URL in $NIKO_ENV_FILE, or pass the tunnel URL: niko tunnel test <url>"
+    else
+        echo "==> Public $public"
+        test_base "$public"
+    fi
+
+    echo
+    if [ "$TEST_FAILED" -eq 0 ]; then
+        echo "All $TEST_TOTAL checks passed: the website and its APIs answer locally and through the tunnel."
+        return 0
+    fi
+
+    echo "$((TEST_TOTAL - TEST_FAILED))/$TEST_TOTAL checks passed."
+    echo "Hints:" >&2
+    echo "  * the local checks use http://127.0.0.1:$port; if they failed the bot is not serving it: niko service status (or niko start)" >&2
+    if [ -z "$public" ]; then
+        echo "  * no public URL to test: set PUBLIC_URL in $NIKO_ENV_FILE or pass the tunnel URL" >&2
+    elif [ "$TUNNEL_SCOPE" = "none" ]; then
+        echo "  * no cloudflared service here: start 'niko tunnel dev' and pass the URL it prints" >&2
+    else
+        echo "  * check 'niko tunnel status' and that the tunnel's public hostname points at http://localhost:$port" >&2
+        echo "    (a public 302/401/403 usually means Cloudflare Access or a login redirect)" >&2
+    fi
+    echo "  * a new public hostname can take a minute to resolve; PUBLIC_URL must match the tunnel host" >&2
+    return 1
+}
+
 cmd_tunnel() {
-    case "${1:-}" in
+    local command="${1:-}"
+    shift || true
+    case "$command" in
         setup) cmd_tunnel_setup ;;
         dev) cmd_tunnel_dev ;;
         start) cmd_tunnel_start ;;
         status) cmd_tunnel_status ;;
         restart) cmd_tunnel_restart ;;
+        test) cmd_tunnel_test "${1:-}" ;;
         ""|help|-h|--help) usage_tunnel ;;
-        *) fail "unknown tunnel command '$1' (try: niko help)" ;;
+        *) fail "unknown tunnel command '$command' (try: niko help)" ;;
     esac
 }
 
@@ -756,7 +907,7 @@ case "${1:-}" in
     "") usage >&2; exit 1 ;;
     start) cmd_start ;;
     edit-env) cmd_edit_env ;;
-    service) shift; cmd_service "${1:-}" ;;
-    tunnel) shift; cmd_tunnel "${1:-}" ;;
+    service) shift; cmd_service "$@" ;;
+    tunnel) shift; cmd_tunnel "$@" ;;
     *) usage >&2; exit 1 ;;
 esac
