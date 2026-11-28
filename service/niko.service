@@ -1,0 +1,16 @@
+[Unit]
+Description=Niko Background Service
+# After=network.target
+
+[Service]
+Type=simple
+User=sorenthedev
+WorkingDirectory=/home/sorenthedev/Niko
+Environment="PYTHONUNBUFFERED=1"
+ExecStart=python3 src/supervisor.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+
