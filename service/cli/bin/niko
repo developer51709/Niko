@@ -144,6 +144,33 @@ service_running() {
     esac
 }
 
+# The supervisor holds an exclusive lock inside this checkout for as long as it
+# runs, including a foreground `niko start`. Asking the manager to start while
+# one of those is up gives a second process that can bind neither the port nor
+# the lock, and systemd retries it every few seconds. Report it instead.
+stray_instance_pid() {
+    local file="$NIKO_WORKDIR/data/run/supervisor.lock" pid cwd cmdline
+    [ -r "$file" ] || return 1
+    pid="$(head -n 1 "$file" 2>/dev/null | tr -cd '0-9')"
+    [ -n "$pid" ] || return 1
+    kill -0 "$pid" 2>/dev/null || return 1
+    # /proc is the only way to tell the lock's pid apart from a recycled one.
+    cwd="$(readlink "/proc/$pid/cwd" 2>/dev/null || true)"
+    [ "$cwd" = "$NIKO_WORKDIR" ] || return 1
+    cmdline="$(tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null || true)"
+    case "$cmdline" in
+        *supervisor.py*) printf '%s\n' "$pid" ;;
+        *) return 1 ;;
+    esac
+}
+
+refuse_if_stray() {
+    local pid
+    service_running && return 0
+    pid="$(stray_instance_pid)" || return 0
+    fail "another Niko instance is already running in $NIKO_WORKDIR (pid $pid); stop it before using 'niko service'"
+}
+
 process_start() {
     local pid
     if pid="$(running_pid)"; then
@@ -202,8 +229,14 @@ process_status() {
 
 service_start() {
     case "$NIKO_MODE" in
-        systemd) systemd start "$NIKO_UNIT" ;;
-        runit) service_runit up niko ;;
+        systemd)
+            refuse_if_stray
+            systemd start "$NIKO_UNIT"
+            ;;
+        runit)
+            refuse_if_stray
+            service_runit up niko
+            ;;
         process) process_start ;;
         *) fail "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
     esac
@@ -220,8 +253,14 @@ service_stop() {
 
 service_restart() {
     case "$NIKO_MODE" in
-        systemd) systemd restart "$NIKO_UNIT" ;;
-        runit) service_runit restart niko ;;
+        systemd)
+            refuse_if_stray
+            systemd restart "$NIKO_UNIT"
+            ;;
+        runit)
+            refuse_if_stray
+            service_runit restart niko
+            ;;
         process) process_stop && process_start ;;
         *) fail "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
     esac
@@ -261,8 +300,20 @@ service_logs() {
 }
 
 service_enable() {
+    local linger
     case "$NIKO_MODE" in
-        systemd) systemd enable "$NIKO_UNIT" ;;
+        systemd)
+            systemd enable "$NIKO_UNIT" || return 1
+            # A --user unit is tied to a login session: without lingering it
+            # does not start at boot and stops when the user logs out.
+            if [ "$NIKO_SCOPE" = "user" ] && command -v loginctl >/dev/null 2>&1; then
+                linger="$(loginctl show-user "$(id -un)" -p Linger 2>/dev/null || true)"
+                case "$linger" in
+                    *Linger=yes*) ;;
+                    *) note "User units only run while you are logged in; run 'loginctl enable-linger $(id -un)' to start Niko at boot and keep it running after logout." ;;
+                esac
+            fi
+            ;;
         runit)
             if command -v sv-enable >/dev/null 2>&1; then
                 sv-enable niko
@@ -555,7 +606,7 @@ write_tunnel_unit() {
         printf 'Wants=network-online.target\n'
         printf '\n[Service]\n'
         printf 'Type=simple\n'
-        printf 'ExecStart=%s --no-autoupdate tunnel run --token-file %s\n' "$cloudflared" "$TUNNEL_TOKEN_FILE"
+        printf 'ExecStart="%s" --no-autoupdate tunnel run --token-file "%s"\n' "$cloudflared" "$TUNNEL_TOKEN_FILE"
         printf 'Restart=on-failure\n'
         printf 'RestartSec=5\n'
         printf 'TimeoutStopSec=30\n'

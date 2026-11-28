@@ -122,6 +122,14 @@ fi
 if [ "$start_service" -eq 1 ]; then
     if ! "$NIKO_BIN_DIR/niko" service start; then
         warn "Niko did not start; check 'niko service logs' and the .env file"
+    elif [ "$NIKO_MODE" = "systemd" ] || [ "$NIKO_MODE" = "runit" ]; then
+        # The manager reports success as soon as it forks, so a supervisor that
+        # exits immediately (port taken, wrong account, missing module) would
+        # otherwise look like a finished install.
+        sleep 2
+        if ! "$NIKO_BIN_DIR/niko" service status >/dev/null 2>&1; then
+            warn "Niko stopped right after starting; check 'niko service logs'"
+        fi
     fi
 fi
 

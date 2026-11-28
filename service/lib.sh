@@ -197,6 +197,14 @@ niko_report() {
     if [ "$NIKO_MODE" = "process" ] && niko_is_termux; then
         note "Tip:        pkg install termux-services, then re-run this script for boot startup"
     fi
+    # A system unit runs as the invoking user. A checkout cloned as root (or
+    # kept in a root-only directory) leaves that account unable to create
+    # data/run and the unit dies at startup with the reason only in the journal.
+    if [ "$NIKO_MODE" = "systemd" ] && [ "$NIKO_SCOPE" = "system" ] \
+        && [ "$(id -u)" -eq 0 ] && [ "${NIKO_OWNER:-root}" != "root" ] && have sudo \
+        && ! sudo -u "$NIKO_OWNER" test -w "$NIKO_WORKDIR"; then
+        warn "$NIKO_OWNER cannot write to $NIKO_WORKDIR, but the unit runs as that account and Niko keeps its runtime state in $NIKO_WORKDIR/data; fix with: chown -R $NIKO_OWNER $NIKO_WORKDIR"
+    fi
 }
 
 _niko_escape() {

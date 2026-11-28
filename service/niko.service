@@ -4,17 +4,32 @@
 [Unit]
 Description=Niko Discord bot
 Documentation=file://@NIKO_WORKDIR@/README.md
+# Without Wants=, network-online.target is only ordered against, never pulled
+# in, so the bot can boot before DNS and Discord are reachable.
+Wants=network-online.target
 After=network-online.target
+# The supervisor already retries its own children for minutes, so a unit that
+# keeps dying right after starting has a problem retrying cannot fix -- usually
+# a second instance holding the port or the runtime lock. Give up instead of
+# restarting forever.
+StartLimitIntervalSec=60
+StartLimitBurst=5
 
 [Service]
 Type=simple
 WorkingDirectory=@NIKO_WORKDIR@
 Environment="PYTHONUNBUFFERED=1"
-ExecStart=@NIKO_PYTHON@ src/supervisor.py
+# Quoted so a Python path containing spaces (for example a checkout under a
+# directory with one) still starts.
+ExecStart="@NIKO_PYTHON@" src/supervisor.py
 Restart=on-failure
 RestartSec=5
 KillSignal=SIGTERM
-TimeoutStopSec=30
+# Shutdown drains the bot, database and dashboard children one after another
+# (8s each before SIGKILL). A stop that overruns this is recorded as a failure,
+# and Restart=on-failure would then bring the bot straight back after a stop,
+# so leave room for all three children.
+TimeoutStopSec=90
 
 [Install]
 WantedBy=@NIKO_WANTED_BY@
