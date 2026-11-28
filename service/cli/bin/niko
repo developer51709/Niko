@@ -1,0 +1,711 @@
+#!/usr/bin/env bash
+# niko — run the Niko bot and control its service, config and Cloudflare tunnel.
+#
+# This is a template: service/setup.sh and service/update.sh fill in the values
+# below and install the result on PATH. Edit this file (not the installed copy)
+# and re-run service/update.sh. Run unrendered from the repository it only
+# reports an unknown mode.
+set -uo pipefail
+
+NIKO_MODE="@NIKO_MODE@"
+NIKO_SCOPE="@NIKO_SCOPE@"
+NIKO_UNIT="@NIKO_UNIT_NAME@"
+NIKO_UNIT_PATH="@NIKO_UNIT_PATH@"
+NIKO_WORKDIR="@NIKO_WORKDIR@"
+NIKO_PYTHON="@NIKO_PYTHON@"
+NIKO_SV_DIR="@NIKO_SV_DIR@"
+NIKO_SVLOG_DIR="@NIKO_SVLOG_DIR@"
+NIKO_SV_BIN="@NIKO_SV_BIN@"
+NIKO_STATE_DIR="@NIKO_STATE_DIR@"
+
+NIKO_PID_FILE="$NIKO_STATE_DIR/niko.pid"
+NIKO_LOG_FILE="$NIKO_STATE_DIR/niko.log"
+NIKO_ENV_FILE="$NIKO_WORKDIR/src/.env"
+TUNNEL_SERVICE="cloudflared.service"
+TUNNEL_DEFAULT_PORT="5000"
+
+usage() {
+    cat <<'EOF'
+Usage: niko <command> [args]
+
+  help                 Show this help
+  start                Run the bot in the foreground (Ctrl+C stops it)
+  edit-env             Open the bot's .env file in $EDITOR
+
+Service (the bot running in the background):
+  service start        Start the service
+  service stop         Stop it
+  service restart      Restart it
+  service status       Show whether it is running
+  service logs         Follow the service log
+  service enable       Start it automatically at boot
+  service disable      Stop starting it automatically at boot
+  service edit         Open the service definition in an editor
+  service mode         Show how this install is supervised
+
+Cloudflare tunnel:
+  tunnel setup         Install cloudflared and create the tunnel service
+  tunnel dev           Run a temporary quick tunnel to the bot's local port
+  tunnel start         Start the tunnel service
+  tunnel status        Show tunnel, token and service status
+  tunnel restart       Restart the tunnel service
+EOF
+}
+
+usage_service() {
+    cat <<'EOF'
+Usage: niko service <command>
+
+  start | stop | restart | status | logs | enable | disable | edit | mode
+EOF
+}
+
+usage_tunnel() {
+    cat <<'EOF'
+Usage: niko tunnel <command>
+
+  setup      Install cloudflared and create the tunnel service (interactive)
+  dev        Run a temporary quick tunnel to the bot's local port
+  start      Start the tunnel service
+  status     Show tunnel, token and service status
+  restart    Restart the tunnel service
+EOF
+}
+
+fail() {
+    echo "error: $*" >&2
+    exit 1
+}
+
+note() {
+    echo "    $*"
+}
+
+as_root() {
+    if [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo "$@"
+    else
+        return 1
+    fi
+}
+
+# Install a file, creating its directory and escalating through sudo only
+# when the destination needs it.
+install_file() {
+    local src="$1" dest="$2" perm="$3" dir
+    dir="$(dirname "$dest")"
+    if [ ! -d "$dir" ]; then
+        mkdir -p "$dir" 2>/dev/null || as_root mkdir -p "$dir" || return 1
+    fi
+    if install -m "$perm" "$src" "$dest" 2>/dev/null; then
+        return 0
+    fi
+    as_root install -D -m "$perm" "$src" "$dest"
+}
+
+# --------------------------------------------------------------------------
+# Service management
+# --------------------------------------------------------------------------
+
+systemd() {
+    if [ "$NIKO_SCOPE" = "user" ]; then
+        systemctl --user "$@"
+    else
+        as_root systemctl "$@"
+    fi
+}
+
+service_runit() {
+    local sv_bin="$NIKO_SV_BIN"
+    [ -n "$sv_bin" ] || sv_bin="sv"
+    if [ -w "$NIKO_SV_DIR" ]; then
+        SVDIR="$NIKO_SV_DIR" "$sv_bin" "$@"
+    else
+        as_root env SVDIR="$NIKO_SV_DIR" "$sv_bin" "$@"
+    fi
+}
+
+running_pid() {
+    [ -f "$NIKO_PID_FILE" ] || return 1
+    local pid
+    pid="$(cat "$NIKO_PID_FILE" 2>/dev/null || true)"
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || return 1
+    printf '%s\n' "$pid"
+}
+
+service_running() {
+    case "$NIKO_MODE" in
+        systemd) systemd is-active --quiet "$NIKO_UNIT" ;;
+        runit) service_runit status niko >/dev/null 2>&1 ;;
+        process) running_pid >/dev/null 2>&1 ;;
+        *) return 1 ;;
+    esac
+}
+
+process_start() {
+    local pid
+    if pid="$(running_pid)"; then
+        echo "Niko is already running (pid $pid)."
+        return 0
+    fi
+    [ -x "$NIKO_PYTHON" ] || fail "$NIKO_PYTHON is missing; re-run service/update.sh"
+    [ -f "$NIKO_WORKDIR/src/supervisor.py" ] || fail "$NIKO_WORKDIR/src/supervisor.py not found"
+    mkdir -p "$NIKO_STATE_DIR" || fail "cannot create $NIKO_STATE_DIR"
+
+    (
+        cd "$NIKO_WORKDIR" || exit 1
+        nohup "$NIKO_PYTHON" src/supervisor.py >>"$NIKO_LOG_FILE" 2>&1 &
+        echo $! >"$NIKO_PID_FILE"
+    ) || fail "could not launch $NIKO_WORKDIR/src/supervisor.py"
+
+    sleep 1
+    if pid="$(running_pid)"; then
+        echo "Started Niko (pid $pid). Logs: $NIKO_LOG_FILE"
+    else
+        echo "Niko exited right after starting. Last lines of $NIKO_LOG_FILE:" >&2
+        tail -n 20 "$NIKO_LOG_FILE" >&2
+        return 1
+    fi
+}
+
+process_stop() {
+    local pid i
+    if ! pid="$(running_pid)"; then
+        rm -f "$NIKO_PID_FILE"
+        echo "Niko is not running."
+        return 0
+    fi
+    kill "$pid" 2>/dev/null || true
+    for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.5
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        echo "Niko did not stop within 10s; sending SIGKILL." >&2
+        kill -9 "$pid" 2>/dev/null || true
+    fi
+    rm -f "$NIKO_PID_FILE"
+    echo "Stopped Niko."
+}
+
+process_status() {
+    local pid
+    if pid="$(running_pid)"; then
+        echo "Niko is running (pid $pid, background process)."
+    else
+        echo "Niko is not running (background process)."
+        return 3
+    fi
+}
+
+service_start() {
+    case "$NIKO_MODE" in
+        systemd) systemd start "$NIKO_UNIT" ;;
+        runit) service_runit up niko ;;
+        process) process_start ;;
+        *) fail "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
+    esac
+}
+
+service_stop() {
+    case "$NIKO_MODE" in
+        systemd) systemd stop "$NIKO_UNIT" ;;
+        runit) service_runit down niko ;;
+        process) process_stop ;;
+        *) fail "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
+    esac
+}
+
+service_restart() {
+    case "$NIKO_MODE" in
+        systemd) systemd restart "$NIKO_UNIT" ;;
+        runit) service_runit restart niko ;;
+        process) process_stop && process_start ;;
+        *) fail "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
+    esac
+}
+
+service_status() {
+    case "$NIKO_MODE" in
+        systemd) systemd status "$NIKO_UNIT" --no-pager ;;
+        runit) service_runit status niko ;;
+        process) process_status ;;
+        *) fail "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
+    esac
+}
+
+service_logs() {
+    case "$NIKO_MODE" in
+        systemd)
+            if [ "$NIKO_SCOPE" = "user" ]; then
+                journalctl --user -u "$NIKO_UNIT" -f -n 50
+            else
+                as_root journalctl -u "$NIKO_UNIT" -f -n 50
+            fi
+            ;;
+        runit)
+            [ -f "$NIKO_SV_DIR/niko/log/run" ] \
+                || echo "warning: this runit service has no logger; output goes to the terminal" >&2
+            tail -f -n 50 "$NIKO_SVLOG_DIR/niko/current" 2>/dev/null \
+                || fail "no log file at $NIKO_SVLOG_DIR/niko/current"
+            ;;
+        process)
+            mkdir -p "$NIKO_STATE_DIR"
+            [ -f "$NIKO_LOG_FILE" ] || fail "no log yet at $NIKO_LOG_FILE"
+            tail -f -n 50 "$NIKO_LOG_FILE"
+            ;;
+        *) fail "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
+    esac
+}
+
+service_enable() {
+    case "$NIKO_MODE" in
+        systemd) systemd enable "$NIKO_UNIT" ;;
+        runit)
+            if command -v sv-enable >/dev/null 2>&1; then
+                sv-enable niko
+            elif [ -w "$NIKO_SV_DIR/niko" ]; then
+                rm -f "$NIKO_SV_DIR/niko/down"
+            else
+                as_root rm -f "$NIKO_SV_DIR/niko/down"
+            fi
+            ;;
+        process)
+            echo "No service manager here, so Niko cannot start at boot." >&2
+            echo "Use 'niko service start' after logging in, or install one (on Termux: pkg install termux-services)." >&2
+            return 1
+            ;;
+        *) fail "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
+    esac
+}
+
+service_disable() {
+    case "$NIKO_MODE" in
+        systemd) systemd disable "$NIKO_UNIT" ;;
+        runit)
+            if command -v sv-disable >/dev/null 2>&1; then
+                sv-disable niko
+            elif [ -w "$NIKO_SV_DIR/niko" ]; then
+                touch "$NIKO_SV_DIR/niko/down"
+            else
+                as_root touch "$NIKO_SV_DIR/niko/down"
+            fi
+            service_runit down niko || true
+            ;;
+        process)
+            echo "Nothing to disable: Niko is only started by 'niko service start'." >&2
+            ;;
+        *) fail "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
+    esac
+}
+
+service_edit() {
+    local editor="${EDITOR:-nano}"
+    case "$NIKO_MODE" in
+        systemd)
+            if [ "$NIKO_SCOPE" = "user" ] || [ "$(id -u)" -eq 0 ]; then
+                "$editor" "$NIKO_UNIT_PATH"
+            else
+                sudo "$editor" "$NIKO_UNIT_PATH"
+            fi
+            systemd daemon-reload || true
+            echo "Reloaded systemd. Run 'niko service restart' to apply the change."
+            ;;
+        runit)
+            if [ -w "$NIKO_SV_DIR/niko/run" ]; then
+                "$editor" "$NIKO_SV_DIR/niko/run"
+            else
+                as_root "$editor" "$NIKO_SV_DIR/niko/run"
+            fi
+            echo "Run 'niko service restart' to apply the change."
+            ;;
+        process)
+            echo "The background process has no definition of its own." >&2
+            echo "Edit service/cli/bin/niko in the repository and run service/update.sh." >&2
+            return 1
+            ;;
+        *) fail "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
+    esac
+}
+
+service_mode() {
+    case "$NIKO_MODE" in
+        systemd) echo "systemd ($NIKO_SCOPE unit: $NIKO_UNIT_PATH)" ;;
+        runit) echo "runit (service directory: $NIKO_SV_DIR/niko)" ;;
+        process) echo "background process (pid/log in $NIKO_STATE_DIR)" ;;
+        *) echo "unknown mode '$NIKO_MODE'; re-run service/update.sh" ;;
+    esac
+    echo "repository: $NIKO_WORKDIR"
+    echo "python:     $NIKO_PYTHON"
+}
+
+cmd_service() {
+    case "${1:-}" in
+        start) service_start ;;
+        stop) service_stop ;;
+        restart) service_restart ;;
+        status) service_status ;;
+        logs) service_logs ;;
+        enable) service_enable ;;
+        disable) service_disable ;;
+        edit) service_edit ;;
+        mode) service_mode ;;
+        ""|help|-h|--help) usage_service ;;
+        *) fail "unknown service command '$1' (try: niko help)" ;;
+    esac
+}
+
+# --------------------------------------------------------------------------
+# Bot
+# --------------------------------------------------------------------------
+
+cmd_start() {
+    if service_running; then
+        fail "the Niko service is already running; stop it first with 'niko service stop'"
+    fi
+    [ -x "$NIKO_PYTHON" ] || fail "$NIKO_PYTHON is missing; re-run service/update.sh"
+    [ -f "$NIKO_WORKDIR/src/supervisor.py" ] || fail "$NIKO_WORKDIR/src/supervisor.py not found"
+    cd "$NIKO_WORKDIR" || fail "cannot enter $NIKO_WORKDIR"
+    echo "Running Niko in the foreground from $NIKO_WORKDIR (Ctrl+C stops it)." >&2
+    exec "$NIKO_PYTHON" src/supervisor.py
+}
+
+cmd_edit_env() {
+    local editor="${EDITOR:-nano}"
+
+    if [ ! -f "$NIKO_ENV_FILE" ]; then
+        if [ -f "$NIKO_WORKDIR/env.example" ]; then
+            cp "$NIKO_WORKDIR/env.example" "$NIKO_ENV_FILE" || fail "cannot create $NIKO_ENV_FILE"
+            echo "Created $NIKO_ENV_FILE from env.example."
+        else
+            mkdir -p "$NIKO_WORKDIR/src" || fail "cannot create $NIKO_WORKDIR/src"
+            : >"$NIKO_ENV_FILE" || fail "cannot create $NIKO_ENV_FILE"
+            echo "Created an empty $NIKO_ENV_FILE."
+        fi
+        chmod 600 "$NIKO_ENV_FILE" 2>/dev/null || true
+    fi
+
+    command -v "$editor" >/dev/null 2>&1 || fail "editor '$editor' not found; set EDITOR to one you have"
+    exec "$editor" "$NIKO_ENV_FILE"
+}
+
+# --------------------------------------------------------------------------
+# Cloudflare tunnel
+# --------------------------------------------------------------------------
+
+# Where the tunnel unit and token live, mirroring the bot's systemd scope.
+tunnel_paths() {
+    if [ "$NIKO_MODE" = "systemd" ] && [ "$NIKO_SCOPE" = "user" ]; then
+        TUNNEL_SCOPE="user"
+        TUNNEL_UNIT_PATH="$HOME/.config/systemd/user/$TUNNEL_SERVICE"
+        TUNNEL_TOKEN_FILE="$HOME/.config/cloudflared/token"
+    elif [ "$NIKO_MODE" = "systemd" ]; then
+        TUNNEL_SCOPE="system"
+        TUNNEL_UNIT_PATH="/etc/systemd/system/$TUNNEL_SERVICE"
+        TUNNEL_TOKEN_FILE="/etc/cloudflared/token"
+    else
+        TUNNEL_SCOPE="none"
+        TUNNEL_UNIT_PATH=""
+        TUNNEL_TOKEN_FILE="$NIKO_STATE_DIR/tunnel.token"
+    fi
+}
+
+tunnel_systemctl() {
+    if [ "$TUNNEL_SCOPE" = "user" ]; then
+        systemctl --user "$@"
+    else
+        as_root systemctl "$@"
+    fi
+}
+
+require_systemd() {
+    case "$TUNNEL_SCOPE" in
+        user|system) return 0 ;;
+    esac
+    fail "the tunnel service needs systemd, which is not in use here (mode: $NIKO_MODE); use 'niko tunnel dev' or run cloudflared yourself"
+}
+
+find_cloudflared() {
+    local candidate
+    if candidate="$(command -v cloudflared 2>/dev/null)"; then
+        printf '%s\n' "$candidate"
+        return 0
+    fi
+    for candidate in /usr/local/bin/cloudflared "$HOME/.local/bin/cloudflared" "${PREFIX:-}/bin/cloudflared"; do
+        if [ -x "$candidate" ]; then
+            printf '%s\n' "$candidate"
+            return 0
+        fi
+    done
+    return 1
+}
+
+cloudflared_version() {
+    "$1" --version 2>&1 | head -n 1
+}
+
+cloudflared_dir() {
+    if [ -n "${PREFIX:-}" ] && [ -d "$PREFIX/bin" ] && [ -w "$PREFIX/bin" ]; then
+        printf '%s\n' "$PREFIX/bin"
+    elif [ -w /usr/local/bin ]; then
+        printf '/usr/local/bin\n'
+    elif [ -d /usr/local/bin ] && command -v sudo >/dev/null 2>&1; then
+        printf '/usr/local/bin\n'
+    else
+        printf '%s\n' "$HOME/.local/bin"
+    fi
+}
+
+install_cloudflared() {
+    local arch url dir tmp
+    case "$(uname -m)" in
+        x86_64|amd64) arch=amd64 ;;
+        aarch64|arm64) arch=arm64 ;;
+        armv7l|armv6l|arm) arch=arm ;;
+        i386|i686) arch=386 ;;
+        *) fail "unsupported architecture $(uname -m) for the cloudflared download" ;;
+    esac
+
+    url="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-$arch"
+    dir="$(cloudflared_dir)"
+    tmp="$(mktemp)"
+    echo "Installing cloudflared ($arch) into $dir..." >&2
+
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --retry 2 -o "$tmp" "$url" || { rm -f "$tmp"; fail "could not download cloudflared from $url"; }
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO "$tmp" "$url" || { rm -f "$tmp"; fail "could not download cloudflared from $url"; }
+    else
+        rm -f "$tmp"
+        fail "curl or wget is needed to install cloudflared"
+    fi
+
+    if ! install -m 0755 "$tmp" "$dir/cloudflared" 2>/dev/null; then
+        as_root install -D -m 0755 "$tmp" "$dir/cloudflared" \
+            || { rm -f "$tmp"; fail "could not install cloudflared into $dir"; }
+    fi
+    rm -f "$tmp"
+
+    case ":$PATH:" in
+        *":$dir:"*) ;;
+        *) echo "warning: $dir is not on your PATH; add: export PATH=\"$dir:\$PATH\"" >&2 ;;
+    esac
+
+    printf '%s\n' "$dir/cloudflared"
+}
+
+ensure_cloudflared() {
+    local bin
+    if bin="$(find_cloudflared)"; then
+        printf '%s\n' "$bin"
+        return 0
+    fi
+    install_cloudflared
+}
+
+bot_port() {
+    local port=""
+    if [ -f "$NIKO_ENV_FILE" ]; then
+        port="$(sed -n 's/^[[:space:]]*PORT[[:space:]]*=[[:space:]]*//p' "$NIKO_ENV_FILE" | tail -n 1)"
+        port="$(printf '%s' "$port" | tr -d '\r' | tr -d '"' | tr -d "'" | tr -d '[:space:]')"
+    fi
+    case "$port" in
+        ""|*[!0-9]*) port="$TUNNEL_DEFAULT_PORT" ;;
+    esac
+    printf '%s\n' "$port"
+}
+
+token_configured() {
+    if [ -s "$TUNNEL_TOKEN_FILE" ] && [ -r "$TUNNEL_TOKEN_FILE" ]; then
+        return 0
+    fi
+    if [ "$TUNNEL_SCOPE" = "system" ]; then
+        as_root test -s "$TUNNEL_TOKEN_FILE"
+        return
+    fi
+    return 1
+}
+
+write_token_file() {
+    local token="$1" tmp
+    tmp="$(mktemp)"
+    ( umask 077; printf '%s\n' "$token" >"$tmp" )
+    if ! install_file "$tmp" "$TUNNEL_TOKEN_FILE" 0600; then
+        rm -f "$tmp"
+        fail "cannot write $TUNNEL_TOKEN_FILE"
+    fi
+    rm -f "$tmp"
+}
+
+write_tunnel_unit() {
+    local cloudflared="$1" tmp wanted
+    tmp="$(mktemp)"
+    if [ "$TUNNEL_SCOPE" = "user" ]; then
+        wanted="default.target"
+    else
+        wanted="multi-user.target"
+    fi
+
+    {
+        printf '[Unit]\n'
+        printf 'Description=Cloudflare Tunnel for Niko\n'
+        printf 'After=network-online.target\n'
+        printf 'Wants=network-online.target\n'
+        printf '\n[Service]\n'
+        printf 'Type=simple\n'
+        printf 'ExecStart=%s --no-autoupdate tunnel run --token-file %s\n' "$cloudflared" "$TUNNEL_TOKEN_FILE"
+        printf 'Restart=on-failure\n'
+        printf 'RestartSec=5\n'
+        printf 'TimeoutStopSec=30\n'
+        printf '\n[Install]\n'
+        printf 'WantedBy=%s\n' "$wanted"
+    } >"$tmp"
+
+    if ! install_file "$tmp" "$TUNNEL_UNIT_PATH" 0644; then
+        rm -f "$tmp"
+        fail "cannot write $TUNNEL_UNIT_PATH"
+    fi
+    rm -f "$tmp"
+}
+
+cmd_tunnel_setup() {
+    local cloudflared token answer
+
+    tunnel_paths
+    if [ -z "${CLOUDFLARED_TUNNEL_TOKEN:-}" ] && [ ! -t 0 ]; then
+        fail "tunnel setup needs an interactive terminal, or set CLOUDFLARED_TUNNEL_TOKEN"
+    fi
+
+    cloudflared="$(ensure_cloudflared)" || exit 1
+    echo "Using $cloudflared ($(cloudflared_version "$cloudflared"))"
+
+    token="${CLOUDFLARED_TUNNEL_TOKEN:-}"
+    if [ -z "$token" ]; then
+        [ -t 0 ] || fail "tunnel setup needs an interactive terminal, or set CLOUDFLARED_TUNNEL_TOKEN"
+        cat >&2 <<'EOF'
+
+Create a tunnel at https://one.dash.cloudflare.com -> Networks -> Tunnels, point
+a public hostname at the bot (for example http://localhost:5000), then copy the
+connector token from the tunnel's "Install connector" screen.
+EOF
+        printf 'Tunnel token: ' >&2
+        IFS= read -rs token || true
+        printf '\n' >&2
+        [ -n "$token" ] || fail "no token entered"
+        case "$token" in
+            *[[:space:]]*) fail "that token contains whitespace; copy it again" ;;
+        esac
+        case "$token" in
+            eyJ*) ;;
+            *) echo "warning: that does not look like a tunnel token (they start with eyJ)" >&2 ;;
+        esac
+        printf 'Save it to %s and install the tunnel service? [y/N] ' "$TUNNEL_TOKEN_FILE" >&2
+        IFS= read -r answer || true
+        case "$answer" in
+            y|Y|yes|YES) ;;
+            *) echo "Cancelled." >&2; return 1 ;;
+        esac
+    fi
+
+    write_token_file "$token"
+    echo "Token saved to $TUNNEL_TOKEN_FILE (mode 600)."
+
+    if [ "$TUNNEL_SCOPE" = "none" ]; then
+        echo "No systemd here, so there is no boot service to create. Start the tunnel with:" >&2
+        echo "  $cloudflared --no-autoupdate tunnel run --token-file $TUNNEL_TOKEN_FILE" >&2
+        return 0
+    fi
+
+    write_tunnel_unit "$cloudflared"
+    tunnel_systemctl daemon-reload || fail "systemctl daemon-reload failed"
+    tunnel_systemctl enable --now "$TUNNEL_SERVICE" || fail "could not enable $TUNNEL_SERVICE"
+
+    echo "Tunnel service installed and started: $TUNNEL_UNIT_PATH"
+    if [ "$TUNNEL_SCOPE" = "user" ]; then
+        note "Run 'loginctl enable-linger $USER' so the tunnel keeps running after you log out."
+    fi
+    note "Check it with: niko tunnel status"
+}
+
+cmd_tunnel_dev() {
+    local cloudflared port
+    cloudflared="$(ensure_cloudflared)" || exit 1
+    port="$(bot_port)"
+
+    echo "Starting a temporary Cloudflare tunnel to http://127.0.0.1:$port" >&2
+    echo "cloudflared prints the public trycloudflare.com URL below; Ctrl+C stops it." >&2
+    exec "$cloudflared" --no-autoupdate tunnel --url "http://127.0.0.1:$port"
+}
+
+cmd_tunnel_start() {
+    tunnel_paths
+    require_systemd
+    token_configured || fail "no tunnel token configured; run 'niko tunnel setup' first"
+    tunnel_systemctl start "$TUNNEL_SERVICE" || fail "could not start $TUNNEL_SERVICE"
+    echo "Started $TUNNEL_SERVICE. Check it with: niko tunnel status"
+}
+
+cmd_tunnel_status() {
+    local cloudflared
+
+    tunnel_paths
+    if cloudflared="$(find_cloudflared)"; then
+        echo "cloudflared: $(cloudflared_version "$cloudflared")"
+        echo "binary:      $cloudflared"
+    else
+        echo "cloudflared: not installed (run: niko tunnel setup)"
+    fi
+
+    if token_configured; then
+        echo "token:       $TUNNEL_TOKEN_FILE"
+    else
+        echo "token:       not configured (run: niko tunnel setup)"
+    fi
+
+    case "$TUNNEL_SCOPE" in
+        user|system)
+            echo
+            tunnel_systemctl status "$TUNNEL_SERVICE" --no-pager || true
+            ;;
+        *)
+            echo "service:     no systemd here, so there is no tunnel service to report"
+            if token_configured; then
+                echo "start it with: ${cloudflared:-cloudflared} --no-autoupdate tunnel run --token-file $TUNNEL_TOKEN_FILE"
+            fi
+            ;;
+    esac
+}
+
+cmd_tunnel_restart() {
+    tunnel_paths
+    require_systemd
+    token_configured || fail "no tunnel token configured; run 'niko tunnel setup' first"
+    tunnel_systemctl restart "$TUNNEL_SERVICE" || fail "could not restart $TUNNEL_SERVICE"
+    echo "Restarted $TUNNEL_SERVICE."
+}
+
+cmd_tunnel() {
+    case "${1:-}" in
+        setup) cmd_tunnel_setup ;;
+        dev) cmd_tunnel_dev ;;
+        start) cmd_tunnel_start ;;
+        status) cmd_tunnel_status ;;
+        restart) cmd_tunnel_restart ;;
+        ""|help|-h|--help) usage_tunnel ;;
+        *) fail "unknown tunnel command '$1' (try: niko help)" ;;
+    esac
+}
+
+# --------------------------------------------------------------------------
+
+case "${1:-}" in
+    help|-h|--help) usage ;;
+    "") usage >&2; exit 1 ;;
+    start) cmd_start ;;
+    edit-env) cmd_edit_env ;;
+    service) shift; cmd_service "${1:-}" ;;
+    tunnel) shift; cmd_tunnel "${1:-}" ;;
+    *) usage >&2; exit 1 ;;
+esac

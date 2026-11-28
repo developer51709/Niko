@@ -1,16 +1,20 @@
+# Template: service/setup.sh and service/update.sh render @PLACEHOLDER@ values
+# into this file, add User=/Group= for system-level units, and install the
+# result as niko.service. Do not copy it to /etc/systemd/system by hand.
 [Unit]
-Description=Niko Background Service
-# After=network.target
+Description=Niko Discord bot
+Documentation=file://@NIKO_WORKDIR@/README.md
+After=network-online.target
 
 [Service]
 Type=simple
-User=sorenthedev
-WorkingDirectory=/home/sorenthedev/Niko
+WorkingDirectory=@NIKO_WORKDIR@
 Environment="PYTHONUNBUFFERED=1"
-ExecStart=python3 src/supervisor.py
+ExecStart=@NIKO_PYTHON@ src/supervisor.py
 Restart=on-failure
 RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=30
 
 [Install]
-WantedBy=multi-user.target
-
+WantedBy=@NIKO_WANTED_BY@
