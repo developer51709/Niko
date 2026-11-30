@@ -28,7 +28,7 @@ import { DeveloperApplicationReviewView, DeveloperApplicationsView } from "../co
 import { DeveloperPage, DeveloperScopePicker, DeveloperScopeSummary } from "../components/developer/DeveloperLayout";
 import { Icon } from "../components/Icon";
 import { useStrings } from "../i18n";
-import { currentPath, dashboardServersPath, dashboardUserPath, developerPortalPath, developerTabFromPath, navigate, publicPath } from "../router";
+import { currentPath, dashboardServersPath, dashboardUserPath, developerPortalPath, developerTabFromPath, navigate, publicPath, siteHref } from "../router";
 import type {
   AuthStatus,
   DeveloperAccessList,
@@ -400,8 +400,8 @@ export function DeveloperPortalPage() {
         text="Automated abuse protection paused this account. All API keys belonging to it have been revoked, and key management is locked until an appeal is approved."
         actions={<>
           <a className="button button-primary" href="/discord">Open a support ticket <Icon name="arrow" /></a>
-          <a className="button button-muted" href="/developers/rate-limits">Read the rate-limit guide</a>
-          <a className="button button-muted" href="/developers/policies">Developer policies</a>
+          <a className="button button-muted" href={siteHref("/developers/rate-limits")}>Read the rate-limit guide</a>
+          <a className="button button-muted" href={siteHref("/developers/policies")}>Developer policies</a>
         </>}
       >
         <section className="dash-panel settings-panel">
@@ -431,7 +431,7 @@ export function DeveloperPortalPage() {
     >
       <div className="developer-access-actions">
         <a className="button button-primary full-width" href="/discord">Join the support server <Icon name="arrow" /></a>
-        <a className="button button-muted full-width" href="/developers">Read the developer docs</a>
+        <a className="button button-muted full-width" href={siteHref("/developers")}>Read the developer docs</a>
       </div>
     </AuthScreen>;
   }
@@ -455,7 +455,7 @@ export function DeveloperPortalPage() {
           <li>Do not scrape, resell, or redistribute Niko data outside the approved integration.</li>
           <li>Report a leaked key or unexpected data exposure through the support server immediately.</li>
         </ul>
-        <a className="developer-policy-link" href="/developers/policies" target="_blank" rel="noreferrer">Read the full developer policies <Icon name="external" size={14} /></a>
+        <a className="developer-policy-link" href={siteHref("/developers/policies")} target="_blank" rel="noreferrer">Read the full developer policies <Icon name="external" size={14} /></a>
         <label className="developer-policy-agree">
           <input type="checkbox" checked={policyAgreed} onChange={(event) => setPolicyAgreed(event.target.checked)} />
           <span>I have read and agree to follow the developer policies and guidelines.</span>
@@ -477,7 +477,7 @@ export function DeveloperPortalPage() {
       text="A small, scoped API for integrations that need leaderboard, leveling, economy, or moderation context. Register a bot application to receive warning events instead of polling."
       actions={<>
         <button className="button button-primary" onClick={() => changeTab("applications")}>Register a bot application <Icon name="arrow" /></button>
-        <a className="button button-muted" href="/developers">Developer documentation <Icon name="external" /></a>
+        <a className="button button-muted" href={siteHref("/developers")}>Developer documentation <Icon name="external" /></a>
         <button className="button button-muted" onClick={() => changeTab("keys")}>Create an API key</button>
       </>}
     >
@@ -511,7 +511,7 @@ export function DeveloperPortalPage() {
       eyebrow="Credentials"
       title="API keys"
       text="Each key carries a subset of your approved permissions. Bind it to an approved application for warn sync and webhook delivery."
-      actions={<a className="button button-muted button-small" href="/developers/authentication">Key safety <Icon name="external" /></a>}
+      actions={<a className="button button-muted button-small" href={siteHref("/developers/authentication")}>Key safety <Icon name="external" /></a>}
     >
       {!me.access.policy_accepted && (
         <div className="notice warning" role="status">
