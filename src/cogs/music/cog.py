@@ -42,7 +42,7 @@ from utils.music import (
 )
 from utils.lastfm.client import LastFmClient, LastFmError
 from utils.music.database import MusicDatabase
-from utils.music.nodes import close_pool, wait_for_bot_startup
+from utils.music.nodes import close_node, close_pool, wait_for_bot_startup
 from cogs.music.views import _build_np_view, _fill, _track_artwork
 from utils.prefix_manager import resolve_prefix
 
@@ -1754,7 +1754,7 @@ class MusicSystem(commands.Cog):
             if not _node_outdated(node, catalog.get(node.identifier)):
                 continue
             try:
-                await node.close(eject=True)
+                await close_node(node)
                 log.info(
                     "Lavalink",
                     f"Dropped node {node.identifier} — it was removed or reconfigured.",
@@ -1831,7 +1831,7 @@ class MusicSystem(commands.Cog):
         for node in list(wavelink.Pool.nodes.values()):
             if node.status is wavelink.NodeStatus.DISCONNECTED:
                 try:
-                    await node.close(eject=True)
+                    await close_node(node)
                 except Exception:
                     pass
 

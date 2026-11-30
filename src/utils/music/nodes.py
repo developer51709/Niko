@@ -164,6 +164,23 @@ async def close_pool() -> None:
                 await session.close()
 
 
+async def close_node(node) -> None:
+    """Eject one node from the pool and close the session ``Node.close`` keeps.
+
+    ``Node.close`` disconnects the websocket but only closes the node's private
+    aiohttp session when it is reached through ``wavelink.Pool.close``. A node
+    dropped at runtime therefore left its session to the garbage collector,
+    which logged "Unclosed client session" against a live event loop.
+    """
+    try:
+        await node.close(eject=True)
+    finally:
+        session = getattr(node, "_session", None)
+        if session is not None and not session.closed:
+            with contextlib.suppress(Exception):
+                await session.close()
+
+
 async def find_responsive_nodes(nodes: list[dict]) -> list[dict]:
     sem = asyncio.Semaphore(_MAX_PROBERS)
     async with aiohttp.ClientSession() as s:
