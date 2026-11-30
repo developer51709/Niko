@@ -31,10 +31,10 @@ STAFF_ONLY_COMMANDS = {"help"}
 HEAD_ADMIN_COMMANDS = {
     "blacklist", "beta", "servers", "serverinvite",
 }
-SUPPORT_COMMANDS = {"ping", "latency", "uptime", "getreport"}
-GRAPHIC_DESIGNER_COMMANDS = SUPPORT_COMMANDS | {"mem", "tasks", "guild", "channels", "roles", "members"}
+SUPPORT_COMMANDS = {"status", "getreport"}
+GRAPHIC_DESIGNER_COMMANDS = SUPPORT_COMMANDS | {"guild"}
 HEAD_SUPPORT_COMMANDS = GRAPHIC_DESIGNER_COMMANDS
-MODERATOR_COMMANDS = {"ping", "latency", "uptime"}
+MODERATOR_COMMANDS = {"status"}
 
 _KNOWN_ROLES = frozenset({"owner", *STAFF_ROLES})
 

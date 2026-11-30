@@ -37,7 +37,7 @@ async def _check_staff_cog():
     assert root is not None
     assert root.hidden is True
     names = {command.name for command in root.commands}
-    assert {"help", "manage", "ping", "latency", "dev01"} <= names
+    assert {"help", "manage", "status", "dev01"} <= names
     assert "announce" not in names
     assert "devhelp" not in names
     assert "ownerhelp" not in names
@@ -92,7 +92,7 @@ def test_owner_only_names_exist_as_commands():
 def test_retired_developer_role_is_unreachable():
     """The developer role was removed; nothing may reintroduce a path to it."""
     assert not hasattr(config_ids, "DEVELOPER_IDS")
-    for command in ("ping", "mem", "tasks", "syncemojis", "guild", "getreport"):
+    for command in ("status", "syncemojis", "guild", "getreport"):
         assert not command_allowed_for_role("developer", command), command
 
 
@@ -108,7 +108,7 @@ def test_no_source_references_the_removed_developer_list():
 
 def test_non_staff_and_unknown_roles_are_denied():
     for role in (None, ""):
-        for command in ("ping", "getreport", "blacklist", "exec"):
+        for command in ("status", "getreport", "blacklist", "exec"):
             assert not command_allowed_for_role(role, command), f"{role!r} must not reach .staff {command}"
 
 
@@ -128,6 +128,19 @@ def _help_panel_text(locale: str) -> str:
 def test_the_announce_command_is_gone():
     assert "announce" not in _staff_command_names()
     assert "announce" not in HEAD_ADMIN_COMMANDS
+
+
+def test_the_split_diagnostic_commands_are_merged_into_status():
+    """``.staff status`` replaced the five separate health commands."""
+    names = _staff_command_names()
+    assert "status" in names
+    for retired in ("ping", "latency", "uptime", "mem", "tasks"):
+        assert retired not in names, retired
+
+
+def test_every_role_that_could_read_the_old_metrics_can_read_status():
+    for role in ("support", "head_support", "graphic_designer", "moderator", "head_admin"):
+        assert command_allowed_for_role(role, "status"), role
 
 
 def test_staff_help_reads_the_localised_description_maps():
