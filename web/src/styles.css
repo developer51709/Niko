@@ -2117,19 +2117,39 @@ button.transcript-author-button:hover { text-decoration: underline; }
 .developer-screenshot-example figcaption strong { color: var(--ink); }
 .developer-screenshot-example figcaption a { color: var(--accent-dark); text-decoration: underline; text-decoration-color: var(--filter-border); text-underline-offset: 2px; }
 .developer-screenshot-preview { width: 100%; max-height: 320px; object-fit: contain; object-position: center; background: #0a0b0d; border: 1px solid var(--line); border-radius: 14px; }
-.developer-application-list, .developer-review-list { display: grid; gap: 10px; }
-/* Applications are cards inside a settings panel, not a second panel. */
-.developer-application-card { display: grid; gap: 12px; padding: 15px 16px; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 11px; }
+.developer-review-list { display: grid; gap: 10px; }
+/* The applications tab is an index: a summary card per application that opens
+   its own workspace, where the settings, analytics and logs pages live. */
+.developer-app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.developer-app-card { display: grid; gap: 12px; padding: 15px 16px; color: inherit; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 11px; text-decoration: none; transition: background .18s ease, border-color .18s ease; }
+.developer-app-card:hover { background: var(--surface-muted); border-color: var(--line); }
+.developer-app-card:focus-visible { outline: 2px solid var(--filter-border); outline-offset: 2px; }
+.developer-app-card.is-pending { border-color: rgba(242, 178, 92, .22); }
+.developer-app-card.is-denied { opacity: .88; }
+.developer-app-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.developer-app-card-desc { display: -webkit-box; margin: 0; overflow: hidden; color: var(--muted); font-size: 10.5px; line-height: 1.65; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.developer-app-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 11px; border-top: 1px solid var(--line-soft); }
+.developer-app-card-open { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 5px; color: var(--accent-dark); font: 8.5px "Space Mono", monospace; letter-spacing: .05em; text-transform: uppercase; }
+/* The identity row on an application's own pages. */
+.developer-app-hero { margin-bottom: 12px; }
+.developer-app-hero > .developer-application-status { margin-left: auto; }
+/* Analytics: the label, a bar normalised to the log window, then the figure. */
+.developer-analytics-list { display: grid; gap: 9px; }
+.developer-analytics-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(70px, 1fr) auto; gap: 12px; align-items: center; }
+.developer-analytics-row code { padding: 0; overflow-wrap: anywhere; color: var(--muted); background: none; border: 0; font: 9px "Space Mono", monospace; }
+.developer-analytics-bar { display: block; height: 5px; overflow: hidden; background: rgba(255, 255, 255, .05); border-radius: 999px; }
+.developer-analytics-bar i { display: block; height: 100%; background: var(--sage); border-radius: inherit; }
+.developer-analytics-value { color: var(--dim); font: 8.5px "Space Mono", monospace; white-space: nowrap; }
 .developer-review-card { display: grid; gap: 12px; }
-.developer-application-card.is-pending, .developer-review-card.is-pending { border-color: rgba(242, 178, 92, .22); }
-.developer-application-card.is-denied, .developer-review-card.is-denied { opacity: .8; }
+.developer-review-card.is-pending { border-color: rgba(242, 178, 92, .22); }
+.developer-review-card.is-denied { opacity: .8; }
 .developer-application-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .developer-application-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .developer-application-identity img, .developer-application-identity .developer-avatar-fallback { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 8px; object-fit: cover; }
 .developer-application-identity > div { display: grid; gap: 3px; min-width: 0; }
 .developer-application-identity strong { font-size: 12px; overflow-wrap: anywhere; }
 .developer-application-identity small { color: var(--dim); font: 8.5px "Space Mono", monospace; overflow-wrap: anywhere; }
-.developer-application-card > p, .developer-review-details > p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.68; }
+.developer-review-details > p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.68; }
 .developer-application-status { flex: 0 0 auto; padding: 3px 7px; color: #f3c891; background: rgba(242, 178, 92, .08); border: 1px solid rgba(242, 178, 92, .18); border-radius: 999px; font: 8px "Space Mono", monospace; text-transform: uppercase; }
 .developer-application-status.is-approved { color: #b5e3ca; background: rgba(139, 213, 177, .09); border-color: rgba(139, 213, 177, .18); }
 .developer-application-status.is-denied { color: #ffb4a8; background: rgba(244, 135, 113, .1); border-color: rgba(244, 135, 113, .2); }
@@ -2276,15 +2296,17 @@ button.transcript-author-button:hover { text-decoration: underline; }
   .developer-appeal-note span { font-size: 9px; }
   .developer-appeal-actions { gap: 7px; }
   .developer-appeal-actions .button { flex: 1 1 100%; min-height: 40px; }
-  .developer-application-list, .developer-review-list { gap: 9px; }
-  .developer-application-card { gap: 13px; padding: 16px; border-radius: 12px; }
+  .developer-review-list { gap: 9px; }
+  .developer-app-grid { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .developer-app-card { gap: 13px; padding: 16px; border-radius: 12px; }
+  .developer-analytics-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .developer-review-card { gap: 13px; }
   .developer-application-card-head { flex-wrap: wrap; gap: 10px; }
   .developer-application-identity { flex: 1 1 200px; }
   .developer-application-identity img, .developer-application-identity .developer-avatar-fallback { width: 42px; height: 42px; border-radius: 10px; }
   .developer-application-identity strong { font-size: 13.5px; }
   .developer-application-identity small { font-size: 9.5px; }
-  .developer-application-card > p, .developer-review-details > p { font-size: 12px; line-height: 1.65; }
+  .developer-app-card-desc, .developer-review-details > p { font-size: 12px; line-height: 1.65; }
   .developer-application-status { padding: 4px 8px; font-size: 9.5px; }
   .developer-application-meta { gap: 6px 12px; font-size: 9.5px; line-height: 1.5; }
   .developer-application-scope-row { gap: 10px; }

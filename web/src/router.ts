@@ -201,6 +201,35 @@ export function developerPortalPath(tab: DeveloperTab = "overview") {
   return tab === "overview" ? "/dashboard/developer" : `/dashboard/developer/${tab}`;
 }
 
+/** The pages of one registered application: what its own sidebar lists. */
+export type DeveloperApplicationPage = "overview" | "settings" | "analytics" | "logs";
+
+const DEVELOPER_APPLICATION_PAGES: DeveloperApplicationPage[] = ["overview", "settings", "analytics", "logs"];
+
+/**
+ * The application an address names and the page of it, read from
+ * `/dashboard/developer/applications/<id>[/<page>]`. The applications list
+ * itself (no id) is the portal's own Applications tab, not an application.
+ */
+export function developerApplicationRoute(pathname = currentPath()): {
+  id: string | null;
+  page: DeveloperApplicationPage;
+} {
+  const parts = normalizedPath(pathname).split("/").filter(Boolean);
+  if (parts[0] !== "dashboard" || parts[1] !== "developer" || parts[2] !== "applications") {
+    return { id: null, page: "overview" };
+  }
+  const id = parts[3] || null;
+  const page = parts[4] as DeveloperApplicationPage | undefined;
+  return { id, page: page && DEVELOPER_APPLICATION_PAGES.includes(page) ? page : "overview" };
+}
+
+/** The address of one page of a registered application, in the apex form. */
+export function developerApplicationPath(id: string, page: DeveloperApplicationPage = "overview") {
+  const base = `/dashboard/developer/applications/${encodeURIComponent(id)}`;
+  return page === "overview" ? base : `${base}/${page}`;
+}
+
 export function dashboardServersPath() {
   return "/dashboard/servers";
 }

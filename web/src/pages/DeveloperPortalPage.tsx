@@ -24,11 +24,12 @@ import { Select } from "../components/dashboard/Select";
 import { SettingCard, SettingCards } from "../components/dashboard/SettingCards";
 import { Switch } from "../components/dashboard/Switch";
 import { MemberAvatar } from "../components/dashboard/UserAvatar";
+import { DeveloperApplicationView } from "../components/developer/DeveloperApplicationDetail";
 import { DeveloperApplicationReviewView, DeveloperApplicationsView } from "../components/developer/DeveloperApplicationsView";
 import { DeveloperPage, DeveloperScopePicker, DeveloperScopeSummary } from "../components/developer/DeveloperLayout";
 import { Icon } from "../components/Icon";
 import { useStrings } from "../i18n";
-import { currentPath, dashboardServersPath, dashboardUserPath, developerPortalPath, developerTabFromPath, navigate, publicPath, siteHref } from "../router";
+import { currentPath, dashboardServersPath, dashboardUserPath, developerApplicationPath, developerApplicationRoute, developerPortalPath, developerTabFromPath, navigate, publicPath, siteHref, type DeveloperApplicationPage } from "../router";
 import type {
   AuthStatus,
   DeveloperAccessList,
@@ -52,6 +53,15 @@ const PORTAL_TABS: ShellTab[] = [
 const OWNER_REVIEW_TAB: ShellTab = { id: "review", label: "Application review", icon: "shield" };
 const OWNER_ACCESS_TAB: ShellTab = { id: "access", label: "Access management", icon: "users" };
 
+// One registered application is its own workspace inside the portal, so its
+// pages replace the portal's tabs in the sidebar while it is open.
+const APPLICATION_TABS: ShellTab[] = [
+  { id: "overview", label: "Overview", icon: "grid" },
+  { id: "settings", label: "Settings", icon: "settings" },
+  { id: "analytics", label: "Analytics", icon: "chart" },
+  { id: "logs", label: "Logs", icon: "terminal" },
+];
+
 function tabFromPath(owner: boolean): PortalTab {
   const tab = developerTabFromPath();
   if ((tab === "access" || tab === "review") && !owner) return "overview";
@@ -73,6 +83,9 @@ export function DeveloperPortalPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<PortalTab>(() => tabFromPath(false));
+  // The address, kept in state so the portal re-renders on Back and Forward and
+  // on a navigation into or out of one application's own workspace.
+  const [routePath, setRoutePath] = useState<string>(() => currentPath());
   const [policyAgreed, setPolicyAgreed] = useState(false);
   const [policyDismissed, setPolicyDismissed] = useState(false);
   const [acceptingPolicy, setAcceptingPolicy] = useState(false);
@@ -99,9 +112,13 @@ export function DeveloperPortalPage() {
   const [reviewingAppeal, setReviewingAppeal] = useState("");
 
   const isOwner = Boolean(me?.access.is_owner);
+  const applicationRoute = developerApplicationRoute(routePath);
+  const applicationId = applicationRoute.id;
   const tabs = useMemo(
-    () => (isOwner ? [...PORTAL_TABS, OWNER_REVIEW_TAB, OWNER_ACCESS_TAB] : PORTAL_TABS),
-    [isOwner],
+    () => applicationId
+      ? APPLICATION_TABS
+      : isOwner ? [...PORTAL_TABS, OWNER_REVIEW_TAB, OWNER_ACCESS_TAB] : PORTAL_TABS,
+    [applicationId, isOwner],
   );
 
   useEffect(() => {
@@ -132,12 +149,18 @@ export function DeveloperPortalPage() {
   // The active tab is the address, so Back and Forward move between tabs the
   // same way they move between pages.
   useEffect(() => {
-    const sync = () => setTab(tabFromPath(Boolean(me?.access.is_owner)));
+    const sync = () => {
+      setRoutePath(currentPath());
+      setTab(tabFromPath(Boolean(me?.access.is_owner)));
+    };
     window.addEventListener("popstate", sync);
     return () => window.removeEventListener("popstate", sync);
   }, [me?.access.is_owner]);
 
   useEffect(() => {
+    // An application's own pages keep their id in the path; the portal's tab
+    // normalisation must not collapse them back to the applications list.
+    if (applicationId) return;
     if (!me?.access.enabled) return;
     if (!tabs.some((item) => item.id === tab)) {
       // An owner-only address in a session that is not the owner: show the
@@ -150,7 +173,7 @@ export function DeveloperPortalPage() {
     if (window.location.pathname !== publicPath(target)) {
       window.history.replaceState(null, "", publicPath(target));
     }
-  }, [me?.access.enabled, tab, tabs]);
+  }, [applicationId, me?.access.enabled, tab, tabs]);
 
   const loadKeys = useCallback(async () => {
     setLoadingPanel(true);
@@ -212,6 +235,11 @@ export function DeveloperPortalPage() {
     setNewSecret("");
     // The path is the tab: pushing it is what the shell's own popstate listener
     // reads back, and it keeps the address shareable and reloadable.
+    // Inside an application the shell only offers that application's pages.
+    if (applicationId) {
+      navigate(developerApplicationPath(applicationId, next as DeveloperApplicationPage));
+      return;
+    }
     navigate(developerPortalPath(next as PortalTab));
   };
 
@@ -359,7 +387,7 @@ export function DeveloperPortalPage() {
       staffRole={staffRole}
       developerAccess
       developerTabs={tabs}
-      activeDeveloperTab={activeTab}
+      activeDeveloperTab={applicationId ? applicationRoute.page : activeTab}
       onDeveloperTabChange={changeTab}
     >
       {content}
@@ -755,9 +783,11 @@ export function DeveloperPortalPage() {
     </DeveloperPage>
   );
 
-  const content = tab === "applications"
-    ? <DeveloperApplicationsView auth={auth} me={me} />
-    : tab === "review"
+  const content = applicationId
+    ? <DeveloperApplicationView applicationId={applicationId} page={applicationRoute.page} auth={auth} me={me} />
+    : tab === "applications"
+      ? <DeveloperApplicationsView auth={auth} me={me} />
+      : tab === "review"
       ? <DeveloperApplicationReviewView auth={auth} />
       : tab === "keys"
         ? keysPanel

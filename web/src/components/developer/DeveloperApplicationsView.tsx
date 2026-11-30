@@ -2,19 +2,15 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   createDeveloperApplication,
-  deleteDeveloperApplication,
   getDeveloperApplicationReview,
   getDeveloperApplications,
   reviewDeveloperApplication,
-  testDeveloperWebhook,
-  updateDeveloperWebhook,
 } from "../../api";
 import { DeveloperDocsLink } from "../DeveloperDocsLink";
 import { Icon } from "../Icon";
 import { Field } from "../dashboard/FormField";
 import { SectionTitle } from "../dashboard/SectionTitle";
-import { SettingCard, SettingCards } from "../dashboard/SettingCards";
-import { Switch } from "../dashboard/Switch";
+import { developerApplicationPath, navigate, publicPath } from "../../router";
 import { DeveloperPage, DeveloperScopePicker } from "./DeveloperLayout";
 import type {
   AuthStatus,
@@ -30,11 +26,11 @@ function when(timestamp: number | null | undefined) {
   return new Date(timestamp * 1000).toLocaleString();
 }
 
-function ScopeChips({ scopes }: { scopes: string[] }) {
+export function ScopeChips({ scopes }: { scopes: string[] }) {
   return <div className="developer-key-scopes">{scopes.length ? scopes.map((scope) => <code key={scope}>{scope}</code>) : <span className="developer-muted-copy">No permissions</span>}</div>;
 }
 
-function ApplicationStatus({ status }: { status: DeveloperApplication["status"] }) {
+export function ApplicationStatus({ status }: { status: DeveloperApplication["status"] }) {
   return <span className={`developer-application-status is-${status}`}>{status}</span>;
 }
 
@@ -58,117 +54,6 @@ function ScreenshotExample() {
   );
 }
 
-function WebhookEditor({
-  application,
-  csrfToken,
-  developerScopes,
-  availableEvents,
-  onSaved,
-}: {
-  application: DeveloperApplication;
-  csrfToken?: string;
-  developerScopes: string[];
-  availableEvents: DeveloperApplicationList["events"];
-  onSaved: (updated: DeveloperApplication) => void;
-}) {
-  const [url, setUrl] = useState(application.webhook.url || "");
-  const [enabled, setEnabled] = useState(Boolean(application.webhook.enabled));
-  const [events, setEvents] = useState<string[]>(application.webhook.events || []);
-  const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
-  const canReceiveEvents = application.approved_scopes.includes("warns:read") && developerScopes.includes("warns:read");
-
-  const save = async () => {
-    if (!csrfToken || saving) return;
-    setSaving(true);
-    try {
-      const result = await updateDeveloperWebhook(application.id, { url, enabled, events }, csrfToken);
-      onSaved({ ...application, webhook: result.webhook, webhook_configured: Boolean(result.webhook.url) });
-      notifySuccess(result.webhook.enabled ? "Webhook delivery enabled." : "Webhook settings saved.", "developer-webhook");
-    } catch (reason) {
-      notifyError(reason instanceof Error ? reason.message : "The webhook could not be saved.", "developer-webhook");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const test = async () => {
-    if (!csrfToken || testing) return;
-    setTesting(true);
-    try {
-      const result = await testDeveloperWebhook(application.id, csrfToken);
-      notifySuccess(`Test event delivered (HTTP ${result.status ?? "ok"}).`, "developer-webhook");
-    } catch (reason) {
-      notifyError(reason instanceof Error ? reason.message : "The test event could not be delivered.", "developer-webhook");
-    } finally {
-      setTesting(false);
-    }
-  };
-
-  const toggleEvent = (event: string) => {
-    setEvents((current) => current.includes(event) ? current.filter((item) => item !== event) : [...current, event]);
-  };
-
-  const copySecret = async () => {
-    if (!application.webhook.secret) return;
-    try {
-      await navigator.clipboard.writeText(application.webhook.secret);
-      notifySuccess("Webhook signing secret copied.", "developer-webhook");
-    } catch {
-      notifyError("The browser blocked clipboard access. Select the secret and copy it manually.", "developer-webhook");
-    }
-  };
-
-  return (
-    <div className="developer-webhook-editor">
-      <SectionTitle
-        label="Event delivery"
-        title="Bot webhook"
-        detail="Niko sends only events from guilds where this bot and Niko are both members. Verify X-Niko-Signature before trusting a delivery."
-        action={<span className={`developer-status${enabled ? "" : " is-off"}`}>{enabled ? "Enabled" : "Off"}</span>}
-      />
-      {!canReceiveEvents ? <p className="setting-note" role="status"><strong>Warnings read is not available.</strong> Ask the owner to approve <code>warns:read</code> for this application and restore the same permission on your developer account before enabling warning events.</p> : null}
-      <Field label="HTTPS endpoint" hint="The URL that receives signed POST requests from Niko.">
-        <input value={url} placeholder="https://api.yourbot.dev/niko/events" onChange={(event) => setUrl(event.target.value)} />
-      </Field>
-      <Field label="Events" hint="Choose the event types this endpoint should receive.">
-        <SettingCards className="developer-event-picker">
-          {availableEvents.map((event) => (
-            <SettingCard
-              key={event.key}
-              title={event.label}
-              hint={event.description}
-              action={<Switch size="sm" checked={events.includes(event.key)} onCheckedChange={() => toggleEvent(event.key)} aria-label={`${event.label} webhook event`} />}
-            />
-          ))}
-        </SettingCards>
-      </Field>
-      <SettingCards>
-        <SettingCard title="Enable deliveries" hint="Keep the endpoint saved while temporarily pausing event delivery." action={<Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Enable webhook deliveries" />} />
-      </SettingCards>
-      <div className="setting-footer">
-        <span role="status">The signing secret stays the same until the webhook is recreated.</span>
-        <div className="developer-webhook-actions">
-          <button className="button button-muted button-small" onClick={test} disabled={testing || !url.trim()}>{testing ? "Sending…" : "Send test event"}</button>
-          <button className="button button-primary button-small" onClick={save} disabled={saving || !canReceiveEvents || (enabled && !url.trim())}>{saving ? "Saving…" : "Save webhook"}</button>
-        </div>
-      </div>
-      {application.webhook.secret ? (
-        <div className="developer-webhook-secret">
-          <div><span>Signing secret</span><small>Use this to verify every delivery.</small></div>
-          <code>{application.webhook.secret}</code>
-          <button className="button button-small button-muted" onClick={copySecret}><Icon name="copy" /> Copy</button>
-        </div>
-      ) : null}
-      <div className="developer-webhook-delivery">
-        <span>Last delivery: {when(application.webhook.last_delivery_at)}</span>
-        <span>{application.webhook.last_delivery_status ? `HTTP ${application.webhook.last_delivery_status}` : "No response yet"}</span>
-        {application.webhook.last_delivery_error ? <span className="developer-webhook-error">{application.webhook.last_delivery_error}</span> : null}
-      </div>
-    </div>
-  );
-}
-
 export function DeveloperApplicationsView({ auth, me }: { auth: AuthStatus; me: DeveloperMe }) {
   const [data, setData] = useState<DeveloperApplicationList | null>(null);
   const [loading, setLoading] = useState(true);
@@ -180,7 +65,6 @@ export function DeveloperApplicationsView({ auth, me }: { auth: AuthStatus; me: 
   const [preview, setPreview] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -249,18 +133,6 @@ export function DeveloperApplicationsView({ auth, me }: { auth: AuthStatus; me: 
     }
   };
 
-  const remove = async (applicationId: string) => {
-    if (!auth.csrf_token) return;
-    try {
-      await deleteDeveloperApplication(applicationId, auth.csrf_token);
-      setConfirmDelete("");
-      setData((current) => current ? { ...current, applications: current.applications.filter((app) => app.id !== applicationId) } : current);
-      notifySuccess("Denied application removed.", "developer-application");
-    } catch (reason) {
-      notifyError(reason instanceof Error ? reason.message : "The application could not be removed.", "developer-application");
-    }
-  };
-
   if (loading && !data) {
     return <div className="settings-stack developer-settings-stack"><div className="empty-state">Loading applications…</div></div>;
   }
@@ -268,8 +140,8 @@ export function DeveloperApplicationsView({ auth, me }: { auth: AuthStatus; me: 
   return (
     <DeveloperPage
       eyebrow="Bot applications"
-      title="Applications & webhooks"
-      text="Register your bot, wait for owner verification, then receive detected guild events instead of polling for warnings."
+      title="Applications"
+      text="Register your bot, wait for owner verification, then open it to manage webhooks and read its traffic."
       actions={<>
         <button className="button button-primary button-small" onClick={() => setFormOpen(true)}><Icon name="plus" /> Register application</button>
         <button className="button button-muted button-small" onClick={load} disabled={loading}><Icon name="refresh" /> Refresh</button>
@@ -278,43 +150,46 @@ export function DeveloperApplicationsView({ auth, me }: { auth: AuthStatus; me: 
       <p className="setting-note" role="note"><strong>Verification is manual.</strong> Your screenshot must show Discord's profile menu open with your username visible and the same Application ID you submit. The Niko owner compares it with the bot resolved from Discord before approving.</p>
 
       <section className="dash-panel settings-panel">
-        <SectionTitle label="Your applications" title={`${data?.applications.length || 0} registered`} detail="Approved applications can be bound to API keys and receive signed webhook events." icon="terminal" />
+        <SectionTitle label="Your applications" title={`${data?.applications.length || 0} registered`} detail="Open an application for its settings, analytics and logs." icon="terminal" />
         {!data?.applications.length ? <div className="empty-state">No applications yet. Use Register application to request reviewed access.</div> : (
-          <div className="developer-application-list">
-            {data.applications.map((application) => (
-              <article key={application.id} className={`developer-application-card is-${application.status}`}>
-                <div className="developer-application-card-head">
-                  <div className="developer-application-identity">
-                    {application.bot_avatar_url ? <img src={application.bot_avatar_url} alt="" /> : <span className="developer-avatar-fallback">{application.name.slice(0, 1).toUpperCase()}</span>}
-                    <div>
-                      <strong>{application.name}</strong>
-                      <small>{application.bot_username ? `@${application.bot_username} · ` : ""}{application.bot_user_id}</small>
+          <div className="developer-app-grid">
+            {data.applications.map((application) => {
+              const scopes = application.status === "approved" ? application.approved_scopes : application.requested_scopes;
+              const path = developerApplicationPath(application.id);
+              return (
+                <a
+                  key={application.id}
+                  className={`developer-app-card is-${application.status}`}
+                  href={publicPath(path)}
+                  onClick={(event) => {
+                    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    navigate(path);
+                  }}
+                >
+                  <div className="developer-app-card-head">
+                    <div className="developer-application-identity">
+                      {application.bot_avatar_url ? <img src={application.bot_avatar_url} alt="" /> : <span className="developer-avatar-fallback">{application.name.slice(0, 1).toUpperCase()}</span>}
+                      <div>
+                        <strong>{application.name}</strong>
+                        <small>{application.bot_username ? `@${application.bot_username} · ` : ""}{application.bot_user_id}</small>
+                      </div>
                     </div>
+                    <ApplicationStatus status={application.status} />
                   </div>
-                  <ApplicationStatus status={application.status} />
-                </div>
-                <p>{application.description || "No description provided."}</p>
-                <div className="developer-application-meta">
-                  <span>Submitted {when(application.submitted_at)}</span>
-                  <span>{application.status === "approved" ? `Approved ${when(application.reviewed_at)}` : application.status === "denied" ? `Reviewed ${when(application.reviewed_at)}` : "Waiting for owner review"}</span>
-                  {application.screenshot ? <a href={application.screenshot.url} target="_blank" rel="noreferrer">View screenshot <Icon name="external" size={12} /></a> : null}
-                </div>
-                <div className="developer-application-scope-row">
-                  <div><span className="developer-application-label">Requested</span><ScopeChips scopes={application.requested_scopes} /></div>
-                  {application.status === "approved" ? <div><span className="developer-application-label">Approved</span><ScopeChips scopes={application.approved_scopes} /></div> : null}
-                </div>
-                {application.review_note ? <div className="developer-appeal-note"><span>Owner note</span>{application.review_note}</div> : null}
-                {application.status === "approved" ? <WebhookEditor application={application} csrfToken={auth.csrf_token} developerScopes={me.access.scopes} availableEvents={data?.events || []} onSaved={(updated) => setData((current) => current ? { ...current, applications: current.applications.map((app) => app.id === updated.id ? updated : app) } : current)} /> : null}
-                {application.status === "denied" ? (
-                  <div className="developer-application-actions">
-                    <span className="developer-muted-copy">Fix the submission and submit the same bot ID again to reopen review.</span>
-                    {confirmDelete === application.id ? (
-                      <><button className="button button-small developer-danger" onClick={() => remove(application.id)}>Confirm remove</button><button className="button button-small button-muted" onClick={() => setConfirmDelete("")}>Cancel</button></>
-                    ) : <button className="button button-small button-muted" onClick={() => setConfirmDelete(application.id)}>Remove</button>}
+                  <p className="developer-app-card-desc">{application.description || "No description provided."}</p>
+                  <div className="developer-application-meta">
+                    <span>{application.status === "approved" ? `Approved ${when(application.reviewed_at)}` : application.status === "denied" ? `Reviewed ${when(application.reviewed_at)}` : `Submitted ${when(application.submitted_at)}`}</span>
+                    <span>{scopes.length} scope{scopes.length === 1 ? "" : "s"}</span>
+                    <span>{application.webhook_configured ? "Webhook configured" : "No webhook"}</span>
                   </div>
-                ) : null}
-              </article>
-            ))}
+                  <div className="developer-app-card-foot">
+                    <div className="developer-key-scopes">{scopes.slice(0, 3).map((scope) => <code key={scope}>{scope}</code>)}{scopes.length > 3 ? <code>+{scopes.length - 3}</code> : null}</div>
+                    <span className="developer-app-card-open">Open <Icon name="arrow" size={13} /></span>
+                  </div>
+                </a>
+              );
+            })}
           </div>
         )}
       </section>
