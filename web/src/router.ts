@@ -183,6 +183,24 @@ export function dashboardUserPath(tab: UserTab = "overview") {
   return tab === "overview" ? "/dashboard" : `/dashboard/me/${tab}`;
 }
 
+/** The developer portal's tabs, each with its own address under the portal. */
+export type DeveloperTab = "overview" | "applications" | "keys" | "logs" | "review" | "access";
+
+const DEVELOPER_TABS: DeveloperTab[] = ["overview", "applications", "keys", "logs", "review", "access"];
+
+/** Which developer portal tab an address names; the portal root is the overview. */
+export function developerTabFromPath(pathname = currentPath()): DeveloperTab {
+  const parts = normalizedPath(pathname).split("/").filter(Boolean);
+  if (parts[0] !== "dashboard" || parts[1] !== "developer") return "overview";
+  const tab = parts[2] as DeveloperTab | undefined;
+  return tab && DEVELOPER_TABS.includes(tab) ? tab : "overview";
+}
+
+/** The address a developer portal tab lives at, in the apex form. */
+export function developerPortalPath(tab: DeveloperTab = "overview") {
+  return tab === "overview" ? "/dashboard/developer" : `/dashboard/developer/${tab}`;
+}
+
 export function dashboardServersPath() {
   return "/dashboard/servers";
 }

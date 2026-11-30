@@ -9,6 +9,7 @@ import {
   testDeveloperWebhook,
   updateDeveloperWebhook,
 } from "../../api";
+import { DeveloperDocsLink } from "../DeveloperDocsLink";
 import { Icon } from "../Icon";
 import { Field } from "../dashboard/FormField";
 import { SectionTitle } from "../dashboard/SectionTitle";
@@ -317,7 +318,7 @@ export function DeveloperApplicationsView({ auth, me }: { auth: AuthStatus; me: 
           </div>
         )}
       </section>
-      {approvedApps.length ? <p className="form-hint">Approved applications can create app-bound keys on the <a href="#keys">API keys</a> page.</p> : null}
+      {approvedApps.length ? <p className="form-hint">Approved applications can create app-bound keys on the <DeveloperDocsLink to="/dashboard/developer/keys">API keys</DeveloperDocsLink> page.</p> : null}
 
       {formOpen ? createPortal(
         <div

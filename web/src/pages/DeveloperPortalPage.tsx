@@ -26,7 +26,7 @@ import { DeveloperApplicationReviewView, DeveloperApplicationsView } from "../co
 import { DeveloperPage, DeveloperScopePicker, DeveloperScopeSummary } from "../components/developer/DeveloperLayout";
 import { Icon } from "../components/Icon";
 import { useStrings } from "../i18n";
-import { dashboardServersPath, dashboardUserPath, navigate } from "../router";
+import { currentPath, dashboardServersPath, dashboardUserPath, developerPortalPath, developerTabFromPath, navigate, publicPath } from "../router";
 import type {
   AuthStatus,
   DeveloperAccessList,
@@ -50,10 +50,10 @@ const PORTAL_TABS: ShellTab[] = [
 const OWNER_REVIEW_TAB: ShellTab = { id: "review", label: "Application review", icon: "shield" };
 const OWNER_ACCESS_TAB: ShellTab = { id: "access", label: "Access management", icon: "users" };
 
-function tabFromHash(owner: boolean): PortalTab {
-  const raw = window.location.hash.replace(/^#/, "").trim() as PortalTab;
-  if ((raw === "access" || raw === "review") && !owner) return "overview";
-  return ["overview", "applications", "keys", "logs", "review", "access"].includes(raw) ? raw : "overview";
+function tabFromPath(owner: boolean): PortalTab {
+  const tab = developerTabFromPath();
+  if ((tab === "access" || tab === "review") && !owner) return "overview";
+  return tab;
 }
 
 function when(timestamp: number | null | undefined) {
@@ -70,7 +70,7 @@ export function DeveloperPortalPage() {
   const [staffRole, setStaffRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [tab, setTab] = useState<PortalTab>(() => tabFromHash(false));
+  const [tab, setTab] = useState<PortalTab>(() => tabFromPath(false));
   const [policyAgreed, setPolicyAgreed] = useState(false);
   const [policyDismissed, setPolicyDismissed] = useState(false);
   const [acceptingPolicy, setAcceptingPolicy] = useState(false);
@@ -116,8 +116,7 @@ export function DeveloperPortalPage() {
         if (!active) return;
         setMe(developer);
         setStaffRole(staffStatus?.role || null);
-        const nextTab = tabFromHash(developer.access.is_owner);
-        setTab(nextTab);
+        setTab(tabFromPath(developer.access.is_owner));
       })
       .catch((reason) => {
         if (active) setError(reason instanceof Error ? reason.message : "The developer portal is unavailable.");
@@ -128,20 +127,27 @@ export function DeveloperPortalPage() {
     return () => { active = false; };
   }, []);
 
+  // The active tab is the address, so Back and Forward move between tabs the
+  // same way they move between pages.
   useEffect(() => {
-    const sync = () => setTab(tabFromHash(Boolean(me?.access.is_owner)));
-    window.addEventListener("hashchange", sync);
-    return () => window.removeEventListener("hashchange", sync);
+    const sync = () => setTab(tabFromPath(Boolean(me?.access.is_owner)));
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
   }, [me?.access.is_owner]);
 
   useEffect(() => {
     if (!me?.access.enabled) return;
     if (!tabs.some((item) => item.id === tab)) {
+      // An owner-only address in a session that is not the owner: show the
+      // overview and put the address back where it can stay.
       setTab("overview");
+      window.history.replaceState(null, "", publicPath(developerPortalPath("overview")));
       return;
     }
-    const target = `#${tab}`;
-    if (window.location.hash !== target) window.history.replaceState(null, "", target);
+    const target = developerPortalPath(tab);
+    if (window.location.pathname !== publicPath(target)) {
+      window.history.replaceState(null, "", publicPath(target));
+    }
   }, [me?.access.enabled, tab, tabs]);
 
   const loadKeys = useCallback(async () => {
@@ -201,8 +207,10 @@ export function DeveloperPortalPage() {
   }, [me?.access.scopes.join(","), keyApplicationId, keyApplications]);
 
   const changeTab = (next: string) => {
-    setTab(next as PortalTab);
     setNewSecret("");
+    // The path is the tab: pushing it is what the shell's own popstate listener
+    // reads back, and it keeps the address shareable and reloadable.
+    navigate(developerPortalPath(next as PortalTab));
   };
 
   const acceptPolicy = async () => {
@@ -365,7 +373,8 @@ export function DeveloperPortalPage() {
       description="Sign in with Discord to open your developer workspace."
       back={{ label: t("auth.back"), onClick: () => navigate("/") }}
     >
-      <DiscordSignIn next="/dashboard/developer" available={auth.oauth_available} />
+      {/* Signing in returns to the tab the address named, not the overview. */}
+      <DiscordSignIn next={currentPath()} available={auth.oauth_available} />
     </AuthScreen>;
   }
   if (error) {

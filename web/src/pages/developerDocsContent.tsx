@@ -406,7 +406,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
 
         <h2 id="submit">Submit an application</h2>
         <ol>
-          <li>Open the <Link to="/dashboard/developer#applications">Developer portal</Link> and choose <strong>Applications</strong>.</li>
+          <li>Open the <Link to="/dashboard/developer/applications">Developer portal</Link> and choose <strong>Applications</strong>.</li>
           <li>Enter the bot's display name, a short description, and the bot user or Application ID.</li>
           <li>Select the permissions the bot needs. Special scopes cannot be requested here; only the owner can grant them.</li>
           <li>Upload the verification screenshot described below and submit.</li>
@@ -430,7 +430,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
         <p>Approval does not grant permissions that your developer account does not already hold. The application and the developer account must both allow a permission before an app-bound key can use it.</p>
 
         <h2 id="app-keys">App-bound keys</h2>
-        <p>Create a key on the <Link to="/dashboard/developer#keys">API keys</Link> page and select an approved application. The key's effective permissions are the intersection of:</p>
+        <p>Create a key on the <Link to="/dashboard/developer/keys">API keys</Link> page and select an approved application. The key's effective permissions are the intersection of:</p>
         <ul>
           <li>the scopes you assign to the key;</li>
           <li>the scopes the owner approved for the application;</li>
@@ -1021,7 +1021,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
     body: (
       <>
         <h2 id="configure">Configure an endpoint</h2>
-        <p>Webhooks are available after an application is approved. Open <strong>Applications</strong> in the <Link to="/dashboard/developer#applications">Developer portal</Link>, expand the approved application, and add an HTTPS endpoint. Choose the events to receive, enable delivery, and save. Use <strong>Send test event</strong> to verify the endpoint before relying on it.</p>
+        <p>Webhooks are available after an application is approved. Open <strong>Applications</strong> in the <Link to="/dashboard/developer/applications">Developer portal</Link>, expand the approved application, and add an HTTPS endpoint. Choose the events to receive, enable delivery, and save. Use <strong>Send test event</strong> to verify the endpoint before relying on it.</p>
         <p>The endpoint must use HTTPS and resolve only to public addresses. Private, loopback, link-local, and metadata addresses are rejected.</p>
 
         <h2 id="events">Event types</h2>
@@ -1376,7 +1376,7 @@ if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(digest))) {
         <ul>
           <li>Log the status, <code>code</code>, <code>report_code</code>, request path, latency, and key prefix; never log the raw key or query string.</li>
           <li>Read <code>X-Niko-Scopes</code> to confirm the effective scopes returned by the API.</li>
-          <li>Use the <Link to="/dashboard/developer">Developer portal</Link> usage log to compare your request with what Niko recorded.</li>
+          <li>Use the <Link to="/dashboard/developer/logs">Developer portal</Link> usage log to compare your request with what Niko recorded.</li>
           <li>Include the request path, timestamp, key prefix, error code, and report code in a support ticket, never the full secret.</li>
         </ul>
       </>
@@ -1471,7 +1471,7 @@ if (!crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(digest))) {
         <p>If the appeal is approved, portal access returns but revoked keys stay revoked. Create a new key and implement a shared limiter before resuming traffic. The approval DM links to the <Link to="/developers/rate-limits">rate-limit guide</Link> and the <Link to="/developers/policies">developer policies</Link>.</p>
 
         <h2 id="security-incidents">Security incidents</h2>
-        <p>If a key leaks, revoke it in the <Link to="/dashboard/developer">Developer portal</Link> immediately, then open a ticket with the key prefix, the time you noticed the exposure, and what data the key could access. Prompt reporting limits the impact and is expected under the developer policies.</p>
+        <p>If a key leaks, revoke it in the <Link to="/dashboard/developer/keys">Developer portal</Link> immediately, then open a ticket with the key prefix, the time you noticed the exposure, and what data the key could access. Prompt reporting limits the impact and is expected under the developer policies.</p>
         <div className="developer-docs-cta">
           <div><strong>Need a key or a scope?</strong><span>Join the support server and open a ticket describing what you are building.</span></div>
           <DeveloperDocsLink to="/discord" className="button button-primary button-small">Open the support server <Icon name="arrow" size={14} /></DeveloperDocsLink>
