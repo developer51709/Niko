@@ -263,6 +263,11 @@ def auth_callback():
     # Which scopes this session actually holds. A referral join needs
     # ``guilds.join``, and a session that predates it has to re-authorize.
     session["oauth_scopes"] = granted_scopes
+    # Without this Flask writes a browser-session cookie, so closing the browser
+    # ended the sign-in and the next visit went through Discord again. A
+    # permanent session gets ``PERMANENT_SESSION_LIFETIME`` instead, renewed on
+    # each request, so members stay signed in between visits.
+    session.permanent = True
 
     response = redirect(_oauth_destination(str(sign_in.get("r") or ""), str(sign_in.get("n") or "/dashboard")))
     return _drop_legacy_session_cookie(response)

@@ -30,6 +30,8 @@ import os
 import secrets
 import time
 
+from datetime import timedelta
+
 from flask import Flask, jsonify, request, send_from_directory
 
 from . import config, runtime, social
@@ -98,6 +100,14 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 # without subdomain routing would finish the sign-in and lose the session on the
 # very next request.
 app.config["SESSION_COOKIE_DOMAIN"] = config.session_cookie_domain() or None
+# A sign-in has to survive a closed browser. Without a permanent session Flask
+# emits a browser-session cookie, which the browser drops when it quits, so every
+# visit started the whole Discord round trip again. The lifetime is renewed on
+# each request (``SESSION_REFRESH_EACH_REQUEST``), so the window slides and a
+# browser that keeps coming back stays signed in; the sign-in route is what
+# marks a real user's session permanent, leaving the short-lived test links as
+# browser-session cookies.
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
 
 # ── Instance state ────────────────────────────────────────────────────────────
 
