@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from utils.image.level_card import render_level_card
 from utils.image.cards import edit_with_card
 from utils.image.economy_card import fetch_avatar_bytes
-from utils.loading_cards import loading_card_url
+from utils.loading_cards import hold_placeholder, loading_card_url
 
 from utils.command_locales import command_texts
 from utils.moderation.ratelimit import mass_role_limiter
@@ -488,11 +488,19 @@ class Leveling(commands.Cog):
         so a slow avatar fetch never leaves the member with a bare "thinking"
         state. Prefix commands get a new message; slash commands reuse the
         deferred response, so neither path leaves a duplicate card behind.
+
+        Returns the message and the monotonic time it was posted, which the
+        caller passes to :func:`hold_placeholder` before swapping the render in:
+        a fast render has to wait out the placeholder's minimum time or the two
+        edits can arrive at Discord out of order.
         """
         view = _loading_card_view(card_type)
+        shown_at = time.monotonic()
         if ctx.interaction:
-            return await ctx.interaction.edit_original_response(view=view)
-        return await ctx.send(view=view)
+            message = await ctx.interaction.edit_original_response(view=view)
+        else:
+            message = await ctx.send(view=view)
+        return message, shown_at
 
     # ── MIGRATION HELPERS ──────────────────────────
 
@@ -825,7 +833,7 @@ class Leveling(commands.Cog):
 
         if ctx.interaction:
             await ctx.interaction.response.defer()
-        message = await self._show_loading_card(ctx, "rank")
+        message, shown_at = await self._show_loading_card(ctx, "rank")
 
         # Fetch avatar
         avatar_url = member.display_avatar.url if member.display_avatar else None
@@ -856,6 +864,7 @@ class Leveling(commands.Cog):
             accent_colour=discord.Colour.from_rgb(*accent) if accent else discord.Colour(ACCENT_BRAND),
         )
         view.add_item(container)
+        await hold_placeholder(shown_at)
         await edit_with_card(message, view=view, buffer=card_image, filename="level_card.png")
 
     # `/leveling rank` is long to type with a prefix, so the prefix side gets

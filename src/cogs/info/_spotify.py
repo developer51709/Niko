@@ -1,6 +1,7 @@
 """Info — /spotify, and the loading card it shows while the card renders."""
 
 import os
+import time
 
 import discord
 from discord.ext import commands
@@ -10,7 +11,7 @@ from config.emojis import get_emoji
 from utils.image.economy_card import fetch_avatar_bytes
 from utils.image.cards import edit_with_card
 from utils.image.spotify_card import render_spotify_card
-from utils.loading_cards import loading_card_url
+from utils.loading_cards import hold_placeholder, loading_card_url
 from ._messages import msg
 
 from utils.command_locales import command_texts
@@ -82,6 +83,10 @@ class SpotifyMixin:
         if ctx.interaction:
             await ctx.interaction.response.defer()
         loading = _spotify_loading_card_view("nowplaying")
+        # The render has to wait out the placeholder's minimum time: two edits
+        # fired back to back can be applied in either order, leaving the loading
+        # GIF on top of the finished card.
+        shown_at = time.monotonic()
         message = await (
             ctx.interaction.edit_original_response(view=loading)
             if ctx.interaction
@@ -127,4 +132,5 @@ class SpotifyMixin:
 
         view = discord.ui.LayoutView()
         view.add_item(container)
+        await hold_placeholder(shown_at)
         await edit_with_card(message, view=view, buffer=buf, filename="spotify.png")
