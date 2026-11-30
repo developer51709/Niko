@@ -289,7 +289,7 @@ function staticMetadataPlugin(): Plugin {
       // a progress bar for work the failed build never produced.
       if (!buildStarted || buildFailed) return;
       // The favicon and every PWA icon are generated before the build by
-      // scripts/generate_site_icons.mjs, so the public directory already holds
+      // scripts/prebuild/generate_site_icons.mjs, so the public directory already holds
       // the final PNGs Vite copies into dist.
       const dist = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "../src/website/dist");
       writeMachineReadableContent(dist);

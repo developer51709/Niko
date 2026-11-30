@@ -40,7 +40,7 @@ website build at `src/website/dist/assets/discovery/` so the running bot serves 
 above before the next full build. Both copies are generated, never hand-edited:
 
 ```bash
-python3 scripts/generate_discovery_cards.py
+python3 scripts/prebuild/build.py
 ```
 
 `npm run build` runs the same script through the package's `prebuild` hook, so a build

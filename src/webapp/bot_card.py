@@ -36,7 +36,7 @@ TAGLINE = "Moderation, music, leveling, economy and AI \u2014 one bot."
 CHIP_LABEL = "NIKO \u00b7 GLOBAL PROFILE"
 
 # The website favicon: the bot's own face on a rounded tile. The corner radius
-# is the app icon's (``scripts/generate_site_icons.mjs``), so a browser tab and a
+# is the app icon's (``scripts/prebuild/generate_site_icons.mjs``), so a browser tab and a
 # pinned app icon share one silhouette. The tile colour shows wherever the
 # avatar is transparent, and around the corners the clip cuts away.
 FAVICON_SIZE = 512

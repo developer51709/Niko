@@ -33,11 +33,11 @@ LISTING_LINKS = (
 def _card_copy() -> dict[str, dict[str, object]]:
     """Load the generator without running its build entry point."""
     spec = importlib.util.spec_from_file_location(
-        "generate_discovery_cards", ROOT / "scripts" / "generate_discovery_cards.py"
+        "generate_discovery_cards", ROOT / "scripts" / "prebuild" / "generate_discovery_cards.py"
     )
     assert spec and spec.loader
     module = importlib.util.module_from_spec(spec)
-    sys.path.insert(0, str(ROOT / "scripts"))
+    sys.path.insert(0, str(ROOT / "scripts" / "prebuild"))
     spec.loader.exec_module(module)
     return module.CARD_COPY
 

@@ -914,7 +914,7 @@ def test_every_lastfm_loading_shape_carries_the_asset_hash(monkeypatch):
     for card, file_name in sorted(cog_module.LOADING_CARD_FILES.items()):
         view = cog_module._loading_view(card)
         path = LOADING_CARDS_FOLDER / file_name
-        assert path.is_file(), f"{path} is missing — run scripts/generate_lastfm_loading_cards.py"
+        assert path.is_file(), f"{path} is missing — run scripts/prebuild/generate_lastfm_loading_cards.py"
         url = str(view.children[0].children[0].items[0].media.url)
         assert url == _hashed_loading_url(file_name), card
 

@@ -25,9 +25,9 @@ The files are written into the Vite ``public`` directory and mirrored into the
 served website build; ``npm run build`` runs this script through the package's
 ``prebuild`` hook.
 
-Run it directly with:
+The prebuild entry point runs it with:
 
-    python3 scripts/generate_placeholder_images.py
+    python3 scripts/prebuild/build.py
 """
 
 from __future__ import annotations
@@ -37,8 +37,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+from progress import Report, report_to  # noqa: E402
 
 from utils.safety import flagged_media  # noqa: E402
 from utils.image._font_resolver import font_getlength  # noqa: E402
@@ -193,16 +194,23 @@ def render(flag: str) -> Image.Image:
     return canvas.resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
 
 
-def main() -> None:
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    DIST_DIR.mkdir(parents=True, exist_ok=True)
-    for flag in flagged_media.FLAG_TYPES:
+def generate(
+    out_dir: Path = OUT_DIR,
+    mirror_dir: Path = DIST_DIR,
+    report: Report | None = None,
+) -> list[Path]:
+    """Write one placeholder card per flag type, into the site and the mirror."""
+    emit = report_to(report)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    mirror_dir.mkdir(parents=True, exist_ok=True)
+    flags = list(flagged_media.FLAG_TYPES)
+    written: list[Path] = []
+    for done, flag in enumerate(flags, start=1):
         card = render(flag)
-        name = f"{flag}.png"
-        card.save(OUT_DIR / name, format="PNG", optimize=True)
-        card.save(DIST_DIR / name, format="PNG", optimize=True)
-        print(f"placeholders: wrote {name}")
-
-
-if __name__ == "__main__":
-    main()
+        file_name = f"{flag}.png"
+        card.save(out_dir / file_name, format="PNG", optimize=True)
+        written.append(out_dir / file_name)
+        card.save(mirror_dir / file_name, format="PNG", optimize=True)
+        written.append(mirror_dir / file_name)
+        emit(done, len(flags), file_name)
+    return written

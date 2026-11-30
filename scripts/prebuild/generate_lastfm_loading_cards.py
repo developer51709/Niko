@@ -7,7 +7,7 @@ card-shaped placeholder from the public website while the real PNG renders:
     https://niko.sryze.cc/assets/loading-cards/lastfm/<shape>.gif
 
 The artwork reuses the graphite canvas, palette and shimmer helpers from
-``scripts/generate_economy_loading_cards.py`` and the layout constants from
+``scripts/prebuild/generate_economy_loading_cards.py`` and the layout constants from
 ``utils.image.lastfm_card``, so the skeleton blocks sit where the finished card
 draws its text — the loading → finished transition does not jump.
 
@@ -15,9 +15,9 @@ Shapes: ``nowplaying`` (the default ``/fm`` card), ``overview``, ``chart``
 (a ten-row board, also used by the other boards), ``recent`` and ``detail``
 (artist or album).
 
-Run it directly with:
+The prebuild entry point runs it with:
 
-    python3 scripts/generate_lastfm_loading_cards.py
+    python3 scripts/prebuild/build.py
 """
 
 from __future__ import annotations
@@ -27,10 +27,11 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(SCRIPTS))
+from progress import Report, report_to  # noqa: E402
 
 from generate_economy_loading_cards import (  # noqa: E402
     FRAME_COUNT,
@@ -215,7 +216,6 @@ def _render_card(name: str, width: int, height: int, drawer, out_dir: Path) -> P
     ]
     path = out_dir / f"{name}.gif"
     _save_gif(frames, path)
-    print(f"  {name:<10} {width}x{height}  {path.relative_to(ROOT)}  {path.stat().st_size / 1024:.0f} KB")
 
     if DIST_DIR.parent.is_dir():
         mirror = DIST_DIR / f"{name}.gif"
@@ -224,19 +224,13 @@ def _render_card(name: str, width: int, height: int, drawer, out_dir: Path) -> P
     return path
 
 
-def generate(out_dir: Path = OUT_DIR) -> list[Path]:
+def generate(out_dir: Path = OUT_DIR, report: Report | None = None) -> list[Path]:
+    """Write the Last.fm loading GIFs, reporting each card as it lands."""
+    emit = report_to(report)
     out_dir.mkdir(parents=True, exist_ok=True)
-    return [
-        _render_card(name, width, height, drawer, out_dir)
-        for name, (width, height, drawer) in CARD_LAYOUTS.items()
-    ]
-
-
-def main() -> None:
-    print("Last.fm loading cards")
-    written = generate()
-    print(f"Wrote {len(written)} animated loading cards ({FRAME_COUNT} frames, {FRAME_MS} ms).")
-
-
-if __name__ == "__main__":
-    main()
+    cards = list(CARD_LAYOUTS.items())
+    written: list[Path] = []
+    for done, (name, (width, height, drawer)) in enumerate(cards, start=1):
+        written.append(_render_card(name, width, height, drawer, out_dir))
+        emit(done, len(cards), f"{name}.gif {width}x{height}")
+    return written

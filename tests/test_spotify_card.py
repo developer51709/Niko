@@ -278,7 +278,7 @@ class SpotifyLoadingCardTests(unittest.TestCase):
                 path = folder / "spotify.gif"
                 self.assertTrue(
                     path.is_file(),
-                    f"{path} is missing — run scripts/generate_spotify_loading_card.py",
+                    f"{path} is missing — run scripts/prebuild/generate_spotify_loading_card.py",
                 )
                 image = Image.open(path)
                 self.assertEqual(image.format, "GIF")

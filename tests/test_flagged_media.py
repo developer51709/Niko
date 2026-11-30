@@ -130,7 +130,7 @@ def test_the_explainer_page_lists_the_same_flag_slugs():
 def test_the_prebuild_script_rendered_every_placeholder(flag):
     for folder in PLACEHOLDER_DIRS:
         path = folder / f"{flag}.png"
-        assert path.is_file(), f"{path} is missing — run scripts/generate_placeholder_images.py"
+        assert path.is_file(), f"{path} is missing — run scripts/prebuild/generate_placeholder_images.py"
         with Image.open(path) as image:
             assert image.format == "PNG"
             assert image.size == (1200, 900)

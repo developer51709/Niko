@@ -23,9 +23,9 @@ The files are written into the Vite ``public`` directory and copied into the
 served website build; ``npm run build`` runs this script first through the
 package's ``prebuild`` hook.
 
-Run it directly with:
+The prebuild entry point runs it with:
 
-    python3 scripts/generate_economy_loading_cards.py
+    python3 scripts/prebuild/build.py
 """
 
 from __future__ import annotations
@@ -35,8 +35,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+from progress import Report, report_to  # noqa: E402
 
 from utils.economy.jobs import shop_loading_row_counts  # noqa: E402
 from utils.image._font_resolver import (  # noqa: E402
@@ -457,7 +458,6 @@ def _render_card(card_type: str, width: int, height: int, file_name: str, out_di
     ]
     path = out_dir / file_name
     _save_gif(frames, path)
-    print(f"  {path.stem:<12} {width}x{height}  {path.relative_to(ROOT)}  {path.stat().st_size / 1024:.0f} KB")
 
     if DIST_DIR.parent.is_dir():
         mirror = DIST_DIR / file_name
@@ -466,24 +466,20 @@ def _render_card(card_type: str, width: int, height: int, file_name: str, out_di
     return path
 
 
-def generate(out_dir: Path = OUT_DIR) -> list[Path]:
+def generate(out_dir: Path = OUT_DIR, report: Report | None = None) -> list[Path]:
+    """Write the economy loading GIFs, reporting each card as it lands."""
+    emit = report_to(report)
+    jobs = [
+        (card_type, width, height, f"{card_type}.gif")
+        for card_type, (width, height, _label) in CARD_LAYOUTS.items()
+        if card_type != "shop"
+    ]
+    jobs.extend(
+        ("shop", SHOP_W, shop_card_height(rows), f"{file_name}.gif")
+        for file_name, rows in _shop_files().items()
+    )
     written: list[Path] = []
-    for card_type, (width, height, _label) in CARD_LAYOUTS.items():
-        if card_type == "shop":
-            continue
-        written.append(_render_card(card_type, width, height, f"{card_type}.gif", out_dir))
-    for file_name, rows in _shop_files().items():
-        written.append(
-            _render_card("shop", SHOP_W, shop_card_height(rows), f"{file_name}.gif", out_dir)
-        )
+    for done, (card_type, width, height, file_name) in enumerate(jobs, start=1):
+        written.append(_render_card(card_type, width, height, file_name, out_dir))
+        emit(done, len(jobs), f"{file_name} {width}x{height}")
     return written
-
-
-def main() -> None:
-    print("Economy loading cards")
-    written = generate()
-    print(f"Wrote {len(written)} animated loading cards.")
-
-
-if __name__ == "__main__":
-    main()

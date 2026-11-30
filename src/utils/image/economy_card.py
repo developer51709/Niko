@@ -853,7 +853,7 @@ SHOP_ROW_H = 78
 def shop_card_height(rows: int) -> int:
     """Height of a shop card showing *rows* item rows.
 
-    Shared with ``scripts/generate_economy_loading_cards.py`` so the shop
+    Shared with ``scripts/prebuild/generate_economy_loading_cards.py`` so the shop
     loading placeholder is exactly as tall as the finished card.
     """
     return SHOP_HEADER_H + max(1, int(rows)) * SHOP_ROW_H + 42

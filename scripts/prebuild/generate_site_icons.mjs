@@ -15,16 +15,15 @@
  * so the icons are never hand-exported and can never drift from the mark the
  * site and render lab draw.
  *
- * Run it directly with:
- *
- *     node scripts/generate_site_icons.mjs
+ * The prebuild entry point spawns it; it writes its files and reports
+ * nothing, because that entry point owns the build's output.
  */
 
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, "../..");
 const PUBLIC_DIR = path.join(ROOT, "web", "public");
 const ICON_DIR = path.join(PUBLIC_DIR, "icons");
 // The built website is committed and served by Flask, so the icons are mirrored
@@ -79,13 +78,17 @@ for (const name of ["favicon.svg", "niko-app-icon.svg"]) {
   await writeEverywhere([path.join(PUBLIC_DIR, name), path.join(MIRROR_DIR, name)], FAVICON_SVG);
 }
 
-for (const icon of ICONS) {
+// Progress is a machine channel, not logging: the prebuild entry point reads
+// these lines and draws them on the build's one progress line.
+function report(done, total, detail) {
+  process.stdout.write(`${JSON.stringify({ done, total, detail })}\n`);
+}
+
+for (const [index, icon] of ICONS.entries()) {
   const png = await renderPng(icon.svg, icon.size);
   await writeEverywhere([
     path.join(ICON_DIR, icon.name),
     path.join(MIRROR_DIR, "icons", icon.name),
   ], png);
-  console.log(`  ${icon.name.padEnd(24)} ${icon.size}x${icon.size}`);
+  report(index + 1, ICONS.length, `${icon.name} ${icon.size}x${icon.size}`);
 }
-
-console.log(`Wrote the favicon and ${ICONS.length} PNG icons.`);

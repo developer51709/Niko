@@ -29,9 +29,9 @@ The files are written into the Vite ``public`` directory and mirrored into the
 served website build; ``npm run build`` runs this script through the package's
 ``prebuild`` hook.
 
-Run it directly with:
+The prebuild entry point runs it with:
 
-    python3 scripts/generate_discovery_cards.py
+    python3 scripts/prebuild/build.py
 """
 
 from __future__ import annotations
@@ -41,8 +41,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+from progress import Report, report_to  # noqa: E402
 
 from utils.image._font_resolver import font_getlength, get_bold, get_reg  # noqa: E402
 
@@ -347,10 +348,12 @@ def _tracked_width(text: str, font: ImageFont.ImageFont, tracking: float) -> flo
 
 
 # ── Assembly ────────────────────────────────────────────────────────────────
-def generate(out_dir: Path = OUT_DIR) -> list[Path]:
+def generate(out_dir: Path = OUT_DIR, report: Report | None = None) -> list[Path]:
     """Write one card per language, plus the mirrored copy the bot serves."""
+    emit = report_to(report)
     written: list[Path] = []
-    for language in CARD_COPY:
+    total = len(CARD_COPY)
+    for done, language in enumerate(CARD_COPY, start=1):
         # RGBA on purpose: the corners outside the card stay transparent.
         card = render(language)
 
@@ -363,14 +366,5 @@ def generate(out_dir: Path = OUT_DIR) -> list[Path]:
         mirror.parent.mkdir(parents=True, exist_ok=True)
         card.save(mirror, format="PNG", optimize=True)
         written.append(mirror)
-
+        emit(done, total, f"{language}.png")
     return written
-
-
-def main() -> None:
-    for path in generate():
-        print(f"wrote {path.relative_to(ROOT)}")
-
-
-if __name__ == "__main__":
-    main()

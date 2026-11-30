@@ -7,15 +7,15 @@ website while the real card renders:
     https://niko.sryze.cc/assets/loading-cards/spotify.gif
 
 The artwork reuses the skeleton helpers from
-``scripts/generate_economy_loading_cards.py`` and the layout from
+``scripts/prebuild/generate_economy_loading_cards.py`` and the layout from
 ``utils.image.spotify_card``, so the placeholder has the same shape as the
 finished PNG that replaces it. The file is written into the Vite ``public``
 directory and mirrored into the served website build; ``npm run build`` runs
-this script through the package's ``prebuild`` hook.
+this generator through ``scripts/prebuild/build.py``.
 
-Run it directly with:
+The prebuild entry point runs it with:
 
-    python3 scripts/generate_spotify_loading_card.py
+    python3 scripts/prebuild/build.py
 """
 
 from __future__ import annotations
@@ -25,10 +25,11 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(SCRIPTS))
+from progress import Report, report_to  # noqa: E402
 
 from generate_economy_loading_cards import (  # noqa: E402
     FRAME_COUNT,
@@ -138,9 +139,12 @@ def _loading_frame(base: Image.Image, width: int, height: int, card_type: str, t
     return frame
 
 
-def generate(out_dir: Path = OUT_DIR) -> list[Path]:
+def generate(out_dir: Path = OUT_DIR, report: Report | None = None) -> list[Path]:
+    """Write the Spotify loading GIF, reporting the card when it lands."""
+    emit = report_to(report)
     written: list[Path] = []
-    for card_type, (width, height, _label) in CARD_LAYOUTS.items():
+    total = len(CARD_LAYOUTS)
+    for done, (card_type, (width, height, _label)) in enumerate(CARD_LAYOUTS.items(), start=1):
         base = _make_canvas(width, height, radius=28)
         frames = [
             _loading_frame(base, width, height, card_type, index / FRAME_COUNT)
@@ -149,20 +153,10 @@ def generate(out_dir: Path = OUT_DIR) -> list[Path]:
         path = out_dir / CARD_FILE
         _save_gif(frames, path)
         written.append(path)
-        print(f"  {card_type:<12} {width}x{height}  {path.relative_to(ROOT)}  {path.stat().st_size / 1024:.0f} KB")
 
         if DIST_DIR.parent.is_dir():
             mirror = DIST_DIR / CARD_FILE
             mirror.parent.mkdir(parents=True, exist_ok=True)
             mirror.write_bytes(path.read_bytes())
+        emit(done, total, f"{CARD_FILE} {width}x{height}")
     return written
-
-
-def main() -> None:
-    print("Spotify loading card")
-    written = generate()
-    print(f"Wrote {len(written)} animated loading card.")
-
-
-if __name__ == "__main__":
-    main()

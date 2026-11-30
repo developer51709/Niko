@@ -23,7 +23,7 @@ Cards are rendered by :mod:`utils.image.lastfm_card`; the API is behind
 live in :mod:`cogs.lastfm._store`.
 
 Every card answer first puts an animated placeholder from the public site on
-screen (``scripts/generate_lastfm_loading_cards.py``) and edits it into the
+screen (``scripts/prebuild/generate_lastfm_loading_cards.py``) and edits it into the
 finished PNG, so a slow artwork download never leaves a bare "thinking" state.
 Linking runs through last.fm's own approval flow (``/api/lastfm/link``): the
 website proves ownership and stores the handle last.fm names, so a member never

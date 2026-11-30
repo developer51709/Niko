@@ -12,9 +12,9 @@ with a private-ticket card. It is written into the Vite ``public`` directory
 and mirrored into the served website build; ``bun run build`` runs this script
 through the package's ``prebuild`` hook.
 
-Run it directly with:
+The prebuild entry point runs it with:
 
-    python3 scripts/generate_ticket_banner.py
+    python3 scripts/prebuild/build.py
 """
 
 from __future__ import annotations
@@ -25,8 +25,9 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
+from progress import Report, report_to  # noqa: E402
 
 from utils.image._font_resolver import font_getlength, get_bold, get_reg  # noqa: E402
 
@@ -314,18 +315,20 @@ def _draw_copy(canvas: Image.Image) -> None:
     )
 
 
-def main() -> None:
+def generate(
+    out_path: Path = OUT_PATH,
+    mirror_path: Path = MIRROR_PATH,
+    report: Report | None = None,
+) -> list[Path]:
+    """Write the support-ticket banner into the site and the served build."""
+    emit = report_to(report)
     canvas = _build_background()
     _place_card(canvas)
     _draw_copy(canvas)
 
-    OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    MIRROR_PATH.parent.mkdir(parents=True, exist_ok=True)
-    canvas.convert("RGB").save(OUT_PATH, format="PNG", optimize=True)
-    canvas.convert("RGB").save(MIRROR_PATH, format="PNG", optimize=True)
-
-    print(f"ticket banner written to {OUT_PATH.relative_to(ROOT)} and {MIRROR_PATH.relative_to(ROOT)}")
-
-
-if __name__ == "__main__":
-    main()
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    mirror_path.parent.mkdir(parents=True, exist_ok=True)
+    canvas.convert("RGB").save(out_path, format="PNG", optimize=True)
+    canvas.convert("RGB").save(mirror_path, format="PNG", optimize=True)
+    emit(1, 1, out_path.name)
+    return [out_path, mirror_path]

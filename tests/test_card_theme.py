@@ -200,7 +200,7 @@ class EconomyLoadingCardTests(unittest.TestCase):
                 path = folder / f"{card_type}.gif"
                 self.assertTrue(
                     path.is_file(),
-                    f"{path} is missing — run scripts/generate_economy_loading_cards.py",
+                    f"{path} is missing — run scripts/prebuild/generate_economy_loading_cards.py",
                 )
                 image = Image.open(path)
                 self.assertEqual(image.format, "GIF")
@@ -268,7 +268,7 @@ class ShopLoadingCardSizeTests(unittest.TestCase):
                 path = folder / _shop_loading_file(rows)
                 self.assertTrue(
                     path.is_file(),
-                    f"{path} is missing — run scripts/generate_economy_loading_cards.py",
+                    f"{path} is missing — run scripts/prebuild/generate_economy_loading_cards.py",
                 )
                 image = Image.open(path)
                 self.assertEqual(image.size, (ec.SHOP_W, ec.shop_card_height(rows)))
@@ -304,7 +304,7 @@ class LevelingLoadingCardTests(unittest.TestCase):
                 path = folder / f"{card_type}.gif"
                 self.assertTrue(
                     path.is_file(),
-                    f"{path} is missing — run scripts/generate_leveling_loading_cards.py",
+                    f"{path} is missing — run scripts/prebuild/generate_leveling_loading_cards.py",
                 )
                 image = Image.open(path)
                 self.assertEqual(image.format, "GIF")
