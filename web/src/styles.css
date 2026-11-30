@@ -2044,28 +2044,27 @@ button.transcript-author-button:hover { text-decoration: underline; }
 .developer-status { display: inline-block; padding: 2px 6px; color: #b5e3ca; background: rgba(139, 213, 177, .09); border-radius: 999px; font: 8px "Space Mono", monospace; }
 .developer-status.is-error { color: #f6b8ad; background: rgba(244, 135, 113, .1); }
 .developer-status.is-off { color: var(--dim); background: rgba(255, 255, 255, .04); }
-.developer-search-field { max-width: 380px; margin-bottom: 14px; }
+.developer-search-field { max-width: 380px; margin-bottom: 16px; }
 .developer-log-filter { margin-bottom: 16px; }
-.developer-search { display: flex; align-items: center; gap: 6px; padding: 6px 9px; color: var(--dim); background: rgba(255, 255, 255, .025); border: 1px solid var(--line); border-radius: 6px; }
-.developer-search input { width: 150px; padding: 0; color: var(--ink); background: none; border: 0; font: 9.5px "Space Mono", monospace; outline: 0; }
-.developer-access-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 12px; align-items: center; padding: 13px 16px; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 11px; }
-.developer-access-row + .developer-access-row { margin-top: 10px; }
-.developer-access-row.is-owner { border-color: rgba(139, 213, 177, .16); }
-.developer-access-row.is-disabled { opacity: .6; }
-.developer-access-identity { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.developer-access-identity img, .developer-avatar-fallback { flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
-.developer-avatar-fallback { display: grid; place-items: center; color: var(--muted); background: var(--surface-raised); border: 1px solid var(--line); font: 10px "Space Mono", monospace; }
-.developer-access-identity > span:last-child { display: grid; gap: 2px; min-width: 0; }
-.developer-access-identity strong { font-size: 10.5px; overflow-wrap: anywhere; }
-.developer-access-identity small { color: var(--dim); font: 8px "Space Mono", monospace; }
-.developer-access-identity em { overflow: hidden; max-width: 340px; color: var(--muted); font-size: 9px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
-.developer-access-actions { display: flex; gap: 5px; justify-content: flex-end; }
+/* The access roster is the guild settings card stack: one card per developer,
+   their identity as the card title, their scope chips as the hint, and the
+   status plus the two actions in the card's control column. */
+.developer-roster-card .setting-card-control { flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.developer-roster-card.is-owner { border-color: rgba(139, 213, 177, .16); }
+.developer-roster-card.is-disabled .setting-card-copy { opacity: .6; }
+.developer-roster-title { display: inline-flex; align-items: center; gap: 9px; min-width: 0; }
+.developer-roster-avatar { display: grid; flex: 0 0 auto; place-items: center; width: 26px; height: 26px; overflow: hidden; color: var(--muted); background: var(--surface); border: 1px solid var(--line); border-radius: 50%; font: 9px "Space Mono", monospace; }
+.developer-roster-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.developer-roster-hint { display: grid; gap: 7px; }
+.developer-roster-meta { color: var(--dim); font: 8.5px "Space Mono", monospace; }
+.developer-roster-note { color: var(--muted); font-size: 10px; line-height: 1.55; overflow-wrap: anywhere; }
+.developer-avatar-fallback { display: grid; flex: 0 0 auto; place-items: center; width: 28px; height: 28px; color: var(--muted); background: var(--surface-raised); border: 1px solid var(--line); border-radius: 50%; font: 10px "Space Mono", monospace; }
 .developer-suspension-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; overflow: hidden; background: var(--line-soft); border: 1px solid var(--line-soft); border-radius: 11px; }
 .developer-suspension-facts div { display: grid; gap: 5px; min-width: 0; padding: 13px 15px; background: var(--surface-raised); }
 .developer-suspension-facts span { color: var(--dim); font: 8px "Space Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
 .developer-suspension-facts strong { color: var(--ink); font-size: 10.5px; line-height: 1.55; overflow-wrap: anywhere; }
 .developer-appeal-list { display: grid; gap: 10px; }
-.developer-appeal-card { display: grid; gap: 11px; padding: 14px 16px; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 11px; }
+.developer-appeal-card { display: grid; gap: 12px; padding: 15px 16px; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 11px; }
 .developer-appeal-card.is-pending { border-color: rgba(242, 178, 92, .22); }
 .developer-appeal-card.is-denied { opacity: .78; }
 .developer-appeal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
@@ -2075,10 +2074,8 @@ button.transcript-author-button:hover { text-decoration: underline; }
 .developer-appeal-card > p { margin: 0; color: var(--muted); font-size: 10.5px; line-height: 1.7; white-space: pre-wrap; }
 .developer-appeal-note { padding: 8px 10px; color: var(--muted); background: rgba(255, 255, 255, .025); border-left: 2px solid var(--line); font-size: 10px; line-height: 1.6; }
 .developer-appeal-note span { display: block; margin-bottom: 2px; color: var(--dim); font: 7.5px "Space Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
-.developer-appeal-review { display: grid; gap: 8px; }
-.developer-appeal-review textarea { min-height: 72px; padding: 9px 10px; color: var(--ink); background: rgba(255, 255, 255, .025); border: 1px solid var(--line); border-radius: 7px; font: 10px/1.6 "Space Mono", monospace; resize: vertical; }
-.developer-appeal-review textarea::placeholder { color: #5f6670; }
-.developer-appeal-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.developer-appeal-review { display: grid; gap: 12px; }
+.developer-appeal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* ── Reviewed bot applications and event webhooks ────────────────────────── */
 
@@ -2180,9 +2177,6 @@ button.transcript-author-button:hover { text-decoration: underline; }
   .developer-docs-title { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .developer-docs-meta { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 13px 0 0; border-top: 1px solid var(--line); border-left: 0; }
   .developer-docs-meta a { margin-top: 0; }
-  .developer-access-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .developer-access-row .developer-key-scopes, .developer-access-row .developer-status { grid-column: 1 / -1; }
-  .developer-access-actions { grid-column: 2 / 3; grid-row: 1 / 2; }
   .developer-suspension-facts { grid-template-columns: minmax(0, 1fr); }
   .developer-application-form-layout, .developer-review-layout { grid-template-columns: minmax(0, 1fr); }
   .developer-verification-example { position: static; }
@@ -2201,9 +2195,9 @@ button.transcript-author-button:hover { text-decoration: underline; }
   .developer-key-row > .button, .developer-confirm { align-self: flex-end; }
   .developer-secret-value { align-items: stretch; flex-direction: column; }
   .developer-secret-value .button { width: 100%; }
-  .developer-access-row { grid-template-columns: minmax(0, 1fr); }
-  .developer-access-actions { grid-column: 1 / -1; grid-row: auto; justify-content: flex-start; flex-wrap: wrap; }
-  .developer-access-identity em { max-width: 100%; }
+  .developer-roster-card { align-items: flex-start; flex-direction: column; gap: 12px; }
+  .developer-roster-card .setting-card-control { width: 100%; justify-content: flex-start; }
+  .developer-roster-card .developer-status { order: -1; }
   .developer-page-heading { align-items: stretch; flex-direction: column; gap: 13px; }
   .developer-page-heading .dash-heading { flex: 0 1 auto; }
   .developer-page-actions { width: 100%; padding-bottom: 0; }
@@ -2264,16 +2258,12 @@ button.transcript-author-button:hover { text-decoration: underline; }
   .developer-table td::before { position: absolute; top: 5px; left: 0; width: 72px; color: var(--dim); font: 9px "Space Mono", monospace; letter-spacing: .06em; text-transform: uppercase; content: attr(data-label); }
   .developer-table td strong, .developer-table td code { display: block; font-size: 11px; }
   .developer-table td code { white-space: normal; }
-  .developer-search { width: 100%; min-height: 46px; padding: 0 12px; border-radius: 9px; }
-  .developer-search input { width: 100%; font-size: 16px; }
-  .developer-access-row { gap: 11px; padding: 14px; border-radius: 10px; }
-  .developer-access-identity { gap: 10px; }
-  .developer-access-identity img, .developer-avatar-fallback { width: 34px; height: 34px; }
-  .developer-access-identity strong { font-size: 12.5px; }
-  .developer-access-identity small { font-size: 9.5px; line-height: 1.5; }
-  .developer-access-identity em { max-width: 100%; font-size: 11px; white-space: normal; }
-  .developer-access-actions { flex-wrap: wrap; gap: 7px; }
-  .developer-access-actions .button { flex: 1 1 110px; min-height: 38px; }
+  .developer-roster-card .setting-card-copy small { font-size: 11px; }
+  .developer-roster-meta { font-size: 9.5px; line-height: 1.5; }
+  .developer-roster-note { font-size: 11px; }
+  .developer-roster-avatar { width: 32px; height: 32px; }
+  .developer-roster-card .setting-card-control { gap: 7px; }
+  .developer-roster-card .setting-card-control .button { flex: 1 1 110px; min-height: 38px; }
   .developer-suspension-facts div { padding: 12px; }
   .developer-suspension-facts span { font-size: 9px; }
   .developer-suspension-facts strong { font-size: 11.5px; }
@@ -2284,7 +2274,6 @@ button.transcript-author-button:hover { text-decoration: underline; }
   .developer-appeal-card > p { font-size: 12px; }
   .developer-appeal-note { padding: 10px 11px; font-size: 11px; }
   .developer-appeal-note span { font-size: 9px; }
-  .developer-appeal-review textarea { min-height: 92px; padding: 11px 12px; border-radius: 9px; font-size: 16px; }
   .developer-appeal-actions { gap: 7px; }
   .developer-appeal-actions .button { flex: 1 1 100%; min-height: 40px; }
   .developer-application-list, .developer-review-list { gap: 9px; }

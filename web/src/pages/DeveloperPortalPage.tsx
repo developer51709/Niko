@@ -15,6 +15,7 @@ import {
   revokeDeveloperKey,
 } from "../api";
 import { AuthScreen, DiscordSignIn } from "../components/AuthScreen";
+import { ConfirmDialog } from "../components/dashboard/ConfirmDialog";
 import { DashboardShell, type ShellTab } from "../components/dashboard/DashboardShell";
 import { StatCard } from "../components/dashboard/DashboardViews";
 import { Field } from "../components/dashboard/FormField";
@@ -22,6 +23,7 @@ import { SectionTitle } from "../components/dashboard/SectionTitle";
 import { Select } from "../components/dashboard/Select";
 import { SettingCard, SettingCards } from "../components/dashboard/SettingCards";
 import { Switch } from "../components/dashboard/Switch";
+import { MemberAvatar } from "../components/dashboard/UserAvatar";
 import { DeveloperApplicationReviewView, DeveloperApplicationsView } from "../components/developer/DeveloperApplicationsView";
 import { DeveloperPage, DeveloperScopePicker, DeveloperScopeSummary } from "../components/developer/DeveloperLayout";
 import { Icon } from "../components/Icon";
@@ -310,8 +312,8 @@ export function DeveloperPortalPage() {
   const removeAccess = async (userId: string) => {
     if (!auth?.csrf_token) return;
     try {
-      await revokeDeveloperAccess(userId, auth.csrf_token);
       setConfirmRevokeAccess("");
+      await revokeDeveloperAccess(userId, auth.csrf_token);
       setAccessUserId("");
       notifySuccess("Developer access revoked.", "developer-access");
       await loadAccess();
@@ -613,6 +615,9 @@ export function DeveloperPortalPage() {
   const appeals = accessData?.appeals || [];
   const pendingAppeals = appeals.filter((appeal) => appeal.status === "pending");
   const appealDeveloper = (userId?: string) => accessData?.developers.find((row) => row.user_id === userId);
+  const owners = accessData?.owners || [];
+  const revokeTarget = accessData?.developers.find((row) => row.user_id === confirmRevokeAccess) || null;
+  const rosterEmpty = owners.length + filteredDevelopers.length === 0;
 
   const accessPanel = (
     <DeveloperPage
@@ -626,11 +631,11 @@ export function DeveloperPortalPage() {
         <div className="form-grid">
           <Field label="Discord user ID" hint="The account must be reachable by Niko before it can use a key."><input value={accessUserId} inputMode="numeric" placeholder="1052690741874401360" onChange={(event) => setAccessUserId(event.target.value.replace(/\D/g, ""))} /></Field>
           <Field label="Internal note" hint="Visible only to owners in this roster."><input value={accessNotes} maxLength={1000} placeholder="What are they building?" onChange={(event) => setAccessNotes(event.target.value)} /></Field>
-        </div>
-        <div className="developer-field-wide">
-          <Field label="Approved permissions" hint="These permissions are available to every key this developer creates.">
-            <DeveloperScopePicker scopes={accessData?.scopes || me.scopes} selected={accessScopes} onToggle={(scope) => setAccessScopes((current) => current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope])} />
-          </Field>
+          <div className="developer-field-wide">
+            <Field label="Approved permissions" hint="These permissions are available to every key this developer creates.">
+              <DeveloperScopePicker scopes={accessData?.scopes || me.scopes} selected={accessScopes} onToggle={(scope) => setAccessScopes((current) => current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope])} />
+            </Field>
+          </div>
         </div>
         <SettingCards>
           <SettingCard title="Access enabled" hint="Disabled developers keep their history but cannot authenticate with a key." action={<Switch checked={accessEnabled} onCheckedChange={setAccessEnabled} aria-label="Developer access enabled" />} />
@@ -682,33 +687,71 @@ export function DeveloperPortalPage() {
       <section className="dash-panel settings-panel">
         <SectionTitle label="Approved developers" title={`${accessData?.developers.filter((row) => row.enabled).length || 0} active`} detail="Everyone who can currently authenticate with the Developer API." icon="users" />
         <div className="developer-search-field">
-          <Field label="Search developers"><div className="developer-search"><Icon name="search" size={14} /><input value={accessQuery} placeholder="Search by name, ID, or note" onChange={(event) => setAccessQuery(event.target.value)} /></div></Field>
+          <Field label="Search developers" hint="Filter the roster by name, ID, or note.">
+            <input type="search" value={accessQuery} placeholder="Search by name, ID, or note" onChange={(event) => setAccessQuery(event.target.value)} />
+          </Field>
         </div>
-        {(accessData?.owners || []).map((owner) => (
-          <article key={owner.user_id} className="developer-access-row is-owner">
-            <div><strong>{owner.user_id}</strong><span>{owner.notes}</span></div>
-            <div className="developer-key-scopes">{owner.scopes.map((scope) => <code key={scope}>{scope}</code>)}</div>
-            <span className="developer-status">Owner</span>
-          </article>
-        ))}
-        {loadingPanel && !accessData ? <div className="empty-state">Loading access roster…</div> : filteredDevelopers.length === 0 ? <div className="empty-state">No developers have been granted access yet.</div> : filteredDevelopers.map((row) => (
-          <article key={row.user_id} className={`developer-access-row${row.enabled ? "" : " is-disabled"}`}>
-            <div className="developer-access-identity">
-              {row.avatar_url ? <img src={row.avatar_url} alt="" /> : <span className="developer-avatar-fallback">{(row.display_name || row.username || row.user_id).slice(0, 1).toUpperCase()}</span>}
-              <span><strong>{row.display_name || row.username || row.user_id}</strong><small>{row.user_id} · {row.key_count} key{row.key_count === 1 ? "" : "s"} · Last used {when(row.last_used_at)}</small>{row.notes ? <em>{row.notes}</em> : null}</span>
-            </div>
-            <div className="developer-key-scopes">{row.scopes.map((scope) => <code key={scope}>{scope}</code>)}</div>
-            <span className={`developer-status${row.enabled ? "" : " is-off"}`}>{row.enabled ? "Active" : "Disabled"}</span>
-            <div className="developer-access-actions">
-              <button className="button button-small button-muted" onClick={() => editAccess(row)}>Edit</button>
-              {confirmRevokeAccess === row.user_id ? <>
-                <button className="button button-small developer-danger" onClick={() => removeAccess(row.user_id)}>Confirm revoke</button>
-                <button className="button button-small button-muted" onClick={() => setConfirmRevokeAccess("")}>Cancel</button>
-              </> : <button className="button button-small button-muted" onClick={() => setConfirmRevokeAccess(row.user_id)}>Revoke</button>}
-            </div>
-          </article>
-        ))}
+        {loadingPanel && !accessData ? (
+          <div className="empty-state">Loading access roster…</div>
+        ) : rosterEmpty ? (
+          <div className="empty-state">{accessData?.developers.length ? "No developer matches that search." : "No developers have been granted access yet."}</div>
+        ) : (
+          <SettingCards stacked>
+            {owners.map((owner) => (
+              <SettingCard
+                key={owner.user_id}
+                className="developer-roster-card is-owner"
+                title="Bot owner"
+                hint={
+                  <span className="developer-roster-hint">
+                    <span className="developer-roster-meta">{owner.user_id}{owner.notes ? ` · ${owner.notes}` : ""}</span>
+                    <span className="developer-key-scopes">{owner.scopes.map((scope) => <code key={scope}>{scope}</code>)}</span>
+                  </span>
+                }
+                action={<span className="developer-status">Owner</span>}
+              />
+            ))}
+            {filteredDevelopers.map((row) => {
+              const name = row.display_name || row.username || row.user_id;
+              return (
+                <SettingCard
+                  key={row.user_id}
+                  className={`developer-roster-card${row.enabled ? "" : " is-disabled"}`}
+                  title={
+                    <span className="developer-roster-title">
+                      <MemberAvatar name={name} avatarUrl={row.avatar_url} className="developer-roster-avatar" />
+                      <span>{name}</span>
+                    </span>
+                  }
+                  hint={
+                    <span className="developer-roster-hint">
+                      <span className="developer-roster-meta">{row.user_id} · {row.key_count} key{row.key_count === 1 ? "" : "s"} · Last used {when(row.last_used_at)}</span>
+                      {row.notes ? <span className="developer-roster-note">{row.notes}</span> : null}
+                      <span className="developer-key-scopes">{row.scopes.map((scope) => <code key={scope}>{scope}</code>)}</span>
+                    </span>
+                  }
+                  action={<>
+                    <span className={`developer-status${row.enabled ? "" : " is-off"}`}>{row.enabled ? "Active" : "Disabled"}</span>
+                    <button className="button button-small button-muted" onClick={() => editAccess(row)}>Edit</button>
+                    <button className="button button-small developer-danger" onClick={() => setConfirmRevokeAccess(row.user_id)}>Revoke</button>
+                  </>}
+                />
+              );
+            })}
+          </SettingCards>
+        )}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(confirmRevokeAccess)}
+        title="Revoke developer access"
+        body={`${revokeTarget ? revokeTarget.display_name || revokeTarget.username || revokeTarget.user_id : "This developer"} loses API access immediately, and every key they hold stops working.`}
+        confirmLabel="Revoke access"
+        cancelLabel="Cancel"
+        danger
+        onConfirm={() => removeAccess(confirmRevokeAccess)}
+        onCancel={() => setConfirmRevokeAccess("")}
+      />
     </DeveloperPage>
   );
 
