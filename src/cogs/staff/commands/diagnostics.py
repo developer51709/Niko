@@ -8,6 +8,7 @@ import psutil
 import discord
 from discord.ext import commands
 
+from config.emojis import get_emoji
 from cogs.staff.base import CMDS, StaffCommands
 
 
@@ -44,7 +45,7 @@ class DiagnosticsCommands:
 
         view = discord.ui.LayoutView()
         view.add_item(discord.ui.Container(
-            discord.ui.TextDisplay(content="## 🩺 Bot Status"),
+            discord.ui.TextDisplay(content=f"## {get_emoji('stats')} Bot Status"),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(content=(
                 "### Latency\n"

@@ -143,6 +143,42 @@ def test_every_role_that_could_read_the_old_metrics_can_read_status():
         assert command_allowed_for_role(role, "status"), role
 
 
+class _StatusMessage:
+    def __init__(self):
+        self.view = None
+        self.contents = []
+
+    async def edit(self, *, content=None, view=None):
+        self.contents.append(content)
+        self.view = view
+
+
+class _StatusContext:
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, content=None, **kwargs):
+        message = _StatusMessage()
+        self.sent.append(message)
+        return message
+
+
+def test_the_status_panel_opens_with_the_custom_stats_emoji():
+    bot = commands.Bot(command_prefix=".", intents=discord.Intents.none())
+    asyncio.run(bot.add_cog(StaffCog(bot)))
+    command = bot.get_command("staff").get_command("status")
+    ctx = _StatusContext()
+
+    asyncio.run(command.callback(command.cog, ctx))
+
+    heading = next(
+        child.content for child in ctx.sent[0].view.walk_children()
+        if isinstance(child, discord.ui.TextDisplay)
+    )
+    assert heading.startswith("## <:stats:"), heading
+    assert "🩺" not in heading
+
+
 def test_staff_help_reads_the_localised_description_maps():
     """``command.help`` holds a ``{language: text}`` map, not a plain string."""
     expected = {
