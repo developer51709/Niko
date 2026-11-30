@@ -83,6 +83,16 @@ def _member_update(*changes):
     return "\n".join(["**Member:** <@42> (`tester` — ID: `42`)", *changes])
 
 
+def _emoji_update(*, added=(), removed=(), actor="<@7>"):
+    """The body ``on_guild_emojis_update`` builds for one emoji change."""
+    lines = [f"**Updated By:** {actor}"]
+    if added:
+        lines.append("**Added:** " + ", ".join(f"`:{name}:`" for name in added))
+    if removed:
+        lines.append("**Removed:** " + ", ".join(f"`:{name}:`" for name in removed))
+    return "\n".join(lines)
+
+
 class _CogTestCase(unittest.TestCase):
     def setUp(self):
         # The real limiter is per (guild, channel) and would make a test wait.
@@ -247,6 +257,95 @@ class TestRetentionWindow(_CogTestCase):
             [(GUILD_ID, "members", "Member Updated", 44)],
         )
         self.assertEqual(len(self.cog._pending_locks), 1)
+
+
+class TestEmojiBatches(_CogTestCase):
+    """A bulk upload or deletion arrives one emoji at a time, so it edits."""
+
+    KEY = (GUILD_ID, "server", "Emoji Updated", None)
+
+    def send_batch(self, *, added=(), removed=()):
+        self.send(_emoji_update(added=added, removed=removed),
+                  title="Emoji Updated", target_id=None, category="server")
+
+    def test_a_bulk_upload_edits_one_entry(self):
+        self.send_batch(added=["party"])
+        self.send_batch(added=["wave"])
+        self.send_batch(added=["cake"])
+
+        self.assertEqual(len(self.channel.sent), 1)
+        message = self.channel.sent[0]
+        self.assertEqual(len(message.edits), 2)
+        body = _body(message)
+        for name in ("party", "wave", "cake"):
+            self.assertIn(f":{name}:", body)
+        self.assertEqual(body.count("**Added:**"), 1)
+
+    def test_a_bulk_deletion_edits_one_entry(self):
+        self.send_batch(removed=["party"])
+        self.send_batch(removed=["wave"])
+
+        self.assertEqual(len(self.channel.sent), 1)
+        body = _body(self.channel.sent[0])
+        self.assertEqual(body.count("**Removed:**"), 1)
+        self.assertIn(":party:", body)
+        self.assertIn(":wave:", body)
+
+    def test_an_emoji_added_and_deleted_in_the_batch_disappears(self):
+        self.send_batch(added=["party"])
+        self.send_batch(removed=["party"])
+
+        # The batch ends where the server started, so it leaves no entry.
+        self.assertEqual(len(self.channel.sent), 1)
+        self.assertTrue(self.channel.sent[0].deleted)
+        self.assertEqual(self.cog._pending_entries, {})
+
+    def test_the_window_rolls_forward_with_each_emoji(self):
+        self.send_batch(added=["party"])
+        pending = self.cog._pending_entries[self.KEY]
+        # The batch is still arriving when the first window would close.
+        pending.expires_at = logging_cog.time.monotonic() + 1
+        self.send_batch(added=["wave"])
+
+        remaining = self.cog._pending_entries[self.KEY].expires_at - logging_cog.time.monotonic()
+        self.assertGreater(remaining, 25)
+        self.assertEqual(len(self.channel.sent), 1)
+
+    def test_an_emoji_change_after_the_batch_starts_a_new_entry(self):
+        self.send_batch(added=["party"])
+        self.cog._pending_entries[self.KEY].expires_at = 0.0
+        self.send_batch(added=["wave"])
+
+        self.assertEqual(len(self.channel.sent), 2)
+        self.assertNotIn(":party:", _body(self.channel.sent[1]))
+
+
+class TestEmojiListener(_CogTestCase):
+    """The listener hands each emoji to the same entry, not to a new one."""
+
+    def setUp(self):
+        super().setUp()
+        self.cog._config = {str(GUILD_ID): {"server": CHANNEL_ID}}
+        self.cog._config_at = logging_cog.time.monotonic()
+        self.cog._audit_entry = mock.AsyncMock(return_value=None)
+        self.guild = _Guild()
+        self.guild.get_channel = lambda channel_id: self.channel
+
+    def update(self, before, after):
+        _runner(self.cog.on_guild_emojis_update(self.guild, before, after))
+
+    def test_a_bulk_upload_lands_in_one_message(self):
+        party = SimpleNamespace(id=1, name="party")
+        wave = SimpleNamespace(id=2, name="wave")
+
+        self.update([], [party])
+        self.update([party], [party, wave])
+
+        self.assertEqual(len(self.channel.sent), 1)
+        message = self.channel.sent[0]
+        self.assertEqual(len(message.edits), 1)
+        self.assertIn(":party:", _body(message))
+        self.assertIn(":wave:", _body(message))
 
 
 class TestBodyMerge(unittest.TestCase):

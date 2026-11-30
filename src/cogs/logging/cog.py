@@ -73,19 +73,32 @@ _MUTE_CHANNEL_DENIES = (
     "use external apps",
 )
 
-#: Titles whose entries describe an ongoing change to one member, and so are
-#: merged inside the retention window. Picture changes are left out: an edit
-#: cannot attach the before/after files, and each picture change is a finished
-#: event rather than one step of a sequence.
-COALESCED_TITLES = frozenset({"Member Updated", "Nickname Changed"})
+#: Titles whose entries describe an ongoing change, and so are merged inside
+#: the retention window. Member updates cover a role menu that toggles several
+#: roles; an emoji update covers a bulk upload or deletion, which Discord
+#: reports one emoji at a time. Picture changes are left out: an edit cannot
+#: attach the before/after files, and each picture change is a finished event
+#: rather than one step of a sequence.
+COALESCED_TITLES = frozenset({"Member Updated", "Nickname Changed", "Emoji Updated"})
+
+#: Titles whose burst can outlast one window — a bulk emoji upload keeps
+#: arriving for minutes — so every merge pushes the window out again instead of
+#: starting a second entry halfway through the batch.
+ROLLING_TITLES = frozenset({"Emoji Updated"})
 
 #: Details that accumulate across the window instead of replacing each other —
 #: the second role a member gains is added to the list, not swapped in for the
-#: first.
-_ACCUMULATED_DETAILS = frozenset({"Roles Added", "Roles Removed"})
+#: first, and a bulk emoji upload keeps adding names rather than keeping only
+#: the emoji that finished last.
+_ACCUMULATED_DETAILS = frozenset({"Roles Added", "Roles Removed", "Added", "Removed"})
 
 #: The line that cancels a given accumulated line out.
-_OPPOSITE_DETAILS = {"Roles Added": "Roles Removed", "Roles Removed": "Roles Added"}
+_OPPOSITE_DETAILS = {
+    "Roles Added": "Roles Removed",
+    "Roles Removed": "Roles Added",
+    "Added": "Removed",
+    "Removed": "Added",
+}
 
 #: A ``**Label:** value`` detail line of a log body.
 _DETAIL_LINE = re.compile(r"^\*\*(?P<label>[^*]+):\*\*\s*(?P<value>.*)$")
@@ -595,6 +608,7 @@ class ServerLogger(commands.Cog):
                 retention_key, guild, channel, category, title, body, pending,
                 target_id=target_id, action_key=action_key,
                 channel_id=channel_id, thumbnail_url=thumbnail_url,
+                renew=title in ROLLING_TITLES,
             ):
                 return
             self._pending_entries.pop(retention_key, None)
@@ -722,13 +736,17 @@ class ServerLogger(commands.Cog):
                        revert) -> tuple | None:
         """The key whose entry this change belongs to, or None to send fresh.
 
-        Only a finished, text-only entry about one member can be extended: an
-        edit cannot attach the files a picture change carries.
+        Only a finished, text-only entry can be extended: an edit cannot attach
+        the files a picture change carries. A change with no target (the emoji
+        list) folds into the one entry its guild and title name.
         """
-        if title not in COALESCED_TITLES or target_id is None:
+        if title not in COALESCED_TITLES:
             return None
         if files or media_urls or revert:
             return None
+        # Emoji entries are about the server's emoji list rather than one
+        # target, so their key has no id to carry and every batch in a guild
+        # folds into the same entry.
         return (guild.id, category, title, target_id)
 
     @staticmethod
@@ -792,7 +810,8 @@ class ServerLogger(commands.Cog):
                             title: str, body: str, pending: _PendingEntry, *,
                             target_id=None, action_key: str | None = None,
                             channel_id: int | None = None,
-                            thumbnail_url: str | None = None) -> bool:
+                            thumbnail_url: str | None = None,
+                            renew: bool = False) -> bool:
         """Fold a change into the open entry and edit its message.
 
         Returns False when the entry could not be edited (the message was
@@ -838,6 +857,10 @@ class ServerLogger(commands.Cog):
             )
             return False
         pending.details = merged
+        if renew:
+            # A bulk upload keeps arriving; the entry stays open while it does
+            # so the whole batch ends up in this one message.
+            pending.expires_at = time.monotonic() + ENTRY_RETENTION_SECONDS
         return True
 
     def _prune_pending(self) -> None:
