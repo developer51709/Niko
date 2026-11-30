@@ -20,6 +20,7 @@ from cogs.lastfm import _store
 from utils.lastfm import api_signature, auth_url
 from utils.lastfm.client import LastFmClient, LastFmError, period_label
 from utils.image import lastfm_card
+from utils import loading_cards
 
 from config import links
 
@@ -950,7 +951,7 @@ def _fm_with_a_placeholder_created_at(monkeypatch, created_at):
     async def record_wait(seconds):
         waits.append(seconds)
 
-    monkeypatch.setattr(cog_module, "_wait", record_wait)
+    monkeypatch.setattr(loading_cards, "_wait", record_wait)
 
     pool = _Pool(row={"username": "soren", "checked_at": 1})
     cog = _cog(pool, _now_playing_payloads())
@@ -1055,7 +1056,7 @@ def test_a_slash_command_swaps_the_placeholder_on_the_same_route(monkeypatch):
         return None
 
     monkeypatch.setattr(cog_module, "fetch_avatar_bytes", no_artwork)
-    monkeypatch.setattr(cog_module, "_wait", no_wait)
+    monkeypatch.setattr(loading_cards, "_wait", no_wait)
 
     pool = _Pool(row={"username": "soren", "checked_at": 1})
     cog = _cog(pool, _now_playing_payloads())

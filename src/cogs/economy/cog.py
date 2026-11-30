@@ -1,3 +1,5 @@
+import time
+
 import discord
 from discord import app_commands
 
@@ -5,6 +7,7 @@ from config.ids import SUPPORT_GUILD
 
 from utils.i18n import get_lang
 from utils.image.cards import edit_with_card
+from utils.loading_cards import hold_placeholder
 from utils.locales import load_locales
 
 from .data import *
@@ -284,16 +287,24 @@ class EconomyCog(
         state. Prefix commands get a new message; slash commands reuse the
         deferred response, so neither path leaves a duplicate card behind.
 
+        Returns the message and the monotonic time it was posted, which the
+        caller passes to :func:`hold_placeholder` before swapping the render in:
+        a fast render has to wait out the placeholder's minimum time or the two
+        edits can arrive at Discord out of order.
+
         ``**kwargs`` reach :func:`_loading_card_view` — the shop passes its row
         count and disabled controls so the placeholder matches the final card.
         """
         view = _loading_card_view(card_type, lang=get_lang(ctx), **kwargs)
+        shown_at = time.monotonic()
         if ctx.interaction:
-            return await ctx.interaction.edit_original_response(view=view)
-        return await ctx.send(view=view)
+            message = await ctx.interaction.edit_original_response(view=view)
+        else:
+            message = await ctx.send(view=view)
+        return message, shown_at
 
     async def _send_balance_card(self, ctx, target: discord.Member, *, title: str = "Wallet"):
-        message = await self._show_loading_card(ctx, "balance")
+        message, shown_at = await self._show_loading_card(ctx, "balance")
         data = await self.get_user_economy_data(target.id)
         avatar_bytes = await fetch_avatar_bytes(str(target.display_avatar.replace(size=256, format="png")), size=256)
 
@@ -333,6 +344,7 @@ class EconomyCog(
                 _CARD_T(lang, "card_footer_earn", prefix=prefix),
             ],
         )
+        await hold_placeholder(shown_at)
         await edit_with_card(message, view=view, buffer=buf, filename="balance.png")
 
     async def _send_reward_card(
@@ -346,7 +358,7 @@ class EconomyCog(
         footer: str = "",
         announce: str | None = None,
     ):
-        message = await self._show_loading_card(ctx, "reward")
+        message, shown_at = await self._show_loading_card(ctx, "reward")
         data = await self.get_user_economy_data(ctx.author.id)
         avatar_bytes = await fetch_avatar_bytes(
             str(ctx.author.display_avatar.replace(size=256, format="png")), size=256
@@ -367,6 +379,7 @@ class EconomyCog(
             image_name="reward.png",
             footer_lines=[announce] if announce else [],
         )
+        await hold_placeholder(shown_at)
         await edit_with_card(message, view=view, buffer=buf, filename="reward.png")
 
     # ── Lottery announcements ────────────────────────────────────────────────

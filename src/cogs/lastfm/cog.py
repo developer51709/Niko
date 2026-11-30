@@ -58,7 +58,7 @@ from utils.image import lastfm_card
 from utils.image.cards import release_card
 from utils.image.economy_card import fetch_avatar_bytes
 from utils.lastfm import PERIODS, LastFmClient, LastFmError, period_label
-from utils.loading_cards import loading_card_url
+from utils.loading_cards import PLACEHOLDER_MIN_SECONDS, hold_placeholder, loading_card_url
 from utils.locales import load_locales
 
 from . import _store
@@ -100,21 +100,6 @@ LOADING_CARD_FILES = {
     "detail": "detail.gif",
 }
 
-#: How long the animated placeholder stays up before the finished card may
-#: replace it. Discord does not promise that two edits of one message are
-#: applied in the order they were sent, so a render that beats this and fires
-#: the finished card straight after the placeholder can have the two PATCHes
-#: race — the card shows up and the loading placeholder lands on top of it. The
-#: placeholder only exists to cover a slow render, so a fast one waits out the
-#: remainder and the swap always reads loading → card.
-PLACEHOLDER_MIN_SECONDS = 0.4
-
-
-async def _wait(seconds: float) -> None:
-    """Sleep, kept behind a seam so the placeholder timing stays testable."""
-    await asyncio.sleep(seconds)
-
-
 def _placeholder_posted_at(message) -> float | None:
     """When the loading message went up, on this process's monotonic clock.
 
@@ -131,15 +116,6 @@ def _placeholder_posted_at(message) -> float | None:
     except (TypeError, ValueError, OverflowError):
         return None
     return time.monotonic() - min(max(age, 0.0), PLACEHOLDER_MIN_SECONDS)
-
-
-async def _hold_placeholder(posted_at: float | None) -> None:
-    """Keep the placeholder up for its minimum time before the card replaces it."""
-    if posted_at is None:
-        return
-    remaining = PLACEHOLDER_MIN_SECONDS - (time.monotonic() - posted_at)
-    if remaining > 0:
-        await _wait(remaining)
 
 
 def _site_base() -> str:
@@ -240,17 +216,17 @@ class LastfmPeriodSelect(discord.ui.Select):
         try:
             view, file = await self.cog.render_card(self.kind, self.member, period)
         except LastFmError as exc:
-            await _hold_placeholder(posted_at)
+            await hold_placeholder(posted_at)
             return await interaction.edit_original_response(
                 view=self.cog.error_view(interaction, exc, kind="account"), attachments=[]
             )
         except Exception as exc:  # never leave the member with a dead button
             logging.error("Last.fm", f"Period re-render failed: {exc}")
-            await _hold_placeholder(posted_at)
+            await hold_placeholder(posted_at)
             return await interaction.edit_original_response(
                 view=self.cog.error_view(interaction, exc), attachments=[]
             )
-        await _hold_placeholder(posted_at)
+        await hold_placeholder(posted_at)
         try:
             await interaction.edit_original_response(view=view, attachments=[file])
         finally:
@@ -379,7 +355,7 @@ class LastfmCog(commands.Cog):
                 # The placeholder has to be on screen before the card may replace
                 # it; see PLACEHOLDER_MIN_SECONDS for why the two edits cannot be
                 # fired back to back.
-                await _hold_placeholder(_placeholder_posted_at(message))
+                await hold_placeholder(_placeholder_posted_at(message))
             if ctx.interaction is not None:
                 if not ctx.interaction.response.is_done():
                     await ctx.interaction.response.defer()

@@ -11,6 +11,7 @@ from ..data import (
 )
 from utils.image.economy_card import render_shop_card, render_inventory_card, fetch_avatar_bytes
 from utils.image.cards import edit_with_card
+from utils.loading_cards import hold_placeholder
 
 from utils.command_locales import command_texts
 from utils.i18n import get_lang
@@ -345,11 +346,12 @@ class ShopMixin:
         if not items:
             view = _info_view(_t(lang, "empty_shelf_title"), _t(lang, "empty_shelf_body"))
         else:
-            message = await self._show_loading_card(
+            message, shown_at = await self._show_loading_card(
                 ctx, "shop", rows=len(items), shop_controls=True,
             )
             card = await render_shop_card(items=items, balance=int(data.get("balance", 0)), category=cat_filter)
             view = _ShopActionView(self, lang=lang, image_name="shop.png")
+            await hold_placeholder(shown_at)
             return await edit_with_card(message, view=view, buffer=card, filename="shop.png")
         if ctx.interaction:
             await ctx.interaction.followup.send(view=view)
@@ -590,7 +592,7 @@ class ShopMixin:
                 return await ctx.interaction.followup.send(view=view)
             return await ctx.send(view=view)
 
-        message = await self._show_loading_card(ctx, "inventory")
+        message, shown_at = await self._show_loading_card(ctx, "inventory")
 
         # Fetch avatar for the card
         avatar_url = str(getattr(target.display_avatar, "url", "")) or None
@@ -628,4 +630,5 @@ class ShopMixin:
             sections=sections,
         )
         view = _card_view(_t(lang, "bag_title", name=target.display_name), "inventory.png", [])
+        await hold_placeholder(shown_at)
         await edit_with_card(message, view=view, buffer=card, filename="inventory.png")
