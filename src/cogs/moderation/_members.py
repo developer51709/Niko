@@ -40,6 +40,10 @@ class _ModConfirmView(discord.ui.LayoutView):
         super().__init__(timeout=timeout)
         self.invoker_id = invoker_id
         self.confirmed: bool | None = None
+        #: Set by the caller once the prompt is posted. ``LayoutView`` has no
+        #: ``message`` of its own, and ``on_timeout`` needs it to disable the
+        #: buttons on the prompt that is still on screen.
+        self.message: discord.Message | None = None
         self._cancelled_text = cancelled_text
         self._timeout_text = timeout_text
         self._invoker_text = invoker_text
@@ -419,7 +423,8 @@ class MembersMixin:
             confirm_label=msg(ctx, "btn_confirm"),
             cancel_label=msg(ctx, "btn_cancel"),
         )
-        confirm_msg = await ctx.send(view=confirm_view, allowed_mentions=ALLOWED_MENTIONS)
+        confirm_msg = confirm_view.message = await ctx.send(
+            view=confirm_view, allowed_mentions=ALLOWED_MENTIONS)
 
         if not await confirm_view.wait_for_response():
             return
@@ -472,7 +477,8 @@ class MembersMixin:
             confirm_label=msg(ctx, "btn_confirm"),
             cancel_label=msg(ctx, "btn_cancel"),
         )
-        confirm_msg = await ctx.send(view=confirm_view, allowed_mentions=ALLOWED_MENTIONS)
+        confirm_msg = confirm_view.message = await ctx.send(
+            view=confirm_view, allowed_mentions=ALLOWED_MENTIONS)
 
         if not await confirm_view.wait_for_response():
             return

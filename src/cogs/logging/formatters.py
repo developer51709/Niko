@@ -1236,6 +1236,9 @@ class LoggingSetupView(discord.ui.LayoutView):
         self.cog = cog
         self.lang = effective_lang
         self.category = category if category in CATEGORIES else None
+        #: Set by the caller after the panel is posted; ``LayoutView`` has no
+        #: ``message`` of its own and ``on_timeout`` checks it before editing.
+        self.message: discord.Message | None = None
 
         if data is None:
             # Fallback to an in-memory default when no config was preloaded;

@@ -2749,9 +2749,9 @@ class ServerLogger(commands.Cog):
     async def logging_cmd(self, ctx: commands.Context):
         """Open the server logging configuration panel."""
         # Pass the loaded config as data=; the third positional arg is category.
-        await ctx.send(
-            view=LoggingSetupView(ctx.guild.id, ctx.author, data=await _load_log_config())
-        )
+        view = LoggingSetupView(ctx.guild.id, ctx.author, data=await _load_log_config())
+        # Kept so on_timeout can replace the panel's buttons when it expires.
+        view.message = await ctx.send(view=view)
 
     @logging_cmd.command(name="status", help=CMDS.help("logging.status"))
     @commands.has_permissions(manage_guild=True)
