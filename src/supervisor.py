@@ -69,7 +69,20 @@ FORWARDED_HEADERS = {
     "x-forwarded-host",
     "x-forwarded-port",
     "x-forwarded-proto",
+    # Cloudflare's client-address headers are only meaningful when the edge
+    # wrote them, so a client-supplied copy is dropped and the trusted one is
+    # added back explicitly.
+    "cf-connecting-ip",
+    "true-client-ip",
 }
+
+
+def _is_loopback(value: str) -> bool:
+    """Whether ``value`` is a loopback address, so a local edge wrote it."""
+    try:
+        return ipaddress.ip_address((value or "").strip()).is_loopback
+    except ValueError:
+        return False
 
 
 @dataclass
@@ -1689,16 +1702,18 @@ class Supervisor:
 
     @staticmethod
     def _trusted_client_ip(request: web.Request) -> str:
-        """The visitor address Cloudflare supplies to a Render service.
+        """The visitor address Cloudflare supplies to the public edge.
 
-        Render terminates public traffic behind Cloudflare, so the supervisor's
-        peer is Render's local proxy (often ``127.0.0.1``). Cloudflare overwrites
-        ``CF-Connecting-IP`` with the real visitor and Render forwards it; that
-        header is the only trusted source of the client address in this
-        deployment. Off Render the peer remains authoritative, so a direct
-        client cannot spoof a forwarded address.
+        Production traffic arrives either through Render's proxy or through a
+        Cloudflare tunnel; both connect to the supervisor over loopback, so the
+        peer is a local edge process rather than the visitor. Cloudflare
+        overwrites ``CF-Connecting-IP`` with the real visitor and the edge
+        forwards it; that header is the trusted source of the client address
+        there. A peer that is not loopback (and not Render) stays authoritative,
+        so a direct client cannot spoof a forwarded address.
         """
-        if (os.environ.get("RENDER") or "").strip().lower() != "true":
+        on_render = (os.environ.get("RENDER") or "").strip().lower() == "true"
+        if not (on_render or _is_loopback(request.remote or "")):
             return ""
         for header in ("CF-Connecting-IP", "True-Client-IP"):
             value = (request.headers.get(header) or "").strip()
@@ -1727,9 +1742,12 @@ class Supervisor:
         headers["Host"] = forwarded_host
         headers["X-Forwarded-Host"] = forwarded_host
         headers["X-Forwarded-Proto"] = request.scheme
-        headers["X-Forwarded-For"] = (
-            self._trusted_client_ip(request) or request.remote or ""
-        )
+        trusted = self._trusted_client_ip(request)
+        headers["X-Forwarded-For"] = trusted or request.remote or ""
+        if trusted:
+            # Keep the child's fallback header in step with the address that
+            # was actually trusted; the client's own copy was dropped above.
+            headers["CF-Connecting-IP"] = trusted
         headers["X-Forwarded-Port"] = str(self.public_port or self.options.public_port)
         return headers
 

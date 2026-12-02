@@ -151,7 +151,10 @@ The proxy:
 
 - Preserves `Host`, method, path, query string, and body.
 - Overwrites `X-Forwarded-Host`, `X-Forwarded-Proto`, `X-Forwarded-For`, and
-  `X-Forwarded-Port`; client-supplied values are not trusted.
+  `X-Forwarded-Port`; client-supplied values are not trusted. The visitor
+  address comes from `CF-Connecting-IP` when the peer is a local Cloudflare edge
+  (the tunnel) or Render, so the children see the real visitor instead of the
+  tunnel's loopback address.
 - Removes hop-by-hop headers and headers named by `Connection`.
 - Preserves multiple `Set-Cookie` values, redirects, cache headers, content
   length, content type, `Range`, and `206` responses.

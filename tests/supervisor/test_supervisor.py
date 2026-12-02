@@ -430,6 +430,38 @@ def test_render_forwards_the_cloudflare_client_address_to_the_child(supervisor):
     assert response.json()["headers"]["X-Forwarded-For"] == "198.51.100.42"
 
 
+def test_a_tunnel_passes_the_cloudflare_client_address_to_the_child(supervisor):
+    """The tunnel connects over loopback; the visitor must still be forwarded."""
+    handle = supervisor("normal")
+    handle.wait_ready()
+
+    response = handle.request(
+        "/echo?mode=forwarded",
+        headers={
+            "X-Forwarded-For": "203.0.113.9",
+            "CF-Connecting-IP": "198.51.100.42",
+            "True-Client-IP": "198.51.100.99",
+        },
+    )
+
+    assert response.status_code == 200
+    echoed = response.json()["headers"]
+    assert echoed["X-Forwarded-For"] == "198.51.100.42"
+    assert echoed["CF-Connecting-IP"] == "198.51.100.42"
+
+
+def test_a_remote_client_cannot_spoof_a_cloudflare_client_address():
+    request = SimpleNamespace(
+        remote="203.0.113.10",
+        headers={
+            "CF-Connecting-IP": "198.51.100.42",
+            "True-Client-IP": "198.51.100.99",
+        },
+    )
+
+    assert Supervisor._trusted_client_ip(request) == ""
+
+
 def test_render_falls_back_to_the_peer_when_the_client_header_is_invalid(supervisor):
     handle = supervisor("normal", env={"RENDER": "true"})
     handle.wait_ready()
