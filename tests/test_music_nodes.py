@@ -145,10 +145,10 @@ class NodeProbeTests(unittest.TestCase):
     def test_a_wrong_password_is_rejected(self):
         session = _FakeSession(200, {"version": {}}, password="something-else")
 
-        with mock.patch.object(self.nodes.log, "info") as log_info:
+        with mock.patch.object(self.nodes.log, "debug") as log_debug:
             self.assertIsNone(self._probe(session))
 
-        logged = " ".join(str(c) for c in log_info.call_args_list)
+        logged = " ".join(str(c) for c in log_debug.call_args_list)
         self.assertIn("Probe rejected lava2.kasawa.pro:2334", logged)
         self.assertIn("401", logged)
 
@@ -162,12 +162,21 @@ class NodeProbeTests(unittest.TestCase):
             self.assertIsNone(self._probe(session))
 
     def test_every_rejection_is_logged_with_its_reason(self):
-        with mock.patch.object(self.nodes.log, "info") as log_info:
+        with mock.patch.object(self.nodes.log, "debug") as log_debug:
             self.assertIsNone(self._probe(_FakeSession(530, {})))
 
-        logged = " ".join(str(c) for c in log_info.call_args_list)
+        logged = " ".join(str(c) for c in log_debug.call_args_list)
         self.assertIn("Probe rejected lava2.kasawa.pro:2334", logged)
         self.assertIn("530", logged)
+
+    def test_rejections_stay_out_of_the_info_log(self):
+        """An unreachable node is expected, so its probe is debug noise."""
+        with mock.patch.object(self.nodes.log, "debug") as log_debug, \
+                mock.patch.object(self.nodes.log, "info") as log_info:
+            self.assertIsNone(self._probe(_FakeSession(530, {})))
+
+        self.assertTrue(log_debug.called)
+        self.assertFalse(log_info.called)
 
 
 class RescanBackoffTests(unittest.TestCase):

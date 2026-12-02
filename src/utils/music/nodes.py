@@ -104,19 +104,19 @@ async def _probe_node(
                 url, headers=headers, timeout=aiohttp.ClientTimeout(total=_PROBE_TIMEOUT)
             ) as r:
                 if r.status != 200:
-                    log.info("Lavalink", f"Probe rejected {host}:{port} — HTTP {r.status}.")
+                    log.debug("Lavalink", f"Probe rejected {host}:{port} — HTTP {r.status}.")
                     return None
                 # A 200 from something that is not Lavalink (a proxy page, a
                 # Cloudflare interstitial) must not take a pool slot.
                 info = await r.json(content_type=None)
                 if not isinstance(info, dict) or "version" not in info:
-                    log.info(
+                    log.debug(
                         "Lavalink", f"Probe rejected {host}:{port} — /v4/info is not Lavalink."
                     )
                     return None
                 return (node, (_time.monotonic() - t0) * 1000)
         except Exception as exc:
-            log.info("Lavalink", f"Probe rejected {host}:{port} — {type(exc).__name__}: {exc}")
+            log.debug("Lavalink", f"Probe rejected {host}:{port} — {type(exc).__name__}: {exc}")
     return None
 
 
