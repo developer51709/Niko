@@ -5,6 +5,7 @@ import {
   saveOwnerHoneypotSettings,
   unbanOwnerHoneypotIp,
 } from "../../api";
+import { AnimatedDetails } from "../AnimatedDetails";
 import { Icon } from "../Icon";
 import { LoadingCard } from "../LoadingCard";
 import { Switch } from "../dashboard/Switch";
@@ -275,35 +276,41 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
         </div>
 
         {!!scanners.length && (
-          <details className="honeypot-scanners">
+          <AnimatedDetails className="honeypot-scanners">
             <summary>
+              <Icon name="chevron" className="honeypot-caret" />
               <span>{t("honeypot.scannersTitle")}</span>
               <span className="honeypot-hit-count">{t("honeypot.scannersCount", { count: scannerHits })}</span>
             </summary>
-            <p className="honeypot-scanners-note">{t("honeypot.scannersBody")}</p>
-            <div className="honeypot-scanner-list">
-              {scanners.map((scanner) => (
-                <article className="honeypot-scanner" key={scanner.scanner}>
-                  <div className="honeypot-hit-top">
-                    <code>{scanner.scanner}</code>
-                    <span className="honeypot-chip">{t("honeypot.scannersGrouped")}</span>
-                    <span className="honeypot-hit-count">{t("honeypot.hitCount", { count: scanner.hits })}</span>
-                  </div>
-                  <div className="honeypot-hit-meta">
-                    <span><strong>{scanner.last_method}</strong> <code>{scanner.last_path}</code></span>
-                    <span>{t("honeypot.scannerSources", { count: scanner.source_count })}</span>
-                    <span>{when(scanner.last_seen)}</span>
-                  </div>
-                  {scanner.last_user_agent && (
-                    <details className="honeypot-hit-agent">
-                      <summary>{t("honeypot.userAgent")}</summary>
-                      <code>{scanner.last_user_agent}</code>
-                    </details>
-                  )}
-                </article>
-              ))}
+            <div className="honeypot-scanners-body">
+              <p className="honeypot-scanners-note">{t("honeypot.scannersBody")}</p>
+              <div className="honeypot-scanner-list">
+                {scanners.map((scanner) => (
+                  <article className="honeypot-scanner" key={scanner.scanner}>
+                    <div className="honeypot-hit-top">
+                      <code>{scanner.scanner}</code>
+                      <span className="honeypot-chip">{t("honeypot.scannersGrouped")}</span>
+                      <span className="honeypot-hit-count">{t("honeypot.hitCount", { count: scanner.hits })}</span>
+                    </div>
+                    <div className="honeypot-hit-meta">
+                      <span><strong>{scanner.last_method}</strong> <code>{scanner.last_path}</code></span>
+                      <span>{t("honeypot.scannerSources", { count: scanner.source_count })}</span>
+                      <span>{when(scanner.last_seen)}</span>
+                    </div>
+                    {scanner.last_user_agent && (
+                      <AnimatedDetails className="honeypot-hit-agent">
+                        <summary>
+                          {t("honeypot.userAgent")}
+                          <Icon name="chevron" className="honeypot-caret" />
+                        </summary>
+                        <code>{scanner.last_user_agent}</code>
+                      </AnimatedDetails>
+                    )}
+                  </article>
+                ))}
+              </div>
             </div>
-          </details>
+          </AnimatedDetails>
         )}
 
         {!data?.hits.length && !scanners.length ? (
@@ -327,10 +334,13 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
                   <span>{when(hit.last_seen)}</span>
                 </div>
                 {hit.last_user_agent && (
-                  <details className="honeypot-hit-agent">
-                    <summary>{t("honeypot.userAgent")}</summary>
+                  <AnimatedDetails className="honeypot-hit-agent">
+                    <summary>
+                      {t("honeypot.userAgent")}
+                      <Icon name="chevron" className="honeypot-caret" />
+                    </summary>
                     <code>{hit.last_user_agent}</code>
-                  </details>
+                  </AnimatedDetails>
                 )}
                 <div className="honeypot-hit-actions">
                   {hit.banned ? (
