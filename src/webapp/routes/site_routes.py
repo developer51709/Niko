@@ -140,6 +140,7 @@ def partnership_page():
     """The partnership ad: the page a partner pastes into their own server."""
     return serve_spa_shell()
 
+@app.route("/status")
 @app.route("/commands")
 @app.route("/leaderboard")
 @app.route("/levels")

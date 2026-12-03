@@ -12,7 +12,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from webapp import app, config, social_preview  # noqa: E402
+from webapp import app, config, seo, social_preview  # noqa: E402
 
 SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 
@@ -113,6 +113,26 @@ def test_robots_points_at_the_canonical_sitemap_and_blocks_private_areas(site):
     assert "Sitemap: https://public.example/sitemap.xml" in body
     for path in ("/api/", "/auth/", "/dashboard", "/staff", "/transcript", "/report/", "/billing"):
         assert f"Disallow: {path}" in body
+
+
+def test_robots_allows_the_public_reads_a_page_needs_to_render(site):
+    """A page's own data must be fetchable, or it renders as a soft 404."""
+    body = app.test_client().get("/robots.txt").get_data(as_text=True)
+
+    for path in seo.ROBOTS_ALLOW:
+        assert f"Allow: {path}" in body
+    assert "Allow: /api/commands" in body
+    assert "Allow: /api/locales/" in body
+    # Everything else under the API stays out of the index.
+    assert "Disallow: /api/" in body
+
+
+def test_every_core_public_path_is_routed():
+    """The sitemap lists these, so none of them may answer 404."""
+    client = app.test_client()
+
+    for path in seo.CORE_PUBLIC_PATHS:
+        assert client.get(path).status_code != 404, path
 
 
 def test_robots_falls_back_to_the_site_origin_without_public_url(site, monkeypatch):

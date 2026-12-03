@@ -46,7 +46,25 @@ CORE_PUBLIC_PATHS = (
 #: ``/levels`` is the template for a server's own leaderboard, not a page.
 EXCLUDED_PUBLIC_PATHS = frozenset({"/levels", "/render-lab-b7f3e91c"})
 
+#: Public reads the pages fetch while they render. Googlebot will not request a
+#: URL ``robots.txt`` disallows while rendering a page, so a blanket API block
+#: left the commands page (and every page that loads its strings from the
+#: locale feed) an empty shell — which Google reports as a soft 404. These are
+#: the documented public GET endpoints only; the rest of ``/api/`` stays out.
+ROBOTS_ALLOW = (
+    "/api/botstats",
+    "/api/commands",
+    "/api/config",
+    "/api/emojis",
+    "/api/economy/leaderboard",
+    "/api/locales/",
+    "/api/site/build",
+    "/api/status",
+    "/api/team",
+)
+
 #: Match prefixes, not globs: robots prefixes cover everything below them.
+#: A longer ``Allow`` above overrides these for the public reads.
 ROBOTS_DISALLOW = (
     "/api/",
     "/auth/",
@@ -130,6 +148,9 @@ def sitemap_xml(base_url: str, paths: list[str], last_modified: str | None = Non
 def robots_txt(base_url: str) -> str:
     """Render robots directives and point crawlers at the sitemap."""
     lines = ["User-agent: *", "Allow: /"]
+    # Crawlers pick the most specific rule, so the longer Allow prefixes win
+    # over the ``Disallow: /api/`` below for exactly those paths.
+    lines.extend(f"Allow: {path}" for path in ROBOTS_ALLOW)
     lines.extend(f"Disallow: {path}" for path in ROBOTS_DISALLOW)
     lines.extend(["", f"Sitemap: {base_url}{SITEMAP_PATH}", ""])
     return "\n".join(lines)
