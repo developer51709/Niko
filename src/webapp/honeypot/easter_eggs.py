@@ -1,12 +1,12 @@
-"""Terminal animations served from the honeypot's fake service hosts.
+"""Terminal animations served from a few hosts under the site's domain.
 
-The decoy files point connection strings and endpoints at hosts under the
-public domain — ``db``, ``read``, ``cache``, ``nyan``, ``vault`` and
-``queue``. None of
-them is a real service: a request to one is answered with a short ANSI
+``db``, ``read``, ``cache``, ``nyan``, ``vault`` and ``queue`` under the
+public domain are not services. A request to one is answered with a short ANSI
 animation, a nyan cat for the data stores and a rickroll for the secret store
-and the queue. A crawler that follows a fake password gets a few seconds of
-animation instead of a login prompt, and anything it records is noise.
+and the queue. Nothing links to them: the decoy credential files that used to
+are gone and every probe path answers 404. A scanner that guesses a host label
+still gets a few seconds of animation instead of a login prompt, and anything
+it records is noise.
 
 The nyan animation is a port of klange/nyancat's frame data and renderer (see
 ``nyancat.py``); the rickroll is drawn here. Only colour and cursor escapes
@@ -29,9 +29,9 @@ FRAME_DELAY = 0.09
 #: How many animated frames each egg runs for, before the closing card.
 FRAME_COUNT = {"nyan": nyancat.FRAME_COUNT, "rickroll": 42}
 
-#: First host label -> the animation it plays. The hosts themselves are built
-#: in ``values.py``; matching the label keeps a staging or preview deployment
-#: working under its own domain without any extra configuration.
+#: First host label -> the animation it plays. Any host under the site's own
+#: domain with one of these labels plays it, so a staging or preview deployment
+#: works under its own domain without any extra configuration.
 EGG_LABELS = {
     "db": "nyan",
     "read": "nyan",
@@ -128,8 +128,8 @@ def closing(kind: str, host: str = "", decoy: bool = True) -> str:
     return (
         f"{_CLEAR}{_HOME}{_SHOW}{headline}\n\n"
         f"  {name} is a decoy host from Niko's honeypot.\n"
-        "  Nothing that pointed you here is real: every credential in those\n"
-        "  files is generated, and this server has no data behind it.\n\n"
+        "  No service runs here, and there is no file to find: every path a\n"
+        "  scanner probes answers 404.\n\n"
         f"  {_DIM}https://github.com/developer51709/Niko{_RESET}\n\n"
     )
 

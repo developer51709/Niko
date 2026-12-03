@@ -1,34 +1,22 @@
-"""Decoy files for the paths credential crawlers probe.
+"""Probe routes for the paths credential crawlers ask for.
 
 Automated scanners request well-known configuration, backup and VCS paths on
-every host they can reach. Niko's deployment serves none of them, so before
-this module every hit fell through to the SPA shell or a 404: a clear miss, and
-a line in the access log for each path.
-
-These routes answer with generated fake files instead (see ``webapp.honeypot``).
-Nothing they serve is a real credential, and every value is reproducible from
-the public source. The practical effects are:
-
-* a scanner that finds a plausible ``.env`` keeps reading and downloading,
-  which costs it time and gets it nothing;
-* the requests are answered ``200``, so ``_QuietSuccessfulRequests`` keeps them
-  out of the console and the owner's live feed entirely;
-* one compact line per probing address per minute records that it happened, in
-  place of the dozens of ``404`` lines it used to produce.
+every host they can reach. Niko's deployment serves none of them and the site
+publishes no fake ones either: each probe is recorded and then answered with a
+plain ``404``. The honeypot still sees the scanner — the hit is written under
+its source address, one compact line per probing address per minute goes to the
+log, and the autoban guard counts it when it is armed.
 
 Only paths the deployment genuinely does not serve are registered. A real route
 or a file in the built site always wins, because registration skips anything
 the Flask app already answers.
 
-Several decoy connection strings point at hosts the site does not run
-(``db``, ``read``, ``cache``, ``vault`` and ``queue`` under the public
-``.nikobot.cc`` domain). Those hosts are wildcard DNS, so a crawler that
-follows a fake password there reaches this service; instead of the subdomain
-404 it gets a short terminal animation (see ``webapp.honeypot.easter_eggs``).
-``nyan`` (and ``nyancat``) is the same animation as a pure easter egg: no decoy
-files, no fake credentials, and a closing card that says so. The check runs
-first, before subdomain routing, so it also covers hosts the site treats as
-unused.
+Several hosts under the public domain (``db``, ``read``, ``cache``, ``vault``
+and ``queue``) play a short terminal animation instead of the subdomain 404 (see
+``webapp.honeypot.easter_eggs``). Nothing links to them now that there are no
+decoy files; they exist for anyone who guesses a host label. ``nyan`` (and
+``nyancat``) is the same animation as a pure easter egg. The check runs first,
+before subdomain routing, so it also covers hosts the site treats as unused.
 """
 
 from __future__ import annotations
@@ -102,14 +90,14 @@ def _remember_probe(path: str) -> None:
     entry = _log_throttle.get(address)
     if entry is None:
         _PROBE_LOG.info(
-            "Decoy files: %s is probing the deployment (%s) — serving fake credentials",
+            "Decoy probes: %s is probing the deployment (%s) — answering 404",
             address,
             path,
         )
         _log_throttle[address] = (now, 0)
     elif now - entry[0] >= _HIT_WINDOW_SECONDS:
         _PROBE_LOG.info(
-            "Decoy files: %s probed %d more decoy paths in %ds — still fake",
+            "Decoy probes: %s probed %d more decoy paths in %ds — still 404",
             address,
             entry[1] + 1,
             int(now - entry[0]),
@@ -129,15 +117,22 @@ def _remember_probe(path: str) -> None:
         )
 
 
+#: The only thing a probe is ever sent. No decoy file is published, so one
+#: cannot be mistaken for a real credential.
+_NOT_FOUND = "Not Found\n"
+
+
 def _decoy_response() -> Response:
-    payload = honeypot.body_for(request.path)
-    if payload is None:  # pragma: no cover - only registered paths reach here
-        return Response("Not Found", status=404, mimetype="text/plain")
-    body, mimetype = payload
+    """Record the probe, then answer a plain 404.
+
+    The hit is written before the response, so the owner page and the autoban
+    guard see the scanner even though it learns nothing from the request.
+    """
     _remember_probe(request.path)
     return Response(
-        body,
-        content_type=mimetype,
+        _NOT_FOUND,
+        status=404,
+        content_type="text/plain; charset=utf-8",
         headers={
             "Cache-Control": "no-store",
             "X-Robots-Tag": "noindex, nofollow",

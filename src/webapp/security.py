@@ -27,6 +27,7 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import threading
 import time
 from math import ceil
@@ -117,12 +118,23 @@ class _MongoStore:
     def put_hit(self, ip: str, hit: dict) -> None:
         self.hits.replace_one({"_id": ip}, {**hit, "_id": ip}, upsert=True)
 
+    def delete_hit(self, ip: str) -> None:
+        self.hits.delete_one({"_id": ip})
+
     def list_hits(self, limit: int) -> list[dict]:
-        rows = self.hits.find({}).sort("last_seen", -1).limit(limit)
+        rows = (
+            self.hits.find({"kind": {"$ne": "scanner"}})
+            .sort("last_seen", -1)
+            .limit(limit)
+        )
+        return [row for document in rows if (row := self._row(document))]
+
+    def list_scanners(self) -> list[dict]:
+        rows = self.hits.find({"kind": "scanner"}).sort("last_seen", -1)
         return [row for document in rows if (row := self._row(document))]
 
     def count_addresses(self) -> int:
-        return int(self.hits.count_documents({}))
+        return int(self.hits.count_documents({"kind": {"$ne": "scanner"}}))
 
     def total_hits(self) -> int:
         rows = list(
@@ -212,13 +224,35 @@ class _FileStore:
         document["hits"][ip] = dict(hit)
         self._write(document)
 
+    def delete_hit(self, ip: str) -> None:
+        document = self._read()
+        if document["hits"].pop(ip, None) is not None:
+            self._write(document)
+
     def list_hits(self, limit: int) -> list[dict]:
-        hits = [dict(row) for row in self._read()["hits"].values() if isinstance(row, dict)]
+        hits = [
+            dict(row)
+            for row in self._read()["hits"].values()
+            if isinstance(row, dict) and row.get("kind") != "scanner"
+        ]
         hits.sort(key=lambda row: float(row.get("last_seen") or 0), reverse=True)
         return hits[:limit]
 
+    def list_scanners(self) -> list[dict]:
+        rows = [
+            dict(row)
+            for row in self._read()["hits"].values()
+            if isinstance(row, dict) and row.get("kind") == "scanner"
+        ]
+        rows.sort(key=lambda row: float(row.get("last_seen") or 0), reverse=True)
+        return rows
+
     def count_addresses(self) -> int:
-        return len(self._read()["hits"])
+        return sum(
+            1
+            for row in self._read()["hits"].values()
+            if isinstance(row, dict) and row.get("kind") != "scanner"
+        )
 
     def total_hits(self) -> int:
         return sum(
@@ -388,6 +422,40 @@ def is_bannable(ip: str) -> bool:
     return _is_public(normalise_ip(ip))
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Crawlers that rescan the site
+# ──────────────────────────────────────────────────────────────────────────────
+#: Crawlers that probe the deployment from a fresh address each time. Keying
+#: their hits by address gives the owner page one row per crawl forever, so
+#: they are grouped under a single synthetic key instead. Banning is pointless
+#: for the same reason — the next probe comes from another address — so these
+#: rows are never handed to the autoban guard.
+SCANNER_SIGNATURES: tuple[tuple[str, str, re.Pattern[str]], ...] = (
+    # LeakIX's scanner identifies itself as ``l9scan/<version>`` and links to
+    # https://leakix.net. It crawls the site almost daily.
+    ("leakix", "LeakIX", re.compile(r"l9scan|leakix", re.IGNORECASE)),
+)
+
+#: Prefix of the synthetic key a grouped crawler is stored under. It is not an
+#: IP, so it can never collide with a real address or be banned.
+_SCANNER_KEY_PREFIX = "scanner:"
+
+#: How many source addresses a grouped crawler remembers, to count distinct
+#: addresses without keeping a row per address.
+_MAX_SCANNER_SOURCES = 256
+
+
+def scanner_for(user_agent: str) -> dict | None:
+    """The known crawler behind a request, from its user agent."""
+    value = str(user_agent or "")
+    if not value:
+        return None
+    for key, label, pattern in SCANNER_SIGNATURES:
+        if pattern.search(value):
+            return {"key": key, "label": label}
+    return None
+
+
 def _coerce_settings(raw: dict) -> dict:
     settings = dict(DEFAULT_SETTINGS)
     for key in ("threshold", "window_seconds", "cooldown_seconds"):
@@ -529,8 +597,15 @@ def record_hit(
     Returns ``{"hit": ..., "ban": ...}``. ``ban`` is set when this hit crossed
     the autoban threshold and created a ban. The hit is always written before a
     ban is considered, so the owner page can explain why the address was banned.
+
+    A request from a known crawler (see ``scanner_for``) is grouped under one
+    synthetic key instead of its address: those crawlers rotate addresses, and
+    a row per crawl would bury the real scanners on the owner page. A grouped
+    row is never autobanned, because the next probe comes from another address.
     """
-    address = normalise_ip(ip) or "unknown"
+    source = normalise_ip(ip) or "unknown"
+    crawler = scanner_for(user_agent)
+    address = f"{_SCANNER_KEY_PREFIX}{crawler['key']}" if crawler else source
     moment = float(now if now is not None else time.time())
     with _LOCK:
         store = _backend()
@@ -561,12 +636,31 @@ def record_hit(
             "window_start": window_start,
             "window_hits": window_hits,
         }
+        if crawler:
+            # Which addresses this crawler has used recently, so the owner page
+            # can say how widely it rotates without a row per address.
+            sources = [
+                str(value)
+                for value in (stored.get("sources") or [])
+                if isinstance(value, str)
+            ][:_MAX_SCANNER_SOURCES]
+            known = source in sources
+            if not known:
+                sources.insert(0, source)
+            hit.update({
+                "kind": "scanner",
+                "scanner": crawler["label"],
+                "sources": sources[:_MAX_SCANNER_SOURCES],
+                "source_count": int(stored.get("source_count") or 0)
+                + (0 if known else 1),
+            })
         store.put_hit(address, hit)
         _prune_hits(store, moment)
 
         created = None
         if (
-            current_settings.get("enabled")
+            not crawler
+            and current_settings.get("enabled")
             and is_bannable(address)
             and window_hits >= int(current_settings.get("threshold") or 0)
         ):
@@ -640,13 +734,81 @@ def update_settings(raw: dict) -> dict:
     return dict(settings)
 
 
+def _fold_legacy_scanner_hits(store, hits: list[dict]) -> list[dict]:
+    """Move rows a crawler wrote before grouping existed into its group row.
+
+    Older builds stored one row per address for every crawler. Those rows are
+    folded into the crawler's grouped row (counts added, addresses remembered)
+    and deleted, so an existing flood disappears on the first page load rather
+    than lingering for the hit retention period. Returns the hits that are not
+    part of a known crawler.
+    """
+    kept: list[dict] = []
+    groups: dict[str, dict] = {}
+    for hit in hits:
+        crawler = scanner_for(hit.get("last_user_agent") or "")
+        if not crawler:
+            kept.append(hit)
+            continue
+        key = f"{_SCANNER_KEY_PREFIX}{crawler['key']}"
+        row = groups.get(key)
+        if row is None:
+            stored = store.get_hit(key) or {}
+            row = {
+                **stored,
+                "ip": key,
+                "kind": "scanner",
+                "scanner": crawler["label"],
+                "hits": int(stored.get("hits") or 0),
+                "first_seen": float(
+                    stored.get("first_seen")
+                    or hit.get("first_seen")
+                    or time.time()
+                ),
+                "last_seen": float(stored.get("last_seen") or 0),
+                "sources": [
+                    str(value) for value in (stored.get("sources") or [])
+                    if isinstance(value, str)
+                ][:_MAX_SCANNER_SOURCES],
+                "source_count": int(stored.get("source_count") or 0),
+            }
+            groups[key] = row
+        row["hits"] += int(hit.get("hits") or 0)
+        row["first_seen"] = min(
+            float(row.get("first_seen") or 0),
+            float(hit.get("first_seen") or 0),
+        )
+        if float(hit.get("last_seen") or 0) >= float(row.get("last_seen") or 0):
+            row["last_seen"] = float(hit.get("last_seen") or 0)
+            row["last_path"] = hit.get("last_path") or ""
+            row["last_host"] = hit.get("last_host") or ""
+            row["last_method"] = hit.get("last_method") or "GET"
+            row["last_user_agent"] = hit.get("last_user_agent") or ""
+        source = str(hit.get("ip") or "")
+        if source and source not in row["sources"]:
+            row["sources"].insert(0, source)
+            row["sources"] = row["sources"][:_MAX_SCANNER_SOURCES]
+            row["source_count"] = int(row.get("source_count") or 0) + 1
+        store.delete_hit(source)
+    for key, row in groups.items():
+        store.put_hit(key, row)
+    return kept
+
+
 def snapshot(limit: int = 250) -> dict:
-    """The owner page payload: hits, active bans, and the guard settings."""
+    """The owner page payload: hits, grouped crawlers, bans, and the settings."""
     limit = max(1, min(int(limit or 250), MAX_HITS_PER_PAGE))
     try:
         store = _backend()
         _load_state(store, force=True)
         hits = store.list_hits(limit)
+        try:
+            hits = _fold_legacy_scanner_hits(store, hits)
+        except Exception as exc:
+            # The page still works if an old row cannot be folded; the crawler
+            # just keeps its individual rows until the next successful read.
+            _warn("Could not fold legacy crawler hits into their group", exc)
+        scanners = store.list_scanners()
         now = time.time()
         with _LOCK:
             for address, ban in list(_bans.items()):
@@ -665,15 +827,22 @@ def snapshot(limit: int = 250) -> dict:
             hit["ban"] = next(
                 (row for row in bans if row.get("ip") == hit.get("ip")), None
             )
+        # A grouped crawler is not an address: it has no ban to show, and the
+        # page never offers one.
+        for scanner in scanners:
+            scanner["bannable"] = False
+            scanner["banned"] = False
         bans.sort(key=lambda row: float(row.get("created_at") or 0), reverse=True)
         return {
             "hits": hits,
+            "scanners": scanners,
             "bans": bans,
             "settings": current_settings,
             "totals": {
                 "hits": store.total_hits(),
                 "addresses": store.count_addresses(),
                 "bans": len(bans),
+                "scanners": len(scanners),
             },
             "storage": store.name,
             "error": None,
@@ -682,9 +851,10 @@ def snapshot(limit: int = 250) -> dict:
         _warn("Could not read the honeypot security store", exc)
         return {
             "hits": [],
+            "scanners": [],
             "bans": [],
             "settings": dict(_settings),
-            "totals": {"hits": 0, "addresses": 0, "bans": 0},
+            "totals": {"hits": 0, "addresses": 0, "bans": 0, "scanners": 0},
             "storage": "unavailable",
             "error": "The security store could not be read.",
         }

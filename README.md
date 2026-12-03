@@ -234,7 +234,7 @@ Niko takes user privacy seriously. If you believe you have found a vulnerability
 
 Include the affected endpoint or page, reproduction steps, and the impact. Please do not include real secrets or other people's private data. Valid reports are rewarded with the **Bug Bounty** role, because every vulnerability fixed is a potential future incident prevented.
 
-The deployment also publishes [`/.well-known/security.txt`](https://nikobot.cc/.well-known/security.txt). Commonly scanned secret paths (`/.env`, `/.aws/credentials`, `dump.sql`, agent configuration files and friends) answer with generated decoy files instead of a 404. Every value in them comes from [`src/webapp/honeypot/values.py`](src/webapp/honeypot/values.py), so nothing served there is a real credential; the whole fake environment can be reproduced with `PYTHONPATH=src python -m webapp.honeypot --list`, and the package's [README](src/webapp/honeypot/README.md) explains what it does and why it exists.
+The deployment also publishes [`/.well-known/security.txt`](https://nikobot.cc/.well-known/security.txt). Commonly scanned secret paths (`/.env`, `/.aws/credentials`, `dump.sql`, agent configuration files and friends) are watched by the honeypot in [`src/webapp/honeypot/`](src/webapp/honeypot/README.md): every probe is recorded under its source address, answered with a plain 404, and counted by the autoban guard when it is armed. Nothing is ever served from those paths, so there is no fake credential that could be mistaken for a real one.
 
 ---
 

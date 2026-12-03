@@ -138,6 +138,8 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
   }
 
   const settings = data?.settings;
+  const scanners = data?.scanners ?? [];
+  const scannerHits = scanners.reduce((sum, row) => sum + row.hits, 0);
   const changed = Boolean(draft && settings && (
     draft.enabled !== settings.enabled
     || Number(draft.threshold) !== settings.threshold
@@ -272,14 +274,46 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
           </button>
         </div>
 
-        {!data?.hits.length ? (
+        {!!scanners.length && (
+          <details className="honeypot-scanners">
+            <summary>
+              <span>{t("honeypot.scannersTitle")}</span>
+              <span className="honeypot-hit-count">{t("honeypot.scannersCount", { count: scannerHits })}</span>
+            </summary>
+            <p className="honeypot-scanners-note">{t("honeypot.scannersBody")}</p>
+            <div className="honeypot-scanner-list">
+              {scanners.map((scanner) => (
+                <article className="honeypot-scanner" key={scanner.scanner}>
+                  <div className="honeypot-hit-top">
+                    <code>{scanner.scanner}</code>
+                    <span className="honeypot-chip">{t("honeypot.scannersGrouped")}</span>
+                    <span className="honeypot-hit-count">{t("honeypot.hitCount", { count: scanner.hits })}</span>
+                  </div>
+                  <div className="honeypot-hit-meta">
+                    <span><strong>{scanner.last_method}</strong> <code>{scanner.last_path}</code></span>
+                    <span>{t("honeypot.scannerSources", { count: scanner.source_count })}</span>
+                    <span>{when(scanner.last_seen)}</span>
+                  </div>
+                  {scanner.last_user_agent && (
+                    <details className="honeypot-hit-agent">
+                      <summary>{t("honeypot.userAgent")}</summary>
+                      <code>{scanner.last_user_agent}</code>
+                    </details>
+                  )}
+                </article>
+              ))}
+            </div>
+          </details>
+        )}
+
+        {!data?.hits.length && !scanners.length ? (
           <div className="honeypot-empty">
             <Icon name="shield" />
             <p>{t("honeypot.empty")}</p>
           </div>
         ) : (
           <div className="honeypot-hit-list">
-            {data.hits.map((hit) => (
+            {(data?.hits ?? []).map((hit) => (
               <article className={hit.banned ? "honeypot-hit is-banned" : "honeypot-hit"} key={hit.ip}>
                 <div className="honeypot-hit-top">
                   <code>{hit.ip}</code>

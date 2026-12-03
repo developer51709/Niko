@@ -1,18 +1,19 @@
-# Honeypot decoy files
+# Honeypot probe paths
 
-This package generates the files Niko's website serves on the paths credential
-crawlers probe: `/.env`, its many `.bak`/`.old`/`.example` variants,
+Niko's deployment serves no secret-bearing files. This package holds the list of
+paths credential crawlers ask for (`/.env` and its many variants,
 `/.aws/credentials`, `dump.sql`, PHP and YAML application configuration, agent
-files such as `.mcp.json` and `CLAUDE.md`, and about 170 more.
+files such as `.mcp.json` and `CLAUDE.md`, and about 170 more), and nothing else:
+there are no fake credentials to publish anymore.
 
-**Nothing here is a real credential.** Every value is derived from one fixed
-seed in [`values.py`](values.py), so the same string appears on every restart
-and in every process, and anyone can reproduce it from this public source. A
-decoy that happened to be a live key would be worse than serving a 404, so no
-module in here reads the environment or imports the application's
-configuration.
+A request to one of these paths is recorded, then answered with a plain `404`.
 
-## Why it was added
+**Nothing here is a credential, and nothing is served.** The path list exists so
+the deployment can recognise a probe, write the hit under the source address,
+and let the autoban guard count it. The scanner gets a 404 that looks like every
+other miss on the site.
+
+## Why it exists
 
 Niko's deployment was being crawled continuously for secrets. Each scan looked
 like this:
@@ -20,75 +21,44 @@ like this:
 ```
 GET /.env                 404
 GET /.env.local           404
-GET /.env.production      404
 GET /.aws/credentials     404
-GET /.git/config          404
-...
+GET .git/config           404
+... a hundred more
 ```
 
-Two problems came out of that:
+The paths were already 404s; the cost was the noise. Every probe produced an
+access-log line and, on a bad day, a hundred of them per scan, pushing the bot's
+own output out of the console and the owner's live feed. The honeypot makes the
+crawl useful to the owner and quiet in the logs:
 
-1. **The logs filled up.** Every probe produced an access-log line, and a
-   single scan runs to a hundred-plus requests. The owner's live feed and the
-   console stopped showing the bot's own output.
-2. **A friendly note did not work.** The paths used to answer with a written
-   notice explaining that there was nothing to find and where to report a
-   vulnerability. The scans continued exactly as before.
-
-The first version rejected IP bans because there are no real credentials to
-protect here. The owner page now offers them as an operational tool instead:
-repeated probes are recorded, and an address that keeps coming back can be
-refused across the site. The middle ground is still to make the crawl
-unrewarding and quiet:
-
-- a scanner that finds a plausible `.env` will keep reading, keep downloading
-  `dump.sql`, and keep trying the fake keys — all of which costs it time and
-  yields nothing;
-- every decoy answers `200`, and `utils/logging._QuietSuccessfulRequests`
-  already drops successful access lines, so the per-path log flood disappears;
 - each probe is aggregated in the database under its source address (count,
   first/last hit, last path and host, user agent), so the history survives a
   restart without keeping a request list in the web process;
 - one compact line per probing address per minute records that it happened:
 
   ```
-  Honeypot  Decoy files: 10.12.0.80 is probing the deployment (/.env) — serving fake credentials
+  Honeypot  Decoy probes: 10.12.0.80 is probing the deployment (/.env) — answering 404
   ```
 
-The honest channel is unchanged: `/.well-known/security.txt` still points at
-the GitHub advisory page and the support server, and this README, in the public
-repository, says exactly what the files are. Anyone with the sense to look at
-the source will see the trap in a minute; the crawlers that ignore it get the
-time-wasting version.
+- the owner page can ban an address, and with the autoban guard armed, an
+  address that keeps coming back is refused across the site. Bans are stored
+  with the hits, and the request guard reads a small active-ban cache rather
+  than querying the database on every page view.
+
+The honest channel is unchanged: `/.well-known/security.txt` points at the
+GitHub advisory page and the support server.
 
 ## How it works
 
 | File | Purpose |
 | --- | --- |
-| [`values.py`](values.py) | The single seed and every generated value: tokens, passwords, keys, service accounts. |
-| [`env.py`](env.py) | The 20 `.env` variants and the Vim swap file. |
-| [`configs.py`](configs.py) | Frontend bundles, JSON, PHP, YAML (Compose, Spring, Rails, k8s, litellm…) and CI files. |
-| [`stores.py`](stores.py) | Credential stores, private keys, shell history, the SQL dump and the backup ZIP. |
-| `../security.py` | Persistent hits, IP bans, autoban settings, and API rate windows. |
-| `../routes/honeypot_routes.py` | The owner page's API: hits, bans, and autoban controls. |
-| [`easter_eggs.py`](easter_eggs.py) | The rickroll frames and the host-to-animation mapping. |
+| [`__init__.py`](__init__.py) | The watched path list (`PATHS` / `paths()`). |
+| [`easter_eggs.py`](easter_eggs.py) | The terminal animations served from a few guessed host labels. |
 | [`nyancat.py`](nyancat.py) | Port of klange/nyancat's terminal renderer: palette, crop and counter. |
 | [`nyancat_frames.py`](nyancat_frames.py) | The vendored 12 × 64 × 64 Nyan Cat frames. |
-| [`__init__.py`](__init__.py) | The path registry, `body_for()`, and the command-line entry point. |
-| [`__main__.py`](__main__.py) | `python -m webapp.honeypot`. |
-
-The files are **consistent on purpose**. The PostgreSQL password in `.env` is
-the same one in `docker-compose.yml`, `.pgpass`, `credentials.json` and
-`dump.sql`; the AWS key in `.env` opens `.aws/credentials`; the Discord token
-appears in `.env`, `config.js` and `CLAUDE.md`. The site's own URL and the
-shared staff addresses (`owner@`, `admin@`, `support@`, `support-lead@` on
-`nikobot.cc`) are real too: they are public already, the donation site is
-simply the public site, and a made-up address that bounces would only reveal
-that the file is fake. A mismatch between two leaked
-files is the fastest way to spot a decoy, so there are none. The `.env.backup`
-family carries a *different*, older database password to suggest a rotation,
-and `dump.sql` has real-looking rows (users, sessions, payments, API keys,
-staff accounts) rather than a schema with no data.
+| `../security.py` | Persistent hits, IP bans, autoban settings, and API rate windows. |
+| `../routes/honeypot_routes.py` | The owner page's API: hits, bans, and autoban controls. |
+| `../routes/security_decoy_routes.py` | Registers the paths, records the hit, answers 404. |
 
 Routes are registered in
 [`../routes/security_decoy_routes.py`](../routes/security_decoy_routes.py):
@@ -96,33 +66,34 @@ Routes are registered in
 - only paths the deployment genuinely does not serve are registered, so a real
   route or a file in the built site always wins;
 - responses carry `Cache-Control: no-store` and `X-Robots-Tag: noindex,
-  nofollow`, so the decoys do not end up in search results;
+  nofollow`;
 - the hit history lives in MongoDB (or the local JSON fallback), aggregated per
   address, not in the web process's memory;
 - the log summary is throttled per `X-Forwarded-For` address, capped at 512
-  tracked addresses.
-
-Every decoy body is rendered once and cached, including the ~44 KB SQL dump and
-the ZIP, so a scanner hammering these paths costs the deployment almost nothing.
+  tracked addresses;
+- a crawler that probes from a new address every time (LeakIX's `l9scan`) is
+  recognised by its user agent and stored under one grouped key, so the owner
+  page shows a single collapsible row per crawler instead of a row per crawl.
+  A grouped crawler is never autobanned: the next probe comes from another
+  address, so a ban would only hit one request.
 
 ## Easter eggs
 
-Several decoys point at hosts under the public domain that the site does not
-run: `db.`, `read.`, `cache.`, `nyan.`, `vault.` and `queue.` on
-`nikobot.cc`. The wildcard DNS for the site sends them here, and instead of
-the subdomain 404 a request to one is answered with a short ANSI animation in
-the caller's terminal — a nyan cat from the data stores, a rickroll from the
-secret store and the queue — followed by a card saying the host is a decoy. A
-crawler that tries the fake PostgreSQL password gets a few seconds of
-animation instead of a login prompt, and anything it writes down is noise.
+Several hosts under the public domain the site does not run (`db.`, `read.`,
+`cache.`, `nyan.`, `vault.` and `queue.` on `nikobot.cc`) play a short ANSI
+animation in the caller's terminal — a nyan cat from the data stores, a rickroll
+from the secret store and the queue — followed by a card saying the host is a
+decoy. Nothing links to them now that the credential decoys are gone, so they
+are reached only by guessing the host label. A crawler that finds one writes
+down noise instead of a login prompt.
 
-`nyan.nikobot.cc` (and `nyancat.`) is the exception: it exists only as a
-joke. It opens with the intro screen and an animated five-second countdown
-(the port's version of upstream's telnet banner, including `press Ctrl+C to
-stop`), then plays the animation until the visitor stops it. There is no
-closing card and no decoy file behind it; every path on that host plays the
-animation, even `/.env`. Ctrl+C closes the request, which ends the server-side
-generator and frees its stream slot.
+`nyan.nikobot.cc` (and `nyancat.`) is the exception: it exists only as a joke.
+It opens with the intro screen and an animated five-second countdown (the port's
+version of upstream's telnet banner, including `press Ctrl+C to stop`), then
+plays the animation until the visitor stops it. There is no closing card and no
+file behind it; every path on that host plays the animation, even `/.env`.
+Ctrl+C closes the request, which ends the server-side generator and frees its
+stream slot.
 
 The nyan animation is the real one. [`nyancat_frames.py`](nyancat_frames.py)
 vendors the twelve 64×64 frames from
@@ -143,6 +114,7 @@ most eight animations stream at once; anything past that gets only the closing
 card, so a scanner cannot pin a thread per request. Decoy animations finish
 after about five seconds with that card; the fun host runs until the client
 disconnects. The cursor is hidden while a frame runs and restored at the end.
+
 To watch one locally:
 
 ```bash
@@ -154,16 +126,13 @@ curl -H 'X-Forwarded-Host: cache.nikobot.cc' http://localhost:5173/
 ## Inspecting it
 
 ```bash
-PYTHONPATH=src python -m webapp.honeypot --list     # every decoy path
-PYTHONPATH=src python -m webapp.honeypot .env       # print one, exactly as served
-PYTHONPATH=src python -m webapp.honeypot dump.sql | less
+PYTHONPATH=src python -c "from webapp.honeypot import paths; print('\n'.join(paths()))"
 ```
 
-To add a path, put a builder in the relevant module and register it in
-`_files()` in [`__init__.py`](__init__.py). Run the tests afterwards:
+To add a path, append it to `PATHS` in [`__init__.py`](__init__.py) and run:
 
 ```bash
-pytest tests/test_security_decoy_routes.py
+pytest tests/test_security_decoy_routes.py tests/test_honeypot_security.py
 ```
 
 ## Owner page and bans
@@ -184,8 +153,8 @@ the database on every page view.
 
 ## What it does not do
 
-- It does not cover paths outside the registry. A scanner inventing a new
-  filename still gets the SPA's 404 (and one access-log line).
-- It does not record what a crawler does with the fake values; it only counts
-  the probes per address.
+- It does not serve decoy files, fake credentials, or anything else from a
+  watched path: every one is a plain 404.
+- It does not cover paths outside the list. A scanner inventing a new filename
+  still gets the SPA's 404 (and one access-log line).
 - It never serves, reads or derives from a real secret.

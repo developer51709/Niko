@@ -1399,11 +1399,30 @@ export type HoneypotSettings = {
   cooldown_seconds: number;
 };
 
+/**
+ * A known crawler grouped under one key, because it probes from a new address
+ * every time. It is never an address and can never be banned.
+ */
+export type HoneypotScanner = {
+  scanner: string;
+  hits: number;
+  /** Distinct source addresses seen, without keeping a row per address. */
+  source_count: number;
+  first_seen: number;
+  last_seen: number;
+  last_path: string;
+  last_host: string;
+  last_method: string;
+  last_user_agent: string;
+};
+
 export type HoneypotResponse = {
   hits: HoneypotHit[];
+  /** Absent on an older backend; the page treats it as empty. */
+  scanners?: HoneypotScanner[];
   bans: HoneypotBan[];
   settings: HoneypotSettings;
-  totals: { hits: number; addresses: number; bans: number };
+  totals: { hits: number; addresses: number; bans: number; scanners?: number };
   storage: string;
   error: string | null;
 };

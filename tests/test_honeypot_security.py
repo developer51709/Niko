@@ -189,3 +189,97 @@ def test_owner_api_lists_hits_and_saves_the_guard(store, monkeypatch):
     )
     assert banned.status_code == 200
     assert [row["ip"] for row in banned.get_json()["bans"]] == ["8.8.4.4"]
+
+
+#: How LeakIX's scanner identifies itself; it crawls from a fresh address daily.
+LEAKIX_UA = "Mozilla/5.0 (l9scan/2.0.23e27393e2431313e2838313; +https://leakix.net)"
+
+
+def test_a_rotating_crawler_is_grouped_instead_of_listed_per_address(store):
+    for address in ("8.8.8.8", "1.1.1.1", "9.9.9.9"):
+        security.record_hit(ip=address, path="/.env", user_agent=LEAKIX_UA)
+
+    snapshot = security.snapshot()
+    assert snapshot["hits"] == []
+    assert snapshot["totals"]["addresses"] == 0
+    assert snapshot["totals"]["hits"] == 3
+
+    grouped = snapshot["scanners"]
+    assert len(grouped) == 1
+    assert grouped[0]["scanner"] == "LeakIX"
+    assert grouped[0]["hits"] == 3
+    assert grouped[0]["source_count"] == 3
+    assert grouped[0]["bannable"] is False
+    assert grouped[0]["banned"] is False
+    assert grouped[0]["last_path"] == "/.env"
+
+
+def test_a_grouped_crawler_is_never_autobanned(store):
+    security.update_settings({
+        "enabled": True,
+        "threshold": 2,
+        "window_seconds": 300,
+        "cooldown_seconds": 600,
+    })
+    for _ in range(5):
+        security.record_hit(ip="8.8.8.8", path="/.env", user_agent=LEAKIX_UA)
+
+    # Banning one address would do nothing for the next crawl, so no ban is
+    # created and the guard's threshold never sees the grouped row.
+    assert not security.is_banned("8.8.8.8")
+    assert security.snapshot()["bans"] == []
+
+
+def test_the_grouped_crawler_does_not_hide_a_real_scanner(store):
+    security.record_hit(ip="8.8.8.8", path="/.env", user_agent=LEAKIX_UA)
+    security.record_hit(ip="1.1.1.1", path="/.env", user_agent="sqlmap/1.7")
+
+    snapshot = security.snapshot()
+    assert [row["ip"] for row in snapshot["hits"]] == ["1.1.1.1"]
+    assert snapshot["totals"]["addresses"] == 1
+    assert [row["scanner"] for row in snapshot["scanners"]] == ["LeakIX"]
+
+
+def test_the_probe_route_groups_a_rotating_crawler(store):
+    client = app.test_client()
+    for address in ("8.8.8.8", "9.9.9.9"):
+        response = client.get(
+            "/." + "env",
+            headers={"X-Forwarded-For": address, "User-Agent": LEAKIX_UA},
+        )
+        assert response.status_code == 404
+
+    snapshot = security.snapshot()
+    assert snapshot["hits"] == []
+    assert snapshot["scanners"][0]["hits"] == 2
+    assert snapshot["scanners"][0]["source_count"] == 2
+
+
+def test_rows_written_before_grouping_are_folded_into_the_group(store):
+    """A crawler flood already in the store disappears on the first load."""
+    backend = security._backend()
+    for address, hits in (("8.8.8.8", 2), ("9.9.9.9", 3)):
+        backend.put_hit(address, {
+            "ip": address,
+            "hits": hits,
+            "first_seen": 1_000.0,
+            "last_seen": 2_000.0,
+            "last_path": "/.env",
+            "last_host": "nikobot.cc",
+            "last_method": "GET",
+            "last_user_agent": LEAKIX_UA,
+            "window_start": 2_000.0,
+            "window_hits": hits,
+        })
+
+    snapshot = security.snapshot()
+    assert snapshot["hits"] == []
+    assert snapshot["totals"]["addresses"] == 0
+    assert snapshot["totals"]["hits"] == 5
+    grouped = snapshot["scanners"]
+    assert len(grouped) == 1
+    assert grouped[0]["hits"] == 5
+    assert grouped[0]["source_count"] == 2
+    # The per-address rows are gone, not merely hidden.
+    assert backend.get_hit("8.8.8.8") is None
+    assert backend.get_hit("9.9.9.9") is None
