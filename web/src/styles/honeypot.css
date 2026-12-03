@@ -356,3 +356,192 @@
   .honeypot-hit-count { margin-left: 0; }
   .honeypot-actions { align-items: flex-start; }
 }
+
+/* Visit records: the switch and file footprint on the page, and the timeline
+   dialog a hit card opens from its context menu. */
+.honeypot-record-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px 16px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  color: var(--dim);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.honeypot-record-stats span:first-child,
+.honeypot-record-stats span:nth-child(2) {
+  color: var(--muted);
+  font: 500 10px "Space Mono", monospace;
+}
+
+.dashboard-layout .modal-card.honeypot-records-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, calc(100vw - 32px));
+  max-height: min(82vh, 760px);
+  padding: 0;
+  overflow: hidden;
+  border-top-width: 1px;
+  border-top-color: var(--line);
+}
+
+.honeypot-records-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 16px 18px 13px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.honeypot-records-head h3 {
+  margin: 2px 0 3px;
+  color: var(--ink);
+  font-size: 14px;
+  letter-spacing: -.01em;
+}
+
+.dashboard-layout .modal-card.honeypot-records-dialog .honeypot-records-head p {
+  max-width: 60ch;
+  margin: 0;
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.dashboard-layout .modal-card.honeypot-records-dialog .honeypot-records-note {
+  margin: 0;
+  padding: 12px 18px;
+  color: var(--dim);
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.dashboard-layout .modal-card.honeypot-records-dialog .honeypot-records-note.is-error { color: #ff9b9b; }
+
+.honeypot-record-list {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 18px 18px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.honeypot-record {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, .03);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+}
+
+.honeypot-record-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.honeypot-record-line time {
+  flex: 0 0 auto;
+  color: var(--dim);
+  font: 500 10px "Space Mono", monospace;
+  white-space: nowrap;
+}
+
+.honeypot-record-line code {
+  min-width: 0;
+  color: var(--ink);
+  font: 500 11px "Space Mono", monospace;
+  overflow-wrap: anywhere;
+}
+
+.honeypot-record-status {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  color: var(--dim);
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font: 700 9px "Space Mono", monospace;
+}
+
+.honeypot-record-status.is-ok {
+  color: var(--sage);
+  border-color: rgba(139, 213, 177, .26);
+  background: rgba(139, 213, 177, .09);
+}
+
+.honeypot-record-status.is-warn {
+  color: #ffcf8a;
+  border-color: rgba(255, 207, 138, .3);
+  background: rgba(255, 207, 138, .08);
+}
+
+.honeypot-record-status.is-danger {
+  color: #ff9b9b;
+  border-color: rgba(255, 107, 107, .28);
+  background: rgba(255, 107, 107, .09);
+}
+
+.honeypot-record-meta {
+  display: flex;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  color: var(--dim);
+  font-size: 10px;
+}
+
+.honeypot-record-meta span {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.honeypot-record-agent {
+  color: var(--muted);
+  font: 500 10px "Space Mono", monospace;
+  overflow-wrap: anywhere;
+}
+
+.honeypot-record-headers {
+  display: grid;
+  gap: 3px;
+  margin: 6px 0 0;
+}
+
+.honeypot-record-headers > div {
+  display: grid;
+  grid-template-columns: minmax(90px, 160px) minmax(0, 1fr);
+  gap: 8px;
+}
+
+.honeypot-record-headers dt {
+  color: var(--dim);
+  font: 700 9px "Space Mono", monospace;
+  overflow-wrap: anywhere;
+}
+
+.honeypot-record-headers dd {
+  margin: 0;
+  color: var(--muted);
+  font: 500 10px "Space Mono", monospace;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 620px) {
+  .dashboard-layout .modal-card.honeypot-records-dialog { width: 100%; max-height: 88vh; }
+  .honeypot-records-head { padding: 13px 13px 11px; }
+  .honeypot-record-list { padding: 0 13px 13px; }
+  .honeypot-record-headers > div { grid-template-columns: minmax(0, 1fr); gap: 1px; }
+}

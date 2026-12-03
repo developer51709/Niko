@@ -1397,6 +1397,42 @@ export type HoneypotSettings = {
   threshold: number;
   window_seconds: number;
   cooldown_seconds: number;
+  /** Visit recording; the file lives in the data directory. */
+  records_enabled?: boolean;
+};
+
+/** One request in the visit timeline, as stored on disk. */
+export type HoneypotRequestRecord = {
+  at: number;
+  ip: string;
+  method: string;
+  path: string;
+  query: string;
+  host: string;
+  status: number;
+  /** Response content type, e.g. ``text/html``. */
+  type: string;
+  user_agent: string;
+  referer: string;
+  duration_ms: number | null;
+  /** Request headers with credentials already removed. */
+  headers: Record<string, string>;
+};
+
+/** The visit-record file the honeypot page can pause and describe. */
+export type HoneypotRecords = {
+  enabled: boolean;
+  file: string;
+  bytes: number;
+  max_bytes: number;
+  exists: boolean;
+};
+
+export type HoneypotRecordsResponse = {
+  ip: string;
+  records: HoneypotRequestRecord[];
+  total: number;
+  truncated: boolean;
 };
 
 /**
@@ -1424,6 +1460,10 @@ export type HoneypotResponse = {
   settings: HoneypotSettings;
   totals: { hits: number; addresses: number; bans: number; scanners?: number };
   storage: string;
+  /** Absent on an older backend; the page falls back to the settings flag. */
+  records?: HoneypotRecords;
+  /** Only on a delete response: how many visit records were removed. */
+  deleted?: number;
   error: string | null;
 };
 

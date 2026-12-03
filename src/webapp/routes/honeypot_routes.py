@@ -12,7 +12,7 @@ import logging
 
 from flask import jsonify, request, session
 
-from .. import security
+from .. import request_records, security
 from .. import server as _server
 
 app = _server.app
@@ -35,6 +35,13 @@ def _json_body():
     return body
 
 
+def _snapshot(limit: int = 250) -> dict:
+    """The page payload, plus the state of the visit-record file."""
+    payload = security.snapshot(limit=limit)
+    payload["records"] = request_records.stats()
+    return payload
+
+
 @app.route("/api/owner/honeypot")
 @require_auth
 def api_owner_honeypot():
@@ -46,7 +53,51 @@ def api_owner_honeypot():
         limit = int(request.args.get("limit") or 250)
     except (TypeError, ValueError):
         limit = 250
-    return jsonify(security.snapshot(limit=limit))
+    return jsonify(_snapshot(limit=limit))
+
+
+@app.route("/api/owner/honeypot/records")
+@require_auth
+def api_owner_honeypot_records():
+    """The stored visits of one address, newest first."""
+    error = _require_owner()
+    if error:
+        return error
+    ip = security.normalise_ip(request.args.get("ip") or "")
+    if not ip:
+        return jsonify({"error": "Enter a valid IPv4 or IPv6 address."}), 400
+    try:
+        limit = int(request.args.get("limit") or 500)
+    except (TypeError, ValueError):
+        limit = 500
+    return jsonify({"ip": ip, **request_records.for_ip(ip, limit)})
+
+
+@app.route("/api/owner/honeypot/records/delete", methods=["POST"])
+@require_auth
+@require_csrf
+def api_owner_honeypot_records_delete():
+    """Delete every stored visit of one address and its hit card."""
+    error = _require_owner()
+    if error:
+        return error
+    body = _json_body()
+    if body is None:
+        return jsonify({"error": "Send a JSON object with the address."}), 400
+    try:
+        ip = security.normalise_ip(body.get("ip") or "")
+        if not ip:
+            return jsonify({"error": "Enter a valid IPv4 or IPv6 address."}), 400
+        removed = request_records.delete_for(ip)
+        security.delete_hit(ip)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except Exception:
+        log.exception("Could not delete the visit records of an address")
+        return jsonify({"error": "The records could not be deleted."}), 502
+    payload = _snapshot()
+    payload["deleted"] = removed
+    return jsonify(payload)
 
 
 @app.route("/api/owner/honeypot/ban", methods=["POST"])
@@ -71,7 +122,7 @@ def api_owner_honeypot_ban():
     except Exception:
         log.exception("Could not ban an address from the honeypot page")
         return jsonify({"error": "The ban could not be saved."}), 502
-    return jsonify(security.snapshot())
+    return jsonify(_snapshot())
 
 
 @app.route("/api/owner/honeypot/unban", methods=["POST"])
@@ -91,7 +142,7 @@ def api_owner_honeypot_unban():
     except Exception:
         log.exception("Could not unban an address from the honeypot page")
         return jsonify({"error": "The ban could not be removed."}), 502
-    return jsonify(security.snapshot())
+    return jsonify(_snapshot())
 
 
 @app.route("/api/owner/honeypot/settings", methods=["POST"])
@@ -110,6 +161,6 @@ def api_owner_honeypot_settings():
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
     except Exception:
-        log.exception("Could not save the autoban settings")
-        return jsonify({"error": "The autoban settings could not be saved."}), 502
-    return jsonify(security.snapshot())
+        log.exception("Could not save the honeypot settings")
+        return jsonify({"error": "The honeypot settings could not be saved."}), 502
+    return jsonify(_snapshot())

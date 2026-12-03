@@ -224,6 +224,10 @@ def method_not_allowed(error):
 # Unhandled website and API exceptions become staff-retrievable JSON reports.
 from .error_reporting import register_error_reporting  # noqa: E402
 from .api_maintenance import register_api_maintenance  # noqa: E402
+from . import request_records  # noqa: E402
 
 register_error_reporting(app)
 register_api_maintenance(app)
+# One line per visit, for the timeline on the honeypot page. The owner can
+# pause it there, and the file it writes is the retention policy.
+request_records.install(app)

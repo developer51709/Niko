@@ -42,6 +42,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "threshold": 20,
     "window_seconds": 300,
     "cooldown_seconds": 86400,
+    # Visit records live in ``data/request_records.jsonl`` (see
+    # ``webapp.request_records``); the owner can pause them from this page.
+    "records_enabled": True,
 }
 
 #: Keep hit rows long enough to be useful, but not forever.
@@ -464,6 +467,9 @@ def _coerce_settings(raw: dict) -> dict:
         except (TypeError, ValueError):
             pass
     settings["enabled"] = bool(raw.get("enabled", settings["enabled"]))
+    settings["records_enabled"] = bool(
+        raw.get("records_enabled", settings["records_enabled"])
+    )
     return settings
 
 
@@ -478,6 +484,11 @@ def validate_settings(raw: dict) -> dict:
         raise ValueError("The counting window must be between 30 seconds and 24 hours.")
     if not 60 <= settings["cooldown_seconds"] <= 2592000:
         raise ValueError("The cooldown must be between 1 minute and 30 days.")
+    # A request that predates visit records — an older page still open in a
+    # tab — must not silently switch recording back on when its guard settings
+    # are saved.
+    if "records_enabled" not in raw:
+        settings["records_enabled"] = bool(_settings.get("records_enabled", True))
     return settings
 
 
@@ -710,6 +721,21 @@ def ban_ip(
         _backend().put_ban(address, ban)
         _bans[address] = ban
     return ban
+
+
+def delete_hit(ip: str) -> bool:
+    """Remove the aggregated hit row for one address.
+
+    Used when the owner deletes an address's records; bans are separate and
+    deliberately left alone. Grouped crawler keys are not addresses, so they
+    cannot be removed through this call.
+    """
+    address = normalise_ip(ip)
+    if not address:
+        raise ValueError("Enter a valid IPv4 or IPv6 address.")
+    with _LOCK:
+        _backend().delete_hit(address)
+    return True
 
 
 def unban_ip(ip: str) -> bool:

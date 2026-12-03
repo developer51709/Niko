@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   banOwnerHoneypotIp,
+  deleteOwnerHoneypotRecords,
   getOwnerHoneypot,
   saveOwnerHoneypotSettings,
   unbanOwnerHoneypotIp,
@@ -11,8 +12,10 @@ import { LoadingCard } from "../LoadingCard";
 import { Switch } from "../dashboard/Switch";
 import { useStrings } from "../../i18n";
 import { formatNumber } from "../../utils/format";
+import { registerContextMenuExtras } from "../../utils/contextMenu";
 import { notifyError, notifyLoading, notifySuccess } from "../../utils/toast";
-import type { HoneypotResponse, HoneypotSettings } from "../../types";
+import type { HoneypotHit, HoneypotResponse, HoneypotSettings } from "../../types";
+import { HoneypotRecordDialog } from "./HoneypotRecordDialog";
 
 const TOAST_KEY = "owner-honeypot";
 
@@ -21,6 +24,7 @@ type Draft = {
   threshold: string;
   window_seconds: string;
   cooldown_seconds: string;
+  records_enabled: boolean;
 };
 
 function toDraft(settings: HoneypotSettings): Draft {
@@ -29,7 +33,28 @@ function toDraft(settings: HoneypotSettings): Draft {
     threshold: String(settings.threshold),
     window_seconds: String(settings.window_seconds),
     cooldown_seconds: String(settings.cooldown_seconds),
+    records_enabled: settings.records_enabled ?? true,
   };
+}
+
+function fileSize(bytes: number) {
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${Math.max(0, Math.round(bytes))} B`;
+}
+
+/** What the clipboard gets: the row as it reads, plus what it does not show. */
+function hitDetails(hit: HoneypotHit) {
+  return [
+    `IP: ${hit.ip}`,
+    `Hits: ${hit.hits}`,
+    `First seen: ${when(hit.first_seen)}`,
+    `Last seen: ${when(hit.last_seen)}`,
+    `Last request: ${hit.last_method} ${hit.last_path}`,
+    `Host: ${hit.last_host || "unknown"}`,
+    `User agent: ${hit.last_user_agent || "unknown"}`,
+    `Banned: ${hit.banned ? "yes" : "no"}`,
+  ].join("\n");
 }
 
 function when(timestamp: number | null | undefined) {
@@ -53,6 +78,7 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
+  const [recordsIp, setRecordsIp] = useState<string | null>(null);
 
   const apply = useCallback((payload: HoneypotResponse) => {
     setData(payload);
@@ -108,11 +134,12 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
     }
   };
 
-  const save = async () => {
+  const save = async (overrides: Partial<Draft> = {}) => {
     if (!draft || busy) return;
-    const threshold = Number(draft.threshold);
-    const windowSeconds = Number(draft.window_seconds);
-    const cooldownSeconds = Number(draft.cooldown_seconds);
+    const next = { ...draft, ...overrides };
+    const threshold = Number(next.threshold);
+    const windowSeconds = Number(next.window_seconds);
+    const cooldownSeconds = Number(next.cooldown_seconds);
     if (![threshold, windowSeconds, cooldownSeconds].every(Number.isFinite)) {
       notifyError(t("honeypot.settingsNumbers"), TOAST_KEY);
       return;
@@ -121,10 +148,11 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
     notifyLoading(t("honeypot.saving"), TOAST_KEY);
     try {
       apply(await saveOwnerHoneypotSettings({
-        enabled: draft.enabled,
+        enabled: next.enabled,
         threshold,
         window_seconds: windowSeconds,
         cooldown_seconds: cooldownSeconds,
+        records_enabled: next.records_enabled,
       }, csrfToken));
       notifySuccess(t("honeypot.saved"), TOAST_KEY);
     } catch (cause) {
@@ -133,6 +161,62 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
       setBusy(null);
     }
   };
+
+  const copyDetails = useCallback(async (hit: HoneypotHit) => {
+    try {
+      await navigator.clipboard.writeText(hitDetails(hit));
+      notifySuccess(t("honeypot.copied"), TOAST_KEY);
+    } catch {
+      notifyError(t("honeypot.copyFailed"), TOAST_KEY);
+    }
+  }, [t]);
+
+  const deleteRecords = useCallback(async (hit: HoneypotHit) => {
+    if (busy) return;
+    if (!window.confirm(t("honeypot.deleteConfirm", { ip: hit.ip }))) return;
+    setBusy(`delete:${hit.ip}`);
+    notifyLoading(t("honeypot.deleting", { ip: hit.ip }), TOAST_KEY);
+    try {
+      const payload = await deleteOwnerHoneypotRecords(hit.ip, csrfToken);
+      apply(payload);
+      notifySuccess(t("honeypot.deleted", { count: payload.deleted ?? 0, ip: hit.ip }), TOAST_KEY);
+    } catch (cause) {
+      notifyError(cause instanceof Error ? cause.message : t("honeypot.deleteFailed"), TOAST_KEY);
+    } finally {
+      setBusy(null);
+    }
+  }, [apply, busy, csrfToken, t]);
+
+  // A hit card answers the site's context menu with what can be done to the
+  // address it holds. Registered here because the menu is mounted above every
+  // page and cannot read this tab's hits on its own.
+  useEffect(() => registerContextMenuExtras((target) => {
+    const card = target.closest<HTMLElement>("[data-honeypot-ip]");
+    const ip = card?.dataset.honeypotIp;
+    if (!ip) return null;
+    const hit = (data?.hits ?? []).find((row) => row.ip === ip);
+    if (!hit) return null;
+    return [
+      {
+        key: "honeypot-copy-details",
+        label: t("honeypot.menuCopy"),
+        icon: "copy",
+        action: () => void copyDetails(hit),
+      },
+      {
+        key: "honeypot-view-records",
+        label: t("honeypot.menuRecords"),
+        icon: "file",
+        action: () => setRecordsIp(hit.ip),
+      },
+      {
+        key: "honeypot-delete-records",
+        label: t("honeypot.menuDelete"),
+        icon: "trash",
+        action: () => void deleteRecords(hit),
+      },
+    ];
+  }), [copyDetails, data, deleteRecords, t]);
 
   if (loading && !data) {
     return <div className="honeypot-view"><LoadingCard message={t("honeypot.loading")} /></div>;
@@ -263,6 +347,37 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
         </div>
       </section>
 
+      <section className="staff-guild-card honeypot-records">
+        <div className="honeypot-section-head">
+          <div>
+            <span className="panel-kicker">{t("honeypot.recordsKicker")}</span>
+            <h3>{t("honeypot.recordsSectionTitle")}</h3>
+            <p>{t("honeypot.recordsSectionBody")}</p>
+          </div>
+          <div className="honeypot-guard-switch">
+            <span className={draft?.records_enabled ? "honeypot-chip is-on" : "honeypot-chip"}>
+              {t(draft?.records_enabled ? "honeypot.recordsOn" : "honeypot.recordsOff")}
+            </span>
+            <Switch
+              checked={draft?.records_enabled ?? true}
+              onCheckedChange={(records_enabled) => void save({ records_enabled })}
+              aria-label={t("honeypot.recordsToggle")}
+              disabled={!draft || busy === "settings"}
+            />
+          </div>
+        </div>
+        <div className="honeypot-record-stats">
+          <span>{t("honeypot.recordsFile", { file: data?.records?.file ?? "request_records.jsonl" })}</span>
+          <span>
+            {t("honeypot.recordsSize", {
+              size: fileSize(data?.records?.bytes ?? 0),
+              max: fileSize(data?.records?.max_bytes ?? 0),
+            })}
+          </span>
+          <span>{t("honeypot.recordsHint")}</span>
+        </div>
+      </section>
+
       <section className="staff-guild-card honeypot-hits">
         <div className="honeypot-section-head">
           <div>
@@ -321,7 +436,11 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
         ) : (
           <div className="honeypot-hit-list">
             {(data?.hits ?? []).map((hit) => (
-              <article className={hit.banned ? "honeypot-hit is-banned" : "honeypot-hit"} key={hit.ip}>
+              <article
+                className={hit.banned ? "honeypot-hit is-banned" : "honeypot-hit"}
+                key={hit.ip}
+                data-honeypot-ip={hit.ip}
+              >
                 <div className="honeypot-hit-top">
                   <code>{hit.ip}</code>
                   {hit.banned && <span className="honeypot-chip is-danger">{t("honeypot.bannedChip")}</span>}
@@ -412,6 +531,8 @@ export function HoneypotView({ csrfToken }: { csrfToken?: string }) {
           </div>
         ) : null}
       </section>
+
+      {recordsIp && <HoneypotRecordDialog ip={recordsIp} onClose={() => setRecordsIp(null)} />}
     </div>
   );
 }

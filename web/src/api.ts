@@ -47,6 +47,7 @@ import type {
   StaffMaintenanceResponse,
   StaffMcpServer,
   StaffMcpGeneratedKey,
+  HoneypotRecordsResponse,
   HoneypotResponse,
   HoneypotSettings,
   OwnerLocales,
@@ -154,6 +155,14 @@ export const banOwnerHoneypotIp = (ip: string, reason: string, csrfToken?: strin
   body: JSON.stringify({ ip, reason }),
 });
 export const unbanOwnerHoneypotIp = (ip: string, csrfToken?: string) => api<HoneypotResponse>("/api/owner/honeypot/unban", {
+  method: "POST",
+  headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
+  body: JSON.stringify({ ip }),
+});
+export const getOwnerHoneypotRecords = (ip: string) => api<HoneypotRecordsResponse>(
+  `/api/owner/honeypot/records?ip=${encodeURIComponent(ip)}`,
+);
+export const deleteOwnerHoneypotRecords = (ip: string, csrfToken?: string) => api<HoneypotResponse>("/api/owner/honeypot/records/delete", {
   method: "POST",
   headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
   body: JSON.stringify({ ip }),
