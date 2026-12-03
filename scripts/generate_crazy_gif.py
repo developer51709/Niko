@@ -3,7 +3,7 @@
 
 The command replies with this artwork instead of its old text wall:
 
-    https://niko.sryze.cc/assets/crazy.gif
+    https://nikobot.cc/assets/crazy.gif
 
 The animation is one repeating block of the "Crazy? I was crazy once" text that
 travels straight up the canvas forever. The block is drawn once into a tile

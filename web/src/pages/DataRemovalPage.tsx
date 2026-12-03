@@ -9,7 +9,7 @@ import { navigate } from "../router";
 import type { DataRemovalOverview, DataRemovalRequest } from "../types";
 
 /** The owner's own-domain mailbox, which is where legal requests are read. */
-const OWNER_EMAIL = "owner@niko.sryze.cc";
+const OWNER_EMAIL = "owner@nikobot.cc";
 
 // Catalogue keys: a request status is interface copy, not server data.
 const STATUS_KEYS: Record<string, string> = {

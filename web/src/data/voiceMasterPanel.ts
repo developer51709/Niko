@@ -426,7 +426,7 @@ export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
 export const PANEL_OWNER_ID = "1052690741874401360";
 
 /** `SUPPORT_SERVER` in src/config/links.py: the site's own /discord route. */
-export const PANEL_SUPPORT_URL = "https://niko.sryze.cc/discord";
+export const PANEL_SUPPORT_URL = "https://nikobot.cc/discord";
 
 /** Members Discord would list in the disconnect picker. */
 export const PANEL_MEMBERS = ["Soren", "Mika", "Rowan"];

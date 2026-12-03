@@ -4,7 +4,7 @@
 The ``.spotify`` command shows this card-shaped placeholder from the public
 website while the real card renders:
 
-    https://niko.sryze.cc/assets/loading-cards/spotify.gif
+    https://nikobot.cc/assets/loading-cards/spotify.gif
 
 The artwork reuses the skeleton helpers from
 ``scripts/prebuild/generate_economy_loading_cards.py`` and the layout from

@@ -34,7 +34,7 @@ resolved by (blocker, blocked) pairs).
 The API is fully SFW and has no "kill" category, so the legacy hug/kill/kiss
 set was replaced by the expanded action list below (each maps 1:1 to a
 nekos.best category). Every request sends the required application
-User-Agent header ``Niko (https://niko.sryze.cc)``.
+User-Agent header ``Niko (https://nikobot.cc)``.
 """
 
 import random
@@ -138,7 +138,7 @@ msg = make_flat_msg(_build_messages())
 # ─────────────────────────────────────────────────────────────────────────────
 
 NEKOS_API = "https://nekos.best/api/v2"
-NEKOS_UA = "Niko (https://niko.sryze.cc)"  # required application User-Agent
+NEKOS_UA = "Niko (https://nikobot.cc)"  # required application User-Agent
 NEKOS_TIMEOUT = 10
 FETCH_RETRIES = 2
 

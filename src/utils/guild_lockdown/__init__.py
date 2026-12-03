@@ -36,6 +36,7 @@ from utils import logging
 from utils.i18n import make_flat_msg
 from utils.social.follows import pause_guild_notifications
 from utils.locales import load_locales
+from config import links
 
 #: Ordered lockdown steps and the wording the dashboard shows while each one
 #: runs. The keys are a contract with ``web/src/utils/guildBlacklist.ts``.
@@ -327,7 +328,7 @@ async def _step_giveaways(pool, guild_id: int) -> dict:
 def _owner_notice_view(reason: Optional[str], source=None) -> "discord.ui.LayoutView":
     """The DM a blacklisted server's owner receives, in the server's language."""
     text = lambda key, **kwargs: _paused(source, key, **kwargs)  # noqa: E731
-    appeal_url = "https://niko.sryze.cc/appeals/blacklist"
+    appeal_url = f"{links.WEBSITE}/appeals/blacklist"
     view = discord.ui.LayoutView()
     view.add_item(discord.ui.Container(
         discord.ui.TextDisplay(content=text("blacklist_title")),

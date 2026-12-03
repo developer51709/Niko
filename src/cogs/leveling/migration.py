@@ -310,7 +310,7 @@ class LevelMigration(commands.Cog):
         # The public leaderboards are only read on demand, but one shared
         # session keeps the TLS handshake out of every page request.
         self._session = aiohttp.ClientSession(
-            headers={"User-Agent": "NikoBot (https://niko.sryze.cc)"}
+            headers={"User-Agent": "NikoBot (https://nikobot.cc)"}
         )
 
     async def cog_unload(self):
@@ -443,7 +443,7 @@ class LevelMigration(commands.Cog):
             session = getattr(self, "_session", None)
             if session is None or session.closed:
                 session = self._session = aiohttp.ClientSession(
-                    headers={"User-Agent": "NikoBot (https://niko.sryze.cc)"})
+                    headers={"User-Agent": "NikoBot (https://nikobot.cc)"})
 
             try:
                 rows = await fetch_leaderboard(guild.id, provider, session)

@@ -7,9 +7,9 @@ in a channel, so the log shows one of these placeholders instead and links to th
 page that explains the swap. The files are served by the website from stable
 URLs, one per flag type:
 
-    https://niko.sryze.cc/assets/placeholders/explicit.png
-    https://niko.sryze.cc/assets/placeholders/gore.png
-    https://niko.sryze.cc/assets/placeholders/self-harm.png
+    https://nikobot.cc/assets/placeholders/explicit.png
+    https://nikobot.cc/assets/placeholders/gore.png
+    https://nikobot.cc/assets/placeholders/self-harm.png
 
 ``utils/safety/flagged_media.py`` owns those slugs, so the artwork, the log note and the
 explainer page cannot drift apart.

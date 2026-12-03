@@ -106,7 +106,7 @@ export function currentPath() {
 
 /**
  * The host of the site itself: a section host minus its label.
- * `dash.niko.sryze.cc` -> `niko.sryze.cc`, port and all.
+ * `dash.nikobot.cc` -> `nikobot.cc`, port and all.
  */
 function apexHost() {
   return window.location.host.replace(/^[^.]+\./, "");

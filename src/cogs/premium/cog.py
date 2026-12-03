@@ -19,6 +19,7 @@ from discord import app_commands
 from discord.ext import commands, tasks
 
 from config.emojis import get_emoji
+from config import links
 from utils import logging
 from utils.i18n import make_flat_msg
 from utils.locales import load_locales
@@ -56,19 +57,11 @@ def _days(ctx, count: int) -> str:
     return msg(ctx, "days_one" if count == 1 else "days_many", count=count)
 
 
-def site_base() -> str:
-    """Public origin used by links sent from Discord."""
-    base = os.getenv("PUBLIC_URL")
-    if not base and os.getenv("REPLIT_DEV_DOMAIN"):
-        base = f"https://{os.getenv('REPLIT_DEV_DOMAIN')}"
-    return (base or "https://niko.sryze.cc").rstrip("/")
-
-
 def billing_url(guild_id: int | str, *, gift: bool = False) -> str:
     """Public checkout for one guild; gifts have their own page."""
     if gift:
-        return f"{site_base()}/billing/gift?guild={guild_id}"
-    return f"{site_base()}/billing?guild={guild_id}"
+        return f"{links.WEBSITE}/billing/gift?guild={guild_id}"
+    return f"{links.WEBSITE}/billing?guild={guild_id}"
 
 
 def _expiry_label(value, ctx=None) -> str:
@@ -150,7 +143,7 @@ async def notify_gift(
                 discord.ui.Button(
                     label=msg(guild, "open_dashboard"),
                     style=discord.ButtonStyle.link,
-                    url=f"{site_base()}/dashboard/{guild_id}/moderation",
+                    url=f"{links.WEBSITE}/dashboard/{guild_id}/moderation",
                 )
             ),
         )

@@ -311,7 +311,7 @@ export function StaffEmailReportsPage() {
                 placeholder={t("answer.placeholder", { address: selected.reporter_address })}
                 disabled={busy}
               />
-              <small>{t("answer.hint", { address: `${selected.mailbox}@niko.sryze.cc` })}</small>
+              <small>{t("answer.hint", { address: `${selected.mailbox}@nikobot.cc` })}</small>
             </label>
             <div className="staff-panel-footer">
               <span>{t("answer.notYet")}</span>

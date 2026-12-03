@@ -4,7 +4,7 @@
 Each leveling card type gets its own looping GIF so a command can show a
 card-shaped placeholder from the public website while the real PNG renders:
 
-    https://niko.sryze.cc/assets/loading-cards/leveling/<card type>.gif
+    https://nikobot.cc/assets/loading-cards/leveling/<card type>.gif
 
 The artwork reuses the skeleton helpers from
 ``scripts/prebuild/generate_economy_loading_cards.py`` and the palette and canvas

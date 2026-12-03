@@ -4,7 +4,7 @@
 Each economy card type gets its own looping GIF so a command can show a
 card-shaped placeholder from the public website while the real PNG renders:
 
-    https://niko.sryze.cc/assets/loading-cards/economy/<card type>.gif
+    https://nikobot.cc/assets/loading-cards/economy/<card type>.gif
 
 The artwork deliberately reuses the palette, the canvas helpers and the layout
 constants from ``utils.image.economy_card``, so a loading card is not just the

@@ -53,7 +53,7 @@ import re
 import threading
 from html import escape
 
-SITE_URL = "https://niko.sryze.cc"
+SITE_URL = "https://nikobot.cc"
 MANIFEST_NAME = "social-pages.json"
 
 # Discord gives the payload a hard 3,000-byte budget, counting escape sequences

@@ -20,6 +20,7 @@ from discord.ext import commands, tasks
 
 from config.emojis import get_emoji
 from config.ids import SUPPORT_GUILD
+from config.links import WEBSITE
 from cogs.staff.support_server import support_role
 from utils import logging
 from utils.i18n import make_flat_msg
@@ -61,18 +62,10 @@ _STATE_KEYS = {
 }
 
 
-def _site_base() -> str:
-    """Public origin of the white-label payment page."""
-    base = os.getenv("PUBLIC_URL")
-    if not base and os.getenv("REPLIT_DEV_DOMAIN"):
-        base = f"https://{os.getenv('REPLIT_DEV_DOMAIN')}"
-    return (base or "https://niko.sryze.cc").rstrip("/")
-
-
 def donation_checkout_url(user_id: int, amount: float) -> str:
     """Signed link to the white-label page, prefilled with the amount."""
     token = create_donation_token(user_id)
-    return f"{_site_base()}/billing?token={quote(token, safe='')}&amount={amount:.2f}"
+    return f"{WEBSITE}/billing?token={quote(token, safe='')}&amount={amount:.2f}"
 
 # ─────────────────── Cog ───────────────────
 

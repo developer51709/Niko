@@ -523,7 +523,7 @@ export function DeveloperPortalPage() {
       <section className="dash-panel settings-panel developer-quickstart">
         <SectionTitle label="Quick start" title="Your first request" detail="Send the key as a bearer token against the website API base URL." icon="terminal" />
         <p>Send the key as a bearer token. The base URL is <code>/api/v1</code> on the website; an API subdomain omits the <code>/api</code> prefix.</p>
-        <pre><code>{`curl https://niko.sryze.cc/api/v1/economy/leaderboard \
+        <pre><code>{`curl https://nikobot.cc/api/v1/economy/leaderboard \
   -H "Authorization: Bearer niko_dev_..."`}</code></pre>
       </section>
     </DeveloperPage>

@@ -5,5 +5,5 @@
   <text x="72" y="190" fill="#c2c8d0" font-family="Inter,sans-serif" font-size="20" font-weight="700" letter-spacing="4">CHANGELOG · V2.19.2</text>
   <text x="72" y="285" fill="#f4f5f7" font-family="Inter,sans-serif" font-size="58" font-weight="700">The Ticket Panel Now Wears Its Accent Color</text>
   <text x="72" y="360" fill="#b4bac3" font-family="Inter,sans-serif" font-size="24">Saved accent color for the ticket panel is applied to the</text><text x="72" y="394" fill="#b4bac3" font-family="Inter,sans-serif" font-size="24">panel itself again. It used to be printed as a `#RRGGBB`</text><text x="72" y="428" fill="#b4bac3" font-family="Inter,sans-serif" font-size="24">code next to the panel title, so a color pick</text>
-  <text x="72" y="555" fill="#828994" font-family="Inter,sans-serif" font-size="18">NIKO.SRYZE.CC</text><text x="1128" y="555" text-anchor="end" fill="#aab1ba" font-family="Inter,sans-serif" font-size="18">NIKO</text>
+  <text x="72" y="555" fill="#828994" font-family="Inter,sans-serif" font-size="18">NIKOBOT.CC</text><text x="1128" y="555" text-anchor="end" fill="#aab1ba" font-family="Inter,sans-serif" font-size="18">NIKO</text>
 </svg>

@@ -4,7 +4,7 @@
 Each shape the cog renders gets its own looping GIF so a command can show a
 card-shaped placeholder from the public website while the real PNG renders:
 
-    https://niko.sryze.cc/assets/loading-cards/lastfm/<shape>.gif
+    https://nikobot.cc/assets/loading-cards/lastfm/<shape>.gif
 
 The artwork reuses the graphite canvas, palette and shimmer helpers from
 ``scripts/prebuild/generate_economy_loading_cards.py`` and the layout constants from

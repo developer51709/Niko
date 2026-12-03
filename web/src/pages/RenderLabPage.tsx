@@ -58,8 +58,8 @@ const SAMPLE_GROUPS: { group: string; samples: Sample[] }[] = [
   {
     group: "Links & emoji",
     samples: [
-      { label: "Bare URL", source: "Read the docs at https://niko.sryze.cc/docs for details." },
-      { label: "Masked link", source: "[Niko documentation](https://niko.sryze.cc/docs) and a [bad one]()" },
+      { label: "Bare URL", source: "Read the docs at https://nikobot.cc/docs for details." },
+      { label: "Masked link", source: "[Niko documentation](https://nikobot.cc/docs) and a [bad one]()" },
       { label: "Link with spoiler", source: "||[spoiler link](https://example.com)||" },
       { label: "Unknown & invalid emoji", source: "<:coffee:123456> unknown id, <a:wave:654321> animated unknown, :not_an_emoji: plain colons, <:no_id:> no id" },
       { label: "Unicode emoji", source: "✨ cozy vibes 🌙 é 😀 (no colon syntax needed)" },

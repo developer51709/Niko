@@ -7,7 +7,7 @@ import { Resvg } from "@resvg/resvg-js";
 import * as fontkit from "fontkit";
 import { parseChangelogEntry, sortChangelog, type ChangelogEntry } from "./src/content/changelog/schema";
 
-const SITE_URL = "https://niko.sryze.cc";
+const SITE_URL = "https://nikobot.cc";
 const DOC_CONTENT_DIRECTORY = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "src/content/docs");
 const CHANGELOG_CONTENT_DIRECTORY = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "src/content/changelog");
 const DOC_FRONTMATTER_FIELD = /^([a-z_]+):\s*(.*)$/;
@@ -114,14 +114,14 @@ function writeMachineReadableContent(dist: string) {
     const markdownPath = path.join(dist, "docs", `${JSON.parse(slug) as string}.md`);
     fs.mkdirSync(path.dirname(markdownPath), { recursive: true });
     fs.writeFileSync(markdownPath, markdown);
-    docLinks.push(`- [${JSON.parse(title) as string}](https://niko.sryze.cc/docs/${JSON.parse(slug) as string}.md)`);
+    docLinks.push(`- [${JSON.parse(title) as string}](https://nikobot.cc/docs/${JSON.parse(slug) as string}.md)`);
   }
 
   const changelogLinks = CHANGELOG.map((entry) => {
     const markdownPath = path.join(dist, "changelog", `${entry.slug}.md`);
     fs.mkdirSync(path.dirname(markdownPath), { recursive: true });
     fs.writeFileSync(markdownPath, changelogMarkdown(entry));
-    return `- [${entry.title}](https://niko.sryze.cc/changelog/${entry.slug}.md) — ${entry.summary}`;
+    return `- [${entry.title}](https://nikobot.cc/changelog/${entry.slug}.md) — ${entry.summary}`;
   });
 
   const index = [
@@ -230,7 +230,7 @@ function createOgCardSvg(metadata: PageMetadata) {
   <text x="72" y="190" fill="#c2c8d0" font-family="Inter,sans-serif" font-size="20" font-weight="700" letter-spacing="4">${section}</text>
   <text x="72" y="285" fill="#f4f5f7" font-family="Inter,sans-serif" font-size="58" font-weight="700">${title}</text>
   ${descriptionSvg}
-  <text x="72" y="555" fill="#828994" font-family="Inter,sans-serif" font-size="18">NIKO.SRYZE.CC</text><text x="1128" y="555" text-anchor="end" fill="#aab1ba" font-family="Inter,sans-serif" font-size="18">NIKO</text>
+  <text x="72" y="555" fill="#828994" font-family="Inter,sans-serif" font-size="18">NIKOBOT.CC</text><text x="1128" y="555" text-anchor="end" fill="#aab1ba" font-family="Inter,sans-serif" font-size="18">NIKO</text>
 </svg>`;
 }
 
@@ -265,7 +265,7 @@ function createRasterTextPaths(metadata: PageMetadata, fontRoot: string) {
     pathForText(bold, section, 72, 190, 20, "#c2c8d0"),
     pathForText(bold, title, 72, 285, 58, "#f4f5f7"),
     ...lines.slice(0, 3).map((value, index) => pathForText(regular, value, 72, 360 + index * 34, 24, "#b4bac3")),
-    pathForText(regular, "NIKO.SRYZE.CC", 72, 555, 18, "#828994"),
+    pathForText(regular, "NIKOBOT.CC", 72, 555, 18, "#828994"),
     pathForText(regular, "NIKO", 1128, 555, 18, "#aab1ba", "end"),
   ].join("");
 }

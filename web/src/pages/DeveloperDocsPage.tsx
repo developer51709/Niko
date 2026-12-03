@@ -133,7 +133,7 @@ export function DeveloperDocsPage() {
           <div className="devdocs-sidebar-footer">
             <DeveloperDocsLink to="/" className="devdocs-site-link">
               <Icon name="back" size={14} />
-              <span><strong>Main website</strong><small>niko.sryze.cc</small></span>
+              <span><strong>Main website</strong><small>nikobot.cc</small></span>
               <Icon name="external" size={12} />
             </DeveloperDocsLink>
             <DeveloperDocsLink to="/discord" className="devdocs-access-link">

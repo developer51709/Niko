@@ -5,10 +5,10 @@ Each language gets one card that introduces Niko on the bot's discovery page.
 The cards are static artwork, so they are rendered here and served by the
 website from a stable URL:
 
-    https://niko.sryze.cc/assets/discovery/en.png
-    https://niko.sryze.cc/assets/discovery/de.png
-    https://niko.sryze.cc/assets/discovery/es.png
-    https://niko.sryze.cc/assets/discovery/fr.png
+    https://nikobot.cc/assets/discovery/en.png
+    https://nikobot.cc/assets/discovery/de.png
+    https://nikobot.cc/assets/discovery/es.png
+    https://nikobot.cc/assets/discovery/fr.png
 
 ``docs/discovery/`` embeds those URLs in the per-language extended
 descriptions, so the artwork and the listing copy always ship together.

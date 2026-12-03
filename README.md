@@ -221,7 +221,7 @@ The dashboard's live command directory is the source of truth for the current bu
 | [Privacy policy](docs/privacy-policy.md) | What Niko stores and how it is used |
 | [Terms of service](docs/terms-of-service.md) | Usage terms for the hosted deployment |
 
-Public documentation, release notes, and the command reference are also available at [niko.sryze.cc](https://niko.sryze.cc).
+Public documentation, release notes, and the command reference are also available at [nikobot.cc](https://nikobot.cc).
 
 ---
 

@@ -183,7 +183,7 @@ export const DEVELOPER_DOCS_PAGES: DeveloperDocsPageData[] = [
         <p>The Niko API exposes selected data from the official Niko bot over JSON. It exists for integrations that have a specific, reviewed reason to read or write a slice of Niko data; it is not a general-purpose Discord data source.</p>
         <p>Every endpoint is versioned, keyed, and scope-checked. A key can only carry permissions that were granted to its developer account, and an endpoint only serves data inside the key's scopes. That means an integration approved to migrate economy data cannot read the blacklist or overwrite leveling records by changing a URL.</p>
         <div className="developer-docs-facts">
-          <div><span>Base URL</span><strong>niko.sryze.cc/api/v1</strong></div>
+          <div><span>Base URL</span><strong>nikobot.cc/api/v1</strong></div>
           <div><span>Format</span><strong>JSON over HTTPS</strong></div>
           <div><span>Authentication</span><strong>Bearer API key</strong></div>
           <div><span>Current version</span><strong>v1 · stable</strong></div>
@@ -255,7 +255,7 @@ export const DEVELOPER_DOCS_PAGES: DeveloperDocsPageData[] = [
 
         <h2 id="first-request">Your first request</h2>
         <p>Send the key as a bearer token. This example reads one user's public profile:</p>
-        <DiscordCodeBlock language="bash" code={`curl https://niko.sryze.cc/api/v1/users/1052690741874401360 \\
+        <DiscordCodeBlock language="bash" code={`curl https://nikobot.cc/api/v1/users/1052690741874401360 \\
   -H "Authorization: Bearer niko_dev_..."`} />
         <p>A successful response looks like this:</p>
         <DiscordCodeBlock language="json" code={`{
@@ -295,7 +295,7 @@ export const DEVELOPER_DOCS_PAGES: DeveloperDocsPageData[] = [
         <h2 id="authorization-header">Authorization header</h2>
         <p>Send the key in the <code>Authorization</code> header as a bearer token. The API also accepts <code>X-API-Key</code>, but bearer auth is preferred because it works with standard HTTP tooling.</p>
         <DiscordCodeBlock language="http" code={`GET /v1/economy/leaderboard HTTP/1.1
-Host: niko.sryze.cc
+Host: nikobot.cc
 Authorization: Bearer niko_dev_...
 Accept: application/json`} />
         <p>Keys are scoped credentials, not user sessions. They do not grant dashboard access, and a dashboard session cannot be used in place of a key.</p>
@@ -351,7 +351,7 @@ Accept: application/json`} />
         <h2 id="base-urls">Base URLs</h2>
         <p>The current stable version is <code>v1</code>. It is part of the URL, not a header, so every request makes its version explicit.</p>
         <div className="developer-docs-bases">
-          <div><span>Main website</span><code>https://niko.sryze.cc/api/v1</code></div>
+          <div><span>Main website</span><code>https://nikobot.cc/api/v1</code></div>
           <div><span>API subdomain</span><code>https://&lt;api-host&gt;/v1</code></div>
         </div>
         <p>The path after <code>/v1</code> is the resource. For example, a server leaderboard is <code>/v1/guilds/&#123;guild_id&#125;/levels</code>.</p>
@@ -359,11 +359,11 @@ Accept: application/json`} />
         <h2 id="api-subdomain">API subdomain</h2>
         <p>When the API is served from its own subdomain, omit the <code>/api</code> segment. The two forms below resolve to the same handler and return the same payload:</p>
         <DiscordCodeBlock language="bash" code={`# Main domain
-curl https://niko.sryze.cc/api/v1/guilds/123456789012345678/levels \\
+curl https://nikobot.cc/api/v1/guilds/123456789012345678/levels \\
   -H "Authorization: Bearer niko_dev_..."
 
 # API subdomain
-curl https://api.example.com/v1/guilds/123456789012345678/levels \\
+curl https://api.nikobot.cc/v1/guilds/123456789012345678/levels \\
   -H "Authorization: Bearer niko_dev_..."`} />
         <p>Unversioned aliases are not supported. Do not build a fallback that silently drops the version.</p>
 
@@ -536,7 +536,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
     body: (
       <>
         <h2 id="endpoint-index">Endpoint index</h2>
-        <p>All paths are relative to <code>https://niko.sryze.cc/api/v1</code>, or <code>/v1</code> on an API subdomain. Every endpoint requires a key.</p>
+        <p>All paths are relative to <code>https://nikobot.cc/api/v1</code>, or <code>/v1</code> on an API subdomain. Every endpoint requires a key.</p>
         <div className="developer-docs-table-wrap">
           <table className="developer-docs-table developer-docs-endpoint-table">
             <thead><tr><th>Method</th><th>Path</th><th>Scope</th><th>Description</th></tr></thead>
@@ -570,7 +570,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
 
         <h2 id="pagination">Pagination</h2>
         <p>Leaderboard endpoints accept <code>page</code> and <code>page_size</code>. Pages start at <code>1</code>. The economy default is 20, leveling default is 25, and the maximum is 100 for both.</p>
-        <DiscordCodeBlock language="bash" code={`curl "https://niko.sryze.cc/api/v1/economy/leaderboard?page=2&page_size=50" \\
+        <DiscordCodeBlock language="bash" code={`curl "https://nikobot.cc/api/v1/economy/leaderboard?page=2&page_size=50" \\
   -H "Authorization: Bearer niko_dev_..."`} />
         <p>Responses include <code>total</code> and <code>pages</code>. Invalid or non-positive values return <code>400</code>. The last page can be shorter, and privacy filtering can leave a row sparse without changing the total.</p>
 
@@ -737,7 +737,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
           <span><code>levels:write</code></span>
         </div>
         <p>Replaces both values for one member. Send a JSON object with non-negative integers:</p>
-        <DiscordCodeBlock language="bash" code={`curl -X PUT https://niko.sryze.cc/api/v1/guilds/123456789012345678/members/1052690741874401360/level \\
+        <DiscordCodeBlock language="bash" code={`curl -X PUT https://nikobot.cc/api/v1/guilds/123456789012345678/members/1052690741874401360/level \\
   -H "Authorization: Bearer niko_dev_..." \\
   -H "Content-Type: application/json" \\
   -d '{"xp": 12400, "level": 24}'`} />
@@ -774,7 +774,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
           <span><code>users:read</code></span>
         </div>
         <p>Returns the public Discord profile for a known user ID. This endpoint resolves identity; it does not list, search, or enumerate users.</p>
-        <DiscordCodeBlock language="bash" code={`curl https://niko.sryze.cc/api/v1/users/1052690741874401360 \\
+        <DiscordCodeBlock language="bash" code={`curl https://nikobot.cc/api/v1/users/1052690741874401360 \\
   -H "Authorization: Bearer niko_dev_..."`} />
         <h3 id="user-fields">Response fields</h3>
         <div className="developer-docs-table-wrap">
@@ -843,7 +843,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
           <span><code>warns:read</code></span>
         </div>
         <p>Returns warning cases for the guild, oldest first. Optional <code>user_id</code> filters to one member. Pages start at <code>1</code>; the default page size is <code>100</code> and the maximum is <code>500</code>.</p>
-        <DiscordCodeBlock language="bash" code={`curl "https://niko.sryze.cc/api/v1/guilds/123456789012345678/warns?page=1&page_size=100" \\
+        <DiscordCodeBlock language="bash" code={`curl "https://nikobot.cc/api/v1/guilds/123456789012345678/warns?page=1&page_size=100" \\
   -H "Authorization: Bearer niko_dev_..."`} />
         <DiscordCodeBlock language="json" code={`{
   "guild_id": "123456789012345678",
@@ -882,7 +882,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
           <span><code>warns:write</code></span>
         </div>
         <p>Creates one warning case. <code>reason</code> is required and limited to 1,000 characters. <code>moderator_id</code> is optional and defaults to the application's bot user ID. Send JSON with <code>Content-Type: application/json</code>.</p>
-        <DiscordCodeBlock language="bash" code={`curl -X POST https://niko.sryze.cc/api/v1/guilds/123456789012345678/members/1052690741874401360/warns \\
+        <DiscordCodeBlock language="bash" code={`curl -X POST https://nikobot.cc/api/v1/guilds/123456789012345678/members/1052690741874401360/warns \\
   -H "Authorization: Bearer niko_dev_..." \\
   -H "Content-Type: application/json" \\
   -d '{"reason": "Repeated spam in general", "moderator_id": "1545846783253545081"}'`} />
@@ -894,7 +894,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
           <span><code>warns:write</code></span>
         </div>
         <p>Deletes one warning case, scoped to the guild. A missing or cross-guild ID returns <code>WARN_NOT_FOUND</code>. The deleted case is emitted as <code>warn.deleted</code>.</p>
-        <DiscordCodeBlock language="bash" code={`curl -X DELETE https://niko.sryze.cc/api/v1/guilds/123456789012345678/warns/88421355114902 \\
+        <DiscordCodeBlock language="bash" code={`curl -X DELETE https://nikobot.cc/api/v1/guilds/123456789012345678/warns/88421355114902 \\
   -H "Authorization: Bearer niko_dev_..."`} />
 
         <h2 id="clear-warns">Clear member warnings</h2>
@@ -950,7 +950,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
             </tbody>
           </table>
         </div>
-        <DiscordCodeBlock language="bash" code={`curl "https://niko.sryze.cc/api/v1/blacklist?type=users" \\
+        <DiscordCodeBlock language="bash" code={`curl "https://nikobot.cc/api/v1/blacklist?type=users" \\
   -H "Authorization: Bearer niko_dev_..."`} />
         <h2 id="blacklist-response">Response</h2>
         <DiscordCodeBlock language="json" code={`{
@@ -983,7 +983,7 @@ curl https://api.example.com/v1/guilds/123456789012345678/levels \\
             </tbody>
           </table>
         </div>
-        <DiscordCodeBlock language="bash" code={`curl -X POST https://niko.sryze.cc/api/v1/blacklist \\
+        <DiscordCodeBlock language="bash" code={`curl -X POST https://nikobot.cc/api/v1/blacklist \\
   -H "Authorization: Bearer niko_dev_..." \\
   -H "Content-Type: application/json" \\
   -d '{\"type\": \"user\", \"action\": \"add\", \"id\": \"1052690741874401360\", \"reason\": \"Confirmed scam reports\"}'`} />

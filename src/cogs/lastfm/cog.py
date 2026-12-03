@@ -118,12 +118,6 @@ def _placeholder_posted_at(message) -> float | None:
     return time.monotonic() - min(max(age, 0.0), PLACEHOLDER_MIN_SECONDS)
 
 
-def _site_base() -> str:
-    """The origin that serves the loading cards and hosts the linking flow."""
-    origin = os.environ.get("PUBLIC_URL", "").strip().rstrip("/")
-    return origin or links.WEBSITE
-
-
 def _loading_view(card: str) -> discord.ui.LayoutView | None:
     """The animated card-shaped placeholder for *card*, if one exists.
 
@@ -140,7 +134,7 @@ def _loading_view(card: str) -> discord.ui.LayoutView | None:
             discord.ui.MediaGallery(
                 discord.MediaGalleryItem(
                     media=loading_card_url(
-                        f"{_site_base()}/assets/loading-cards", f"lastfm/{file_name}"
+                        f"{links.WEBSITE}/assets/loading-cards", f"lastfm/{file_name}"
                     )
                 )
             ),
@@ -429,7 +423,7 @@ class LastfmCog(commands.Cog):
                 discord.ui.Button(
                     label=msg(ctx, "reconnect_button" if linked else "connect_button"),
                     style=discord.ButtonStyle.link,
-                    url=f"{_site_base()}/api/lastfm/link",
+                    url=f"{links.WEBSITE}/api/lastfm/link",
                     emoji=get_emoji("lastfm"),
                 )
             ),
