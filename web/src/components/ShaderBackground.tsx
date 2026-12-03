@@ -311,6 +311,107 @@ const UNIFORMS = {
   timeScale: 1.088,
 };
 
+/**
+ * Builds the program, fullscreen buffer and uniforms for one context.
+ *
+ * A backgrounded tab can lose its GPU context — switching to another app does
+ * it routinely on mobile — which drops every GL object with it. The component
+ * calls this again once the browser restores the context, so the backdrop
+ * comes back on its own instead of staying blank until a reload.
+ */
+function createShaderResources(gl: WebGLRenderingContext) {
+  const compile = (type: number, src: string) => {
+    const s = gl.createShader(type);
+    if (!s) return null;
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+      gl.deleteShader(s);
+      return null;
+    }
+    return s;
+  };
+  const program = gl.createProgram();
+  const buffer = gl.createBuffer();
+  const vertexShader = compile(gl.VERTEX_SHADER, VERT);
+  const fragmentShader = compile(gl.FRAGMENT_SHADER, FRAG);
+  if (!program || !buffer || !vertexShader || !fragmentShader) {
+    if (vertexShader) gl.deleteShader(vertexShader);
+    if (fragmentShader) gl.deleteShader(fragmentShader);
+    if (program) gl.deleteProgram(program);
+    if (buffer) gl.deleteBuffer(buffer);
+    return null;
+  }
+  gl.attachShader(program, vertexShader);
+  gl.attachShader(program, fragmentShader);
+  gl.linkProgram(program);
+  gl.deleteShader(vertexShader);
+  gl.deleteShader(fragmentShader);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+    gl.deleteProgram(program);
+    gl.deleteBuffer(buffer);
+    return null;
+  }
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(
+    gl.ARRAY_BUFFER,
+    new Float32Array([-1, -1, 3, -1, -1, 3]),
+    gl.STATIC_DRAW,
+  );
+  const loc = gl.getAttribLocation(program, "a_position");
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+  const uni = {
+    colors: gl.getUniformLocation(program, "u_colors"),
+    scene: gl.getUniformLocation(program, "u_scene"),
+    shape: gl.getUniformLocation(program, "u_shape"),
+    surface: gl.getUniformLocation(program, "u_surface"),
+    finish: gl.getUniformLocation(program, "u_finish"),
+    transform: gl.getUniformLocation(program, "u_transform"),
+    space: gl.getUniformLocation(program, "u_space"),
+    cursor: gl.getUniformLocation(program, "u_cursor"),
+  };
+  gl.uniform3fv(uni.colors, new Float32Array(UNIFORMS.colors.flat()));
+  gl.uniform4f(
+    uni.shape,
+    UNIFORMS.scale,
+    UNIFORMS.intensity,
+    UNIFORMS.paramA,
+    UNIFORMS.warp,
+  );
+  gl.uniform4f(
+    uni.surface,
+    UNIFORMS.detail,
+    UNIFORMS.contrast,
+    UNIFORMS.brightness,
+    UNIFORMS.saturation,
+  );
+  gl.uniform4f(
+    uni.finish,
+    UNIFORMS.hue,
+    UNIFORMS.vignette,
+    UNIFORMS.blur,
+    UNIFORMS.grain,
+  );
+  gl.uniform4f(
+    uni.transform,
+    UNIFORMS.seed,
+    UNIFORMS.rotate,
+    UNIFORMS.drift,
+    UNIFORMS.oklab,
+  );
+  gl.uniform4f(
+    uni.cursor,
+    0,
+    UNIFORMS.cursorEffect,
+    UNIFORMS.cursorStrength,
+    UNIFORMS.cursorRadius,
+  );
+  return { program, buffer, uni };
+}
+
 const pendingContextReleases = new WeakMap<HTMLCanvasElement, number>();
 
 export function ShaderBackground({ className }: { className?: string }) {
@@ -324,80 +425,10 @@ export function ShaderBackground({ className }: { className?: string }) {
     pendingContextReleases.delete(canvas);
     const gl = canvas.getContext("webgl", { antialias: false });
     if (!gl) return;
-
-    const compile = (type: number, src: string) => {
-      const s = gl.createShader(type)!;
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      return s;
-    };
-    const program = gl.createProgram()!;
-    const vertexShader = compile(gl.VERTEX_SHADER, VERT);
-    const fragmentShader = compile(gl.FRAGMENT_SHADER, FRAG);
-    gl.attachShader(program, vertexShader);
-    gl.attachShader(program, fragmentShader);
-    gl.linkProgram(program);
-    gl.deleteShader(vertexShader);
-    gl.deleteShader(fragmentShader);
-    gl.useProgram(program);
-
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 3, -1, -1, 3]),
-      gl.STATIC_DRAW,
-    );
-    const loc = gl.getAttribLocation(program, "a_position");
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-
-    const uni = {
-      colors: gl.getUniformLocation(program, "u_colors"),
-      scene: gl.getUniformLocation(program, "u_scene"),
-      shape: gl.getUniformLocation(program, "u_shape"),
-      surface: gl.getUniformLocation(program, "u_surface"),
-      finish: gl.getUniformLocation(program, "u_finish"),
-      transform: gl.getUniformLocation(program, "u_transform"),
-      space: gl.getUniformLocation(program, "u_space"),
-      cursor: gl.getUniformLocation(program, "u_cursor"),
-    };
-    gl.uniform3fv(uni.colors, new Float32Array(UNIFORMS.colors.flat()));
-    gl.uniform4f(
-      uni.shape,
-      UNIFORMS.scale,
-      UNIFORMS.intensity,
-      UNIFORMS.paramA,
-      UNIFORMS.warp,
-    );
-    gl.uniform4f(
-      uni.surface,
-      UNIFORMS.detail,
-      UNIFORMS.contrast,
-      UNIFORMS.brightness,
-      UNIFORMS.saturation,
-    );
-    gl.uniform4f(
-      uni.finish,
-      UNIFORMS.hue,
-      UNIFORMS.vignette,
-      UNIFORMS.blur,
-      UNIFORMS.grain,
-    );
-    gl.uniform4f(
-      uni.transform,
-      UNIFORMS.seed,
-      UNIFORMS.rotate,
-      UNIFORMS.drift,
-      UNIFORMS.oklab,
-    );
-    gl.uniform4f(
-      uni.cursor,
-      0,
-      UNIFORMS.cursorEffect,
-      UNIFORMS.cursorStrength,
-      UNIFORMS.cursorRadius,
-    );
+    // Null while the context is gone: draws on a lost context are silent
+    // no-ops, so the loop waits for the restore instead of spinning.
+    let resources = createShaderResources(gl);
+    let contextLost = false;
 
     let targetX = 0;
     let targetY = 0;
@@ -440,7 +471,7 @@ export function ShaderBackground({ className }: { className?: string }) {
     };
 
     function requestRender() {
-      if (!disposed && visible && inView && raf === 0) {
+      if (!disposed && !contextLost && visible && inView && raf === 0) {
         raf = requestAnimationFrame(render);
       }
     }
@@ -510,18 +541,51 @@ export function ShaderBackground({ className }: { className?: string }) {
     intersectionObserver.observe(canvas);
     const onVisibilityChange = () => {
       visible = document.visibilityState === "visible";
-      if (visible) requestRender();
-      else if (raf !== 0) {
+      if (visible) {
+        // A long stay in the background can leave the context lost without a
+        // restore ever arriving; ask for one and the handler below rebuilds.
+        if (gl.isContextLost()) {
+          gl.getExtension("WEBGL_lose_context")?.restoreContext();
+        }
+        requestRender();
+      } else if (raf !== 0) {
         cancelAnimationFrame(raf);
         raf = 0;
         lastNow = null;
       }
     };
     document.addEventListener("visibilitychange", onVisibilityChange);
+    // Backgrounding the tab can take the GPU context away, and every draw on a
+    // lost context is a no-op, so without this the canvas stays blank until the
+    // page is reloaded.
+    const onContextLost = (event: Event) => {
+      // preventDefault() opts this canvas into the browser's restore path.
+      event.preventDefault();
+      contextLost = true;
+      resources = null;
+      if (raf !== 0) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+      lastNow = null;
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+      resources = createShaderResources(gl);
+      bounds = canvas.getBoundingClientRect();
+      resizeCanvas();
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      lastNow = null;
+      requestRender();
+    };
+    canvas.addEventListener("webglcontextlost", onContextLost);
+    canvas.addEventListener("webglcontextrestored", onContextRestored);
 
     const render = (now: number) => {
       raf = 0;
-      if (disposed || !visible || !inView) return;
+      if (disposed || contextLost || !visible || !inView) return;
+      const res = resources;
+      if (!res) return;
       const dt = lastNow === null ? 0 : Math.min((now - lastNow) / 1000, 0.1);
       lastNow = now;
       const follow = 1 - Math.exp(-12 * dt);
@@ -532,21 +596,21 @@ export function ShaderBackground({ className }: { className?: string }) {
       const width = canvas.width;
       const height = canvas.height;
       gl.uniform4f(
-        uni.scene,
+        res.uni.scene,
         width,
         height,
         ((now - start) / 1000) * timeScale,
         UNIFORMS.colorCount,
       );
       gl.uniform4f(
-        uni.space,
+        res.uni.space,
         UNIFORMS.offsetX,
         UNIFORMS.offsetY,
         mouseX,
         mouseY,
       );
       gl.uniform4f(
-        uni.cursor,
+        res.uni.cursor,
         UNIFORMS.cursorEnabled ? cursorPresence : 0,
         UNIFORMS.cursorEffect,
         UNIFORMS.cursorStrength,
@@ -578,8 +642,13 @@ export function ShaderBackground({ className }: { className?: string }) {
           onPointerLeave,
         );
       }
-      gl.deleteBuffer(buf);
-      gl.deleteProgram(program);
+      canvas.removeEventListener("webglcontextlost", onContextLost);
+      canvas.removeEventListener("webglcontextrestored", onContextRestored);
+      if (resources) {
+        gl.deleteBuffer(resources.buffer);
+        gl.deleteProgram(resources.program);
+        resources = null;
+      }
       const releaseTimer = window.setTimeout(() => {
         if (pendingContextReleases.get(canvas) !== releaseTimer) return;
         pendingContextReleases.delete(canvas);
