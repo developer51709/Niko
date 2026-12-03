@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resvg } from "@resvg/resvg-js";
 import * as fontkit from "fontkit";
+import sharp from "sharp";
 import { parseChangelogEntry, sortChangelog, type ChangelogEntry } from "./src/content/changelog/schema";
 
 const SITE_URL = "https://nikobot.cc";
@@ -207,67 +208,191 @@ const PAGE_METADATA: PageMetadata[] = [
   ...CHANGELOG.map(metadataForChangelog),
 ];
 
-function createOgCardSvg(metadata: PageMetadata) {
-  const title = escapeHtml(metadata.title.replace(/ — Niko( docs| changelog)?$/, ""));
-  const descriptionWords = metadata.description.slice(0, 160).split(/\s+/);
-  const descriptionLines: string[] = [];
-  let descriptionLine = "";
-  for (const word of descriptionWords) {
-    if (`${descriptionLine} ${word}`.trim().length > 58) {
-      descriptionLines.push(descriptionLine);
-      descriptionLine = word;
+const CARD_WIDTH = 1200;
+const CARD_HEIGHT = 630;
+const CARD_CONTENT_X = 112;
+const CARD_CONTENT_RIGHT = 1088;
+const CARD_FONT_DIRECTORY = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "../node_modules/@fontsource/inter/files");
+// The card's logo is the bot's own face, read from the site's public config.
+const BOT_AVATAR_CONFIG_URL = "https://nikobot.cc/api/config";
+const BOT_AVATAR_TIMEOUT_MS = 8000;
+
+// A card is laid out once, from measured Inter metrics, and then written twice:
+// as native <text> for the SVG card and as outlined glyph paths for the PNG.
+// One layout for both is what keeps the two from drifting apart.
+type CardText = {
+  value: string;
+  x: number;
+  baseline: number;
+  size: number;
+  weight: 400 | 700;
+  fill: string;
+  anchor?: "start" | "middle" | "end";
+  tracking?: number;
+};
+
+let cardFonts: Record<400 | 700, any> | null = null;
+
+function loadCardFonts() {
+  cardFonts ??= {
+    400: fontkit.create(fs.readFileSync(path.join(CARD_FONT_DIRECTORY, "inter-latin-400-normal.woff"))),
+    700: fontkit.create(fs.readFileSync(path.join(CARD_FONT_DIRECTORY, "inter-latin-700-normal.woff"))),
+  };
+  return cardFonts;
+}
+
+function measureText(font: any, text: string, size: number, tracking = 0) {
+  const run = font.layout(text);
+  const scale = size / font.unitsPerEm;
+  const width = run.glyphs.reduce((total: number, glyph: any, index: number) => total + (run.positions[index]?.xAdvance || glyph.advanceWidth) * scale, 0);
+  return width + tracking * Math.max(0, run.glyphs.length - 1);
+}
+
+// Breaks *text* into at most *maxLines* lines that fit *maxWidth*, measured in
+// the real font instead of guessed from a character count, and ends a truncated
+// last line with an ellipsis rather than letting it run off the card.
+function wrapText(font: any, text: string, size: number, tracking: number, maxWidth: number, maxLines: number) {
+  const lines: string[] = [];
+  let line = "";
+  for (const word of text.split(/\s+/).filter(Boolean)) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (line && measureText(font, candidate, size, tracking) > maxWidth) {
+      lines.push(line);
+      line = word;
     } else {
-      descriptionLine = `${descriptionLine} ${word}`.trim();
+      line = candidate;
     }
   }
-  if (descriptionLine) descriptionLines.push(descriptionLine);
-  const descriptionSvg = descriptionLines.slice(0, 3).map((line, index) => `<text x="72" y="${360 + index * 34}" fill="#b4bac3" font-family="Inter,sans-serif" font-size="24">${escapeHtml(line)}</text>`).join("");
-  const section = escapeHtml(metadata.section.toUpperCase());
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
-  <defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#050607"/><stop offset=".58" stop-color="#0a0b0e"/><stop offset="1" stop-color="#111317"/></linearGradient><pattern id="grid" width="42" height="42" patternUnits="userSpaceOnUse"><path d="M42 0H0V42" fill="none" stroke="#dce1e8" stroke-opacity=".045"/></pattern></defs>
-  <rect width="1200" height="630" fill="url(#bg)"/><rect width="1200" height="630" fill="url(#grid)"/><circle cx="1080" cy="40" r="280" fill="#aab1ba" fill-opacity=".065"/><circle cx="1080" cy="40" r="190" fill="#d5d9df" fill-opacity=".035"/><path d="M72 470H1128" stroke="#dce1e8" stroke-opacity=".12"/>
-  <rect x="72" y="72" width="58" height="58" rx="17" fill="#15171b" stroke="#dce1e8" stroke-opacity=".2"/><text x="101" y="112" text-anchor="middle" fill="#f4f5f7" font-family="Inter,sans-serif" font-size="32" font-weight="700">N</text>
-  <text x="72" y="190" fill="#c2c8d0" font-family="Inter,sans-serif" font-size="20" font-weight="700" letter-spacing="4">${section}</text>
-  <text x="72" y="285" fill="#f4f5f7" font-family="Inter,sans-serif" font-size="58" font-weight="700">${title}</text>
-  ${descriptionSvg}
-  <text x="72" y="555" fill="#828994" font-family="Inter,sans-serif" font-size="18">NIKOBOT.CC</text><text x="1128" y="555" text-anchor="end" fill="#aab1ba" font-family="Inter,sans-serif" font-size="18">NIKO</text>
+  if (line) lines.push(line);
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  let last = kept[kept.length - 1];
+  while (last && measureText(font, `${last}…`, size, tracking) > maxWidth) {
+    last = last.replace(/\s+\S*$/, "");
+  }
+  kept[kept.length - 1] = `${last}…`;
+  return kept;
+}
+
+// The avatar is fetched once per build and inlined into every card, so an .svg
+// card stays self-contained when it is opened on its own. Production sits
+// behind Cloudflare, where the request can be challenged, and a build can run
+// offline — both mean no avatar, and the card keeps the monogram tile rather
+// than failing the build or baking a picture that is not the bot's.
+let botAvatar: { dataUri: string | null } | null = null;
+
+async function botAvatarDataUri(): Promise<string | null> {
+  if (botAvatar) return botAvatar.dataUri;
+  let dataUri: string | null = null;
+  try {
+    const configResponse = await fetch(BOT_AVATAR_CONFIG_URL, {
+      signal: AbortSignal.timeout(BOT_AVATAR_TIMEOUT_MS),
+      headers: { accept: "application/json" },
+    });
+    const config = configResponse.ok ? await configResponse.json() : null;
+    const avatarUrl = typeof config?.bot_avatar_url === "string" ? config.bot_avatar_url : "";
+    if (avatarUrl.startsWith("https://")) {
+      const source = new URL(avatarUrl);
+      source.searchParams.set("size", "256");
+      const imageResponse = await fetch(source, { signal: AbortSignal.timeout(BOT_AVATAR_TIMEOUT_MS) });
+      if (imageResponse.ok) {
+        const png = await sharp(new Uint8Array(await imageResponse.arrayBuffer()))
+          .resize(160, 160, { fit: "cover" })
+          .png({ palette: true, compressionLevel: 9 })
+          .toBuffer();
+        dataUri = `data:image/png;base64,${png.toString("base64")}`;
+      }
+    }
+  } catch {
+    dataUri = null;
+  }
+  botAvatar = { dataUri };
+  return dataUri;
+}
+
+function cardLayout(metadata: PageMetadata, hasAvatar: boolean): CardText[] {
+  const fonts = loadCardFonts();
+  const title = metadata.title.replace(/ — Niko( docs| changelog)?$/, "");
+  const titleLines = wrapText(fonts[700], title, 60, -1.2, CARD_CONTENT_RIGHT - CARD_CONTENT_X, 2);
+  // The whole description is wrapped, so anything that does not fit three lines
+  // ends on a word boundary with an ellipsis instead of mid-word.
+  const descriptionLines = wrapText(fonts[400], metadata.description, 23, 0, 936, 3);
+  // Short cards would otherwise leave one large void above the footer, so the
+  // text block drifts down into the middle of the card — never far enough to
+  // run into the hairline, which is why the shift is capped.
+  const baseTitleBaseline = 290;
+  const blockBottom = baseTitleBaseline + (titleLines.length - 1) * 72 + 56 + Math.max(0, descriptionLines.length - 1) * 34 + 10;
+  const titleBaseline = baseTitleBaseline + Math.min(48, Math.max(0, Math.floor((498 - blockBottom) / 2)));
+  const texts: CardText[] = [
+    { value: "niko", x: 202, baseline: 147, size: 33, weight: 700, fill: "#eef6f2", tracking: -0.8 },
+  ];
+  // The monogram is the fallback logo; the avatar covers the same tile when
+  // the build could reach one.
+  if (!hasAvatar) {
+    texts.unshift({ value: "N", x: 148, baseline: 148, size: 32, weight: 700, fill: "#07231b", anchor: "middle" });
+  }
+  if (metadata.section) {
+    texts.push({ value: metadata.section.toUpperCase(), x: CARD_CONTENT_RIGHT, baseline: 143, size: 17, weight: 700, fill: "#8bd5b1", anchor: "end", tracking: 2.6 });
+  }
+  titleLines.forEach((value, index) => texts.push({ value, x: CARD_CONTENT_X, baseline: titleBaseline + index * 72, size: 60, weight: 700, fill: "#f5faf7", tracking: -1.2 }));
+  const descriptionBaseline = titleBaseline + (titleLines.length - 1) * 72 + 56;
+  descriptionLines.forEach((value, index) => texts.push({ value, x: CARD_CONTENT_X, baseline: descriptionBaseline + index * 34, size: 23, weight: 400, fill: "#a2b3ac" }));
+  texts.push({ value: "nikobot.cc", x: CARD_CONTENT_X, baseline: 552, size: 18, weight: 400, fill: "#82948d", tracking: 0.6 });
+  return texts;
+}
+
+function createOgCardSvg(texts: CardText[], avatar: string | null) {
+  const logo = avatar
+    ? `<image href="${avatar}" x="112" y="100" width="72" height="72" preserveAspectRatio="xMidYMid slice" clip-path="url(#tile-clip)"/><rect x="112" y="100" width="72" height="72" rx="22" fill="none" stroke="#ffffff" stroke-opacity=".18"/>`
+    : `<rect x="112" y="100" width="72" height="72" rx="22" fill="url(#tile)"/>`;
+  const textSvg = texts.map((item) => {
+    const anchor = item.anchor ? ` text-anchor="${item.anchor}"` : "";
+    const tracking = item.tracking ? ` letter-spacing="${item.tracking}"` : "";
+    return `<text x="${item.x}" y="${item.baseline}" fill="${item.fill}" font-family="Inter,sans-serif" font-size="${item.size}" font-weight="${item.weight}"${anchor}${tracking}>${escapeHtml(item.value)}</text>`;
+  }).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" viewBox="0 0 ${CARD_WIDTH} ${CARD_HEIGHT}">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08120f"/><stop offset=".55" stop-color="#070d0f"/><stop offset="1" stop-color="#0d1719"/></linearGradient>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#a9efcd"/><stop offset="1" stop-color="#5fbd93"/></linearGradient>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="985" cy="-40" r="610"><stop stop-color="#8bd5b1" stop-opacity=".2"/><stop offset="1" stop-color="#8bd5b1" stop-opacity="0"/></radialGradient>
+    <pattern id="dots" width="32" height="32" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.5" fill="#d9f2e6" fill-opacity=".05"/></pattern>
+    <clipPath id="tile-clip"><rect x="112" y="100" width="72" height="72" rx="22"/></clipPath>
+  </defs>
+  <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#bg)"/>
+  <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#dots)"/>
+  <circle cx="1128" cy="632" r="250" fill="none" stroke="#8bd5b1" stroke-opacity=".1"/>
+  <circle cx="1128" cy="632" r="168" fill="none" stroke="#8bd5b1" stroke-opacity=".07"/>
+  <rect width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="url(#glow)"/>
+  <rect x="56" y="52" width="1088" height="526" rx="34" fill="#ffffff" fill-opacity=".035" stroke="#ffffff" stroke-opacity=".09"/>
+  ${logo}
+  <path d="M112 508H1088" stroke="#ffffff" stroke-opacity=".08"/>
+  <rect x="1012" y="524" width="76" height="40" rx="20" fill="#8bd5b1" fill-opacity=".1" stroke="#8bd5b1" stroke-opacity=".22"/>
+  <circle cx="1036" cy="544" r="3.6" fill="#8bd5b1" fill-opacity=".9"/>
+  <circle cx="1050" cy="544" r="3.6" fill="#8bd5b1" fill-opacity=".65"/>
+  <circle cx="1064" cy="544" r="3.6" fill="#8bd5b1" fill-opacity=".42"/>
+  ${textSvg}
 </svg>`;
 }
 
-function createRasterTextPaths(metadata: PageMetadata, fontRoot: string) {
-  const regular = fontkit.create(fs.readFileSync(path.join(fontRoot, "inter-latin-400-normal.woff")));
-  const bold = fontkit.create(fs.readFileSync(path.join(fontRoot, "inter-latin-700-normal.woff")));
-  const pathForText = (font: any, text: string, x: number, baseline: number, size: number, fill: string, anchor: "start" | "middle" | "end" = "start") => {
-    const run = font.layout(text);
-    const scale = size / font.unitsPerEm;
-    const width = run.glyphs.reduce((total: number, glyph: any, index: number) => total + (run.positions[index]?.xAdvance || glyph.advanceWidth) * scale, 0);
-    let cursor = anchor === "middle" ? x - width / 2 : anchor === "end" ? x - width : x;
-    return run.glyphs.map((glyph: any, index: number) => {
-      const d = glyph.path.toSVG();
-      const advance = (run.positions[index]?.xAdvance || glyph.advanceWidth) * scale;
-      const result = `<path d="${d}" transform="translate(${cursor} ${baseline}) scale(${scale} ${-scale})" fill="${fill}"/>`;
-      cursor += advance;
-      return result;
-    }).join("");
-  };
-  const title = metadata.title.replace(/ — Niko( docs| changelog)?$/, "");
-  const section = metadata.section.toUpperCase();
-  const words = metadata.description.slice(0, 160).split(" ").filter(Boolean);
-  const lines: string[] = [];
-  let line = "";
-  for (const word of words) {
-    if (`${line} ${word}`.trim().length > 58) { lines.push(line); line = word; }
-    else line = `${line} ${word}`.trim();
+function pathForText(font: any, text: string, x: number, baseline: number, size: number, fill: string, anchor: "start" | "middle" | "end", tracking: number) {
+  const run = font.layout(text);
+  const scale = size / font.unitsPerEm;
+  let cursor = x;
+  if (anchor !== "start") {
+    const width = measureText(font, text, size, tracking);
+    cursor = anchor === "middle" ? x - width / 2 : x - width;
   }
-  if (line) lines.push(line);
-  return [
-    pathForText(bold, "N", 101, 112, 32, "#f4f5f7", "middle"),
-    pathForText(bold, section, 72, 190, 20, "#c2c8d0"),
-    pathForText(bold, title, 72, 285, 58, "#f4f5f7"),
-    ...lines.slice(0, 3).map((value, index) => pathForText(regular, value, 72, 360 + index * 34, 24, "#b4bac3")),
-    pathForText(regular, "NIKOBOT.CC", 72, 555, 18, "#828994"),
-    pathForText(regular, "NIKO", 1128, 555, 18, "#aab1ba", "end"),
-  ].join("");
+  return run.glyphs.map((glyph: any, index: number) => {
+    const advance = (run.positions[index]?.xAdvance || glyph.advanceWidth) * scale;
+    const path = `<path d="${glyph.path.toSVG()}" transform="translate(${cursor} ${baseline}) scale(${scale} ${-scale})" fill="${fill}"/>`;
+    cursor += advance + tracking;
+    return path;
+  }).join("");
+}
+
+function createRasterTextPaths(texts: CardText[]) {
+  const fonts = loadCardFonts();
+  return texts.map((item) => pathForText(fonts[item.weight], item.value, item.x, item.baseline, item.size, item.fill, item.anchor ?? "start", item.tracking ?? 0)).join("");
 }
 
 function staticMetadataPlugin(): Plugin {
@@ -303,20 +428,21 @@ function staticMetadataPlugin(): Plugin {
         && process.env.TERM !== "dumb";
       const paint = (code: string, value: string) => colorEnabled ? `\u001b[${code}m${value}\u001b[0m` : value;
       const barWidth = Math.max(8, Math.min(30, (process.stdout.columns ?? 80) - 52));
+      const avatar = await botAvatarDataUri();
       for (const [index, metadata] of PAGE_METADATA.entries()) {
         const route = metadata.path === "/" ? "" : metadata.path.slice(1);
         const assetPath = route || "home";
         const svgPath = path.join(dist, "og", `${assetPath}.svg`);
         const pngPath = path.join(dist, "og", `${assetPath}.png`);
-        const svg = createOgCardSvg(metadata);
+        const layout = cardLayout(metadata, Boolean(avatar));
+        const svg = createOgCardSvg(layout, avatar);
         fs.mkdirSync(path.dirname(svgPath), { recursive: true });
         fs.writeFileSync(svgPath, svg);
-        const fontRoot = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "../node_modules/@fontsource/inter/files");
         // Remove native SVG text before adding outlined glyph paths so the PNG
         // contains each label only once. The SVG card retains its native text.
         const rasterSvg = svg
           .replace(/<text[^>]*>.*?<\/text>/gs, "")
-          .replace("</svg>", `${createRasterTextPaths(metadata, fontRoot)}</svg>`);
+          .replace("</svg>", `${createRasterTextPaths(layout)}</svg>`);
         const raster = new Resvg(rasterSvg, {
           fitTo: { mode: "width", value: 1200 },
         }).render();
