@@ -127,7 +127,7 @@ def test_the_data_removal_page_is_linked_from_the_legal_pages():
     assert "/data-removal" in legal
     assert "/data-removal" in footer
     # The owner team mailbox is the point of contact, not the owner's website.
-    assert "owner@niko.sryze.cc" in legal
+    assert "owner@nikobot.cc" in legal
     assert "sorenthedev.indevs.in" not in legal
     assert "court record" in legal
     assert "confidential" in legal
@@ -151,7 +151,7 @@ def test_every_legal_copy_says_moderation_records_are_preserved(path):
     assert "court record" in text
     # The website copies carry the mailbox; the bot's catalogue uses a token
     # that resolves to the shared address from config/links.py.
-    assert "owner@niko.sryze.cc" in text or "owner_contact" in text
+    assert "owner@nikobot.cc" in text or "owner_contact" in text
 
 
 def test_the_legal_command_says_moderation_records_are_preserved():

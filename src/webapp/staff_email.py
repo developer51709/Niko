@@ -203,7 +203,7 @@ def email_domain() -> str:
     host = host.strip().lower()
     if host.startswith("www."):
         host = host[4:]
-    return host or "niko.sryze.cc"
+    return host or "nikobot.cc"
 
 
 def from_name() -> str:

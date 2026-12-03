@@ -3,7 +3,7 @@
 **Effective date:** 2026-11-14
 
 This is the repository copy of the policy published at
-https://niko.sryze.cc/data-removal. Keep it in sync with
+https://nikobot.cc/data-removal. Keep it in sync with
 `web/src/pages/DataRemovalPage.tsx`, the Privacy Policy, the Terms of Service,
 and `/legal` in `src/cogs/legal/cog.py`.
 
@@ -62,7 +62,7 @@ fraud prevention, refunds, or billing support are retained.
 
 If a law requires deletion or release of a preserved moderation or safety
 record, do not use the public form. Send a formal request directly to the bot
-owner by email at owner@niko.sryze.cc. It must include:
+owner by email at owner@nikobot.cc. It must include:
 
 - a court record or a signed legal document;
 - the contact details of an official legal representative who can verify the
@@ -75,5 +75,5 @@ this process.
 
 **7. Questions**
 
-Open a private ticket in the support server: https://niko.sryze.cc/discord.
+Open a private ticket in the support server: https://nikobot.cc/discord.
 Include the request ID. Do not post identity documents in a public channel.

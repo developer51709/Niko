@@ -196,7 +196,7 @@ class FakePool:
 
 @pytest.fixture(autouse=True)
 def fixed_domain(monkeypatch):
-    monkeypatch.setenv(staff_email.DOMAIN_ENV, "niko.sryze.cc")
+    monkeypatch.setenv(staff_email.DOMAIN_ENV, "nikobot.cc")
     # Ownership comes from the deployment's config; a test that wants an owner
     # sets its own ids rather than inheriting whoever runs the suite.
     monkeypatch.setattr(staff_email, "_owner_ids", lambda: [])
@@ -230,7 +230,7 @@ def delivery(**overrides) -> dict:
     timestamp = str(int(time.time()))
     token = "a" * 50
     payload = {
-        "recipient": "admin@niko.sryze.cc",
+        "recipient": "admin@nikobot.cc",
         "from": "Partner Name <partner@example.com>",
         "subject": "Collaboration next month",
         "body-plain": "Hi Niko,\n\nWould you like to work together?\n\nThanks!",
@@ -253,10 +253,10 @@ def delivery(**overrides) -> dict:
 def test_the_owner_reaches_every_shared_address():
     assert staff_email.mailbox_locals("owner") == ("owner", "admin", "support", "support-lead")
     assert [mailbox["address"] for mailbox in staff_email.mailboxes_for("owner")] == [
-        "owner@niko.sryze.cc",
-        "admin@niko.sryze.cc",
-        "support@niko.sryze.cc",
-        "support-lead@niko.sryze.cc",
+        "owner@nikobot.cc",
+        "admin@nikobot.cc",
+        "support@nikobot.cc",
+        "support-lead@nikobot.cc",
     ]
 
 
@@ -281,8 +281,8 @@ def test_other_roles_hold_no_shared_mailbox(role):
 
 def test_the_domain_follows_the_public_url(monkeypatch):
     monkeypatch.delenv(staff_email.DOMAIN_ENV, raising=False)
-    monkeypatch.setenv("PUBLIC_URL", "https://www.niko.sryze.cc")
-    assert staff_email.email_domain() == "niko.sryze.cc"
+    monkeypatch.setenv("PUBLIC_URL", "https://www.nikobot.cc")
+    assert staff_email.email_domain() == "nikobot.cc"
     monkeypatch.setenv("PUBLIC_URL", "https://mail.example.org")
     assert staff_email.email_domain() == "mail.example.org"
 
@@ -290,15 +290,15 @@ def test_the_domain_follows_the_public_url(monkeypatch):
 def test_without_a_public_url_the_canonical_domain_is_used(monkeypatch):
     monkeypatch.delenv(staff_email.DOMAIN_ENV, raising=False)
     monkeypatch.delenv("PUBLIC_URL", raising=False)
-    assert staff_email.email_domain() == "niko.sryze.cc"
+    assert staff_email.email_domain() == "nikobot.cc"
 
 
 def test_a_delivery_is_matched_by_its_local_part():
-    assert staff_email.mailbox_for_address("Someone <ADMIN@Niko.Sryze.CC>", "niko.sryze.cc") == "admin"
-    assert staff_email.mailbox_for_address("admin@niko.sryze.cc") == "admin"
-    assert staff_email.mailbox_for_address("admin@example.com", "niko.sryze.cc") is None
-    assert staff_email.mailbox_for_address("team@niko.sryze.cc", "niko.sryze.cc") is None
-    assert staff_email.mailbox_for_address("", "niko.sryze.cc") is None
+    assert staff_email.mailbox_for_address("Someone <ADMIN@Nikobot.CC>", "nikobot.cc") == "admin"
+    assert staff_email.mailbox_for_address("admin@nikobot.cc") == "admin"
+    assert staff_email.mailbox_for_address("admin@example.com", "nikobot.cc") is None
+    assert staff_email.mailbox_for_address("team@nikobot.cc", "nikobot.cc") is None
+    assert staff_email.mailbox_for_address("", "nikobot.cc") is None
 
 
 # ── Sending through Mailgun ───────────────────────────────────────────────────
@@ -335,7 +335,7 @@ def test_sending_posts_a_signed_form_to_the_domain(monkeypatch, pool):
 
     def fake_post(url, **kwargs):
         calls.append((url, kwargs))
-        return FakeResponse({"id": "<20261101.1.abcd@niko.sryze.cc>", "message": "Queued. Thank you."})
+        return FakeResponse({"id": "<20261101.1.abcd@nikobot.cc>", "message": "Queued. Thank you."})
 
     monkeypatch.setattr(staff_email.req, "post", fake_post)
 
@@ -344,21 +344,21 @@ def test_sending_posts_a_signed_form_to_the_domain(monkeypatch, pool):
     )
 
     url, kwargs = calls[0]
-    assert url == "https://api.mailgun.net/v3/niko.sryze.cc/messages"
+    assert url == "https://api.mailgun.net/v3/nikobot.cc/messages"
     assert kwargs["auth"] == ("api", "key-123")
-    assert kwargs["data"]["from"] == "Niko Admin <admin@niko.sryze.cc>"
+    assert kwargs["data"]["from"] == "Niko Admin <admin@nikobot.cc>"
     assert kwargs["data"]["to"] == "partner@example.com"
     assert kwargs["data"]["subject"] == "Re: hi"
     # The body, then the report footer every sent mail carries.
     assert kwargs["data"]["text"].startswith("Hello there")
-    assert "https://niko.sryze.cc/report/" in kwargs["data"]["text"]
+    assert "https://nikobot.cc/report/" in kwargs["data"]["text"]
     # A plain draft still goes out as a formatted letter.
     assert "Hello there" in kwargs["data"]["html"]
     assert kwargs["files"] is None
     assert message["message_id"] in pool.stored
     assert message["direction"] == "outbound"
     # provider_id is the eighth insert argument, with the angle brackets off.
-    assert pool.statements[0][1][8] == "20261101.1.abcd@niko.sryze.cc"
+    assert pool.statements[0][1][8] == "20261101.1.abcd@nikobot.cc"
 
 
 def test_an_eu_domain_posts_to_the_eu_host(monkeypatch, pool):
@@ -371,7 +371,7 @@ def test_an_eu_domain_posts_to_the_eu_host(monkeypatch, pool):
         lambda url, **kwargs: (seen.update(url=url), FakeResponse({"id": "<x@y>"}))[1],
     )
     staff_email.send_message(role="owner", mailbox="owner", recipient="a@example.com", subject="Hi", body="Body")
-    assert seen["url"] == "https://api.eu.mailgun.net/v3/niko.sryze.cc/messages"
+    assert seen["url"] == "https://api.eu.mailgun.net/v3/nikobot.cc/messages"
 
 
 def test_the_owner_may_not_send_as_an_address_they_do_not_hold(monkeypatch, pool):
@@ -457,7 +457,7 @@ def test_a_received_reply_keeps_its_markup_and_folds_the_history(monkeypatch, po
             '<div dir="ltr"><p>Sounds <b>good</b>.</p></div>'
             '<div class="gmail_quote">'
             '<div class="gmail_attr">On Sunday, November 1st, 2026 at 12:51 PM, Niko Owner '
-            '&lt;owner@niko.sryze.cc&gt; wrote:<br></div>'
+            '&lt;owner@nikobot.cc&gt; wrote:<br></div>'
             '<blockquote class="gmail_quote" style="margin:0 0 0 .8ex;border-left:1px solid #ccc">'
             'This is a mailing system test!</blockquote></div>'
         ),
@@ -484,11 +484,11 @@ def test_a_plain_text_reply_hides_the_history_it_quotes(monkeypatch, pool):
     payload = delivery(**{
         "body-plain": (
             "This works for me!\n\n"
-            "On Sunday, November 1st, 2026 at 12:51 PM, Niko Owner <owner@niko.sryze.cc> wrote:\n\n"
+            "On Sunday, November 1st, 2026 at 12:51 PM, Niko Owner <owner@nikobot.cc> wrote:\n\n"
             "> This is a mailing system test!\n"
             "> ! Soren\n"
             "> @soren.xd · Niko Owner\n"
-            "> owner@niko.sryze.cc"
+            "> owner@nikobot.cc"
         ),
         "body-html": "",
         "stripped-text": "",
@@ -585,7 +585,7 @@ def test_the_sent_copy_shows_what_the_recipient_sees(monkeypatch, pool):
 
 # ── Delivery events and read receipts ────────────────────────────────────────
 
-SENT_ID = "20261101.1.abcd@niko.sryze.cc"
+SENT_ID = "20261101.1.abcd@nikobot.cc"
 
 
 def sent_message(monkeypatch, pool, recipient="partner@example.com"):
@@ -751,7 +751,7 @@ def test_events_about_other_domains_are_ignored(monkeypatch, pool):
     kept = staff_email.record_events(event(
         "stored",
         id="evt-inbound",
-        recipient="admin@niko.sryze.cc",
+        recipient="admin@nikobot.cc",
         message={"headers": {"message-id": "<inbound@elsewhere.example>"}},
     ))
     assert kept["stored"] == 1
@@ -796,7 +796,7 @@ def stub_provider(monkeypatch):
 
     def fake_post(url, **kwargs):
         sent.append(kwargs["data"])
-        return FakeResponse({"id": "<autoreply@niko.sryze.cc>"})
+        return FakeResponse({"id": "<autoreply@nikobot.cc>"})
 
     monkeypatch.setattr(staff_email.req, "post", fake_post)
     monkeypatch.setenv(staff_email.API_KEY_ENV, "key-123")
@@ -819,7 +819,7 @@ def test_a_staff_member_gets_a_private_address_from_their_username(monkeypatch, 
 
     boxes = staff_email.mailboxes_for("support", "42")
     assert [box["local"] for box in boxes] == ["support", "ava.support"]
-    assert boxes[1]["address"] == "ava.support@niko.sryze.cc"
+    assert boxes[1]["address"] == "ava.support@nikobot.cc"
     assert boxes[1]["kind"] == "personal"
     # The address answers under the member's Discord display name.
     assert boxes[1]["sender_name"] == "Ava"
@@ -842,7 +842,7 @@ def test_an_owner_gets_a_private_address_beside_the_shared_owner_one(monkeypatch
     boxes = staff_email.mailboxes_for("owner", "7")
     assert [box["local"] for box in boxes] == ["owner", "admin", "support", "support-lead", "sora"]
     assert boxes[-1]["kind"] == "personal"
-    assert boxes[-1]["address"] == "sora@niko.sryze.cc"
+    assert boxes[-1]["address"] == "sora@nikobot.cc"
     # Another owner shares owner@, but not this one.
     assert "sora" not in staff_email.mailbox_locals("owner", "8")
 
@@ -864,7 +864,7 @@ def test_a_private_address_is_readable_only_by_its_owner(monkeypatch, pool):
     discord_identity(monkeypatch, "ava", "Ava")
     staff_email.sync_addresses(force=True)
 
-    result = staff_email.receive_webhook(delivery(recipient="ava@niko.sryze.cc", to="ava@niko.sryze.cc"))
+    result = staff_email.receive_webhook(delivery(recipient="ava@nikobot.cc", to="ava@nikobot.cc"))
     assert result["mailbox"] == "ava"
 
     assert staff_email.open_message("support", result["stored"], "42") is not None
@@ -901,15 +901,15 @@ def test_mail_to_a_suspended_address_is_answered_with_the_support_address(monkey
     staff_email.sync_addresses(force=True)
     sent = stub_provider(monkeypatch)
 
-    result = staff_email.receive_webhook(delivery(recipient="ava@niko.sryze.cc", to="ava@niko.sryze.cc"))
+    result = staff_email.receive_webhook(delivery(recipient="ava@nikobot.cc", to="ava@nikobot.cc"))
 
     assert result["mailbox"] == "ava"
     assert result["auto_reply"] == "suspended"
     assert result["stored"] in pool.stored  # the mail is kept for a possible return
     assert sent[0]["to"] == "partner@example.com"
-    assert sent[0]["from"] == "Niko Support <support@niko.sryze.cc>"
-    assert "ava@niko.sryze.cc" in sent[0]["text"]
-    assert "support@niko.sryze.cc" in sent[0]["text"]
+    assert sent[0]["from"] == "Niko Support <support@nikobot.cc>"
+    assert "ava@nikobot.cc" in sent[0]["text"]
+    assert "support@nikobot.cc" in sent[0]["text"]
     assert sent[0]["h:Auto-Submitted"] == "auto-replied"
 
 
@@ -918,7 +918,7 @@ def test_departed_staff_are_told_they_left_rather_than_suspended(monkeypatch, po
     discord_identity(monkeypatch, "ava", "Ava")
     staff_email.sync_addresses(force=True)
     sent = stub_provider(monkeypatch)
-    result = staff_email.receive_webhook(delivery(recipient="ava@niko.sryze.cc", to="ava@niko.sryze.cc"))
+    result = staff_email.receive_webhook(delivery(recipient="ava@nikobot.cc", to="ava@nikobot.cc"))
     assert result["auto_reply"] == "former"
     assert "left the Niko staff team" in sent[0]["text"]
 
@@ -930,7 +930,7 @@ def test_suspending_a_member_after_the_address_exists_switches_it_off(monkeypatc
     sent = stub_provider(monkeypatch)
     pool.staff[0]["staff_status"] = "suspended"
 
-    result = staff_email.receive_webhook(delivery(recipient="ava@niko.sryze.cc", to="ava@niko.sryze.cc"))
+    result = staff_email.receive_webhook(delivery(recipient="ava@nikobot.cc", to="ava@nikobot.cc"))
 
     assert result["auto_reply"] == "suspended"
     assert pool.addresses["ava"]["status"] == "suspended"
@@ -956,17 +956,17 @@ def test_a_renamed_member_keeps_the_old_address_pointing_at_the_new_one(monkeypa
 
     old = pool.addresses["old.name"]
     assert old["status"] == "redirect"
-    assert old["redirect_to"] == "new.name@niko.sryze.cc"
+    assert old["redirect_to"] == "new.name@nikobot.cc"
     assert old["retired_at"] and pool.addresses["new.name"]["status"] == "active"
 
     sent = stub_provider(monkeypatch)
-    result = staff_email.receive_webhook(delivery(recipient="old.name@niko.sryze.cc", to="old.name@niko.sryze.cc"))
+    result = staff_email.receive_webhook(delivery(recipient="old.name@nikobot.cc", to="old.name@nikobot.cc"))
 
     assert result["mailbox"] == "new.name"
     assert result["auto_reply"] == "redirect"
-    assert "new.name@niko.sryze.cc" in sent[0]["text"]
+    assert "new.name@nikobot.cc" in sent[0]["text"]
     # The reply comes from support, and the mail itself waits in the new address.
-    assert sent[0]["from"] == "Niko Support <support@niko.sryze.cc>"
+    assert sent[0]["from"] == "Niko Support <support@nikobot.cc>"
     assert pool.stored[result["stored"]]["mailbox"] == "new.name"
 
 
@@ -981,12 +981,12 @@ def test_an_old_address_stops_pointing_at_the_new_one_after_a_month(monkeypatch,
     assert pool.addresses["old.name"]["status"] == "expired"
 
     sent = stub_provider(monkeypatch)
-    result = staff_email.receive_webhook(delivery(recipient="old.name@niko.sryze.cc", to="old.name@niko.sryze.cc"))
+    result = staff_email.receive_webhook(delivery(recipient="old.name@nikobot.cc", to="old.name@nikobot.cc"))
 
     assert result["auto_reply"] == "expired"
     assert "no longer in use" in sent[0]["text"]
-    assert "support@niko.sryze.cc" in sent[0]["text"]
-    assert "new.name@niko.sryze.cc" not in sent[0]["text"]
+    assert "support@nikobot.cc" in sent[0]["text"]
+    assert "new.name@nikobot.cc" not in sent[0]["text"]
 
 
 def test_the_auto_reply_never_answers_an_automatic_message(monkeypatch, pool):
@@ -996,8 +996,8 @@ def test_the_auto_reply_never_answers_an_automatic_message(monkeypatch, pool):
     sent = stub_provider(monkeypatch)
 
     result = staff_email.receive_webhook(delivery(
-        recipient="ava@niko.sryze.cc",
-        to="ava@niko.sryze.cc",
+        recipient="ava@nikobot.cc",
+        to="ava@nikobot.cc",
         **{"message-headers": mail_headers([
             ("Message-Id", "<vacation@mail.example.com>"),
             ("Auto-Submitted", "auto-replied"),
@@ -1013,7 +1013,7 @@ def test_a_retried_delivery_does_not_send_the_auto_reply_again(monkeypatch, pool
     discord_identity(monkeypatch, "ava", "Ava")
     staff_email.sync_addresses(force=True)
     sent = stub_provider(monkeypatch)
-    payload = delivery(recipient="ava@niko.sryze.cc", to="ava@niko.sryze.cc")
+    payload = delivery(recipient="ava@nikobot.cc", to="ava@nikobot.cc")
 
     first = staff_email.receive_webhook(payload)
     second = staff_email.receive_webhook(payload)
@@ -1107,7 +1107,7 @@ def stub_provider_calls(monkeypatch):
 
     def fake_post(url, **kwargs):
         calls.append(kwargs)
-        return FakeResponse({"id": "<sent@niko.sryze.cc>"})
+        return FakeResponse({"id": "<sent@nikobot.cc>"})
 
     monkeypatch.setattr(staff_email.req, "post", fake_post)
     monkeypatch.setenv(staff_email.API_KEY_ENV, "key-123")
@@ -1138,8 +1138,8 @@ def test_a_shared_address_carries_the_senders_own_signature(monkeypatch, pool):
     # The signature names the person writing, not just the shared address.
     assert "Ava Bell" in data["html"]
     assert "@ava.support" in data["html"]
-    assert ">ava.support@niko.sryze.cc<" in data["html"]
-    assert "mailto:ava.support@niko.sryze.cc" in data["html"]
+    assert ">ava.support@nikobot.cc<" in data["html"]
+    assert "mailto:ava.support@nikobot.cc" in data["html"]
     # It is a profile card: inline styling and the sender's own picture,
     # because mail clients drop stylesheets and remote images they cannot load.
     assert '<table role="presentation"' in data["html"]
@@ -1148,7 +1148,7 @@ def test_a_shared_address_carries_the_senders_own_signature(monkeypatch, pool):
     assert "border-radius:50%" in data["html"]
     # The plain-text alternative carries the same details.
     assert "Ava Bell (@ava.support)" in data["text"]
-    assert "ava.support@niko.sryze.cc" in data["text"]
+    assert "ava.support@nikobot.cc" in data["text"]
 
 
 def test_the_signature_card_falls_back_to_initials_without_a_picture(monkeypatch, pool):
@@ -1358,7 +1358,7 @@ def test_a_sent_mail_carries_a_report_link_to_that_message(monkeypatch, pool):
         html_body="<p>Here is the renewal.</p>",
     )
     token = reported_token(pool, message["message_id"])
-    link = f"https://niko.sryze.cc/report/{token}"
+    link = f"https://nikobot.cc/report/{token}"
 
     # The footer goes out in both parts, and the copy in the mailbox is the same
     # letter, so it shows the recipient's own way back to us.
@@ -1369,7 +1369,7 @@ def test_a_sent_mail_carries_a_report_link_to_that_message(monkeypatch, pool):
     target = staff_email.report_target(token)
     assert target["subject"] == "Renewal"
     assert target["to_address"] == "partner@example.com"
-    assert target["from_address"] == "support@niko.sryze.cc"
+    assert target["from_address"] == "support@nikobot.cc"
     assert target["conversation_count"] == 1
     assert {"value": "phishing", "label": "Phishing or a suspicious link"} in target["reasons"]
     # Another message gets its own token; one link never names two mails.
@@ -1461,7 +1461,7 @@ def test_the_owner_answers_a_report_and_the_reporter_receives_it(monkeypatch, po
 
     assert result["report"]["status"] == "replied"
     assert "off the list" in result["report"]["response"]
-    assert "<support@niko.sryze.cc>" in calls[-1]["data"]["from"]
+    assert "<support@nikobot.cc>" in calls[-1]["data"]["from"]
     assert calls[-1]["data"]["to"] == "partner@example.com"
     assert calls[-1]["data"]["subject"] == "Re: Renewal"
     assert "off the list" in calls[-1]["data"]["text"]
@@ -1489,7 +1489,7 @@ def test_a_report_on_a_private_address_is_answered_from_support(monkeypatch, poo
     staff_email.respond_to_report(report["report_id"], "Thanks for telling us.", 999)
 
     # The owner cannot write from somebody else's private box.
-    assert "<support@niko.sryze.cc>" in calls[-1]["data"]["from"]
+    assert "<support@nikobot.cc>" in calls[-1]["data"]["from"]
 
 
 def test_closing_a_report_keeps_it_without_writing_back(monkeypatch, pool):

@@ -48,7 +48,7 @@ CLOSED = {
 PAGE = {
     "title": "Join the Niko Team — Staff Applications",
     "description": "Explore open staff roles and apply to help build a safer, friendlier Niko community.",
-    "image": "https://niko.sryze.cc/og/team/apply.png",
+    "image": "https://nikobot.cc/og/team/apply.png",
 }
 
 BOT_AVATAR = "https://cdn.discordapp.com/avatars/1520558530472448170/niko.png?size=256"
@@ -109,8 +109,8 @@ def test_open_roles_become_links_inside_the_preview(monkeypatch):
     assert container["type"] == social_preview.CONTAINER
     listing = [text for text in texts(container) if "team/apply/" in text]
     assert len(listing) == 1, "the roles belong in one list, not one block each"
-    assert "[Moderator](https://niko.sryze.cc/team/apply/team-moderator)" in listing[0]
-    assert "[Support Team](https://niko.sryze.cc/team/apply/team-support)" in listing[0]
+    assert "[Moderator](https://nikobot.cc/team/apply/team-moderator)" in listing[0]
+    assert "[Support Team](https://nikobot.cc/team/apply/team-support)" in listing[0]
     # Each role's one-line description travels with its link.
     assert "welcoming, safe, and fair" in listing[0]
 

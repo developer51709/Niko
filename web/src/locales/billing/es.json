@@ -9,7 +9,7 @@
   "head.eyebrowSubscription": "Suscripción mensual",
   "head.titleDonation": "Apoya a Niko",
   "head.titlePremium": "Niko Premium",
-  "head.donationBody": "Cada dólar cubre el alojamiento, la API de moderación con IA y el nuevo dominio niko.sryze.cc.",
+  "head.donationBody": "Cada dólar cubre el alojamiento, la API de moderación con IA y el nuevo dominio nikobot.cc.",
   "head.subscriptionBody": "Moderación de imágenes con IA para tu comunidad, facturada cada mes. Cancela simplemente no renovando.",
   "price.perMonth": "por servidor / mes",
   "price.forTerm": "por {months} meses",

@@ -69,7 +69,7 @@ def test_the_env_decoy_reads_like_a_deployment():
     pairs = _dotenv_pairs(body)
     assert pairs["DISCORD_BOT_TOKEN"]
     assert pairs["MONGODB_URL"].startswith("mongodb+srv://")
-    assert pairs["PUBLIC_URL"] == "https://niko.sryze.cc"
+    assert pairs["PUBLIC_URL"] == "https://nikobot.cc"
     # The donation site is the public site; there is nothing to hide there.
     assert pairs["DONATION_SITE_URL"] == pairs["PUBLIC_URL"]
     # Every line is either a comment, blank, or KEY=value.
@@ -108,11 +108,11 @@ def test_the_fake_service_hosts_play_a_terminal_animation(monkeypatch):
     monkeypatch.setattr(nyancat, "FRAME_DELAY", 0.0)
     client = app.test_client()
     for host, marker in (
-        ("db.niko.sryze.cc", "nyan"),
-        ("read.db.niko.sryze.cc", "nyan"),
-        ("cache.niko.sryze.cc", "nyan"),
-        ("vault.niko.sryze.cc", "Never gonna"),
-        ("queue.niko.sryze.cc", "Never gonna"),
+        ("db.nikobot.cc", "nyan"),
+        ("read.db.nikobot.cc", "nyan"),
+        ("cache.nikobot.cc", "nyan"),
+        ("vault.nikobot.cc", "Never gonna"),
+        ("queue.nikobot.cc", "Never gonna"),
     ):
         response = client.get(
             "/api/overview", headers={"X-Forwarded-Host": host}
@@ -131,12 +131,12 @@ def test_the_fake_service_hosts_play_a_terminal_animation(monkeypatch):
 def test_only_the_fake_service_hosts_are_animated(monkeypatch):
     monkeypatch.setattr(easter_eggs, "FRAME_DELAY", 0.0)
     client = app.test_client()
-    for host in ("niko.sryze.cc", "www.niko.sryze.cc", "dash.niko.sryze.cc"):
+    for host in ("nikobot.cc", "www.nikobot.cc", "dash.nikobot.cc"):
         body = client.get("/", headers={"X-Forwarded-Host": host}).get_data(
             as_text=True
         )
         assert "\x1b[?25l" not in body, host
-    head = client.head("/", headers={"X-Forwarded-Host": "vault.niko.sryze.cc"})
+    head = client.head("/", headers={"X-Forwarded-Host": "vault.nikobot.cc"})
     assert head.status_code == 200
     assert head.get_data() == b""
 
@@ -149,7 +149,7 @@ def test_the_nyan_host_introduces_itself_and_streams_until_ctrl_c(monkeypatch):
     # serving the fake credentials: this host has no other purpose.
     response = client.get(
         "/" + ".env",
-        headers={"X-Forwarded-Host": "nyan.niko.sryze.cc"},
+        headers={"X-Forwarded-Host": "nyan.nikobot.cc"},
         buffered=False,
     )
     assert response.status_code == 200
@@ -174,7 +174,7 @@ def test_the_nyan_host_introduces_itself_and_streams_until_ctrl_c(monkeypatch):
     # The fun host never ends the animation on its own.
     endless = list(
         itertools.islice(
-            easter_eggs.frames("nyan", "nyan.niko.sryze.cc", decoy=False), 150
+            easter_eggs.frames("nyan", "nyan.nikobot.cc", decoy=False), 150
         )
     )
     assert len(endless) == 150
@@ -196,7 +196,7 @@ def test_the_nyan_egg_is_the_vendored_klange_animation():
 
 def test_the_decoy_animations_are_finite_and_restore_the_cursor():
     for kind in ("nyan", "rickroll"):
-        frames = list(easter_eggs.frames(kind, "db.niko.sryze.cc"))
+        frames = list(easter_eggs.frames(kind, "db.nikobot.cc"))
         if kind == "nyan":
             # clear + the twelve-frame loop for a while + the closing card
             assert len(frames) == nyancat.FRAME_COUNT + 2
@@ -205,15 +205,15 @@ def test_the_decoy_animations_are_finite_and_restore_the_cursor():
         assert all(isinstance(delay, float) for delay, _ in frames)
         assert "\x1b[?25l" in frames[0][1]
         assert "\x1b[?25h" in frames[-1][1]
-        assert "db.niko.sryze.cc" in frames[-1][1]
+        assert "db.nikobot.cc" in frames[-1][1]
 
 
 def test_the_decoys_point_at_the_fake_service_hosts():
     pairs = _dotenv_pairs(_env_body())
-    assert pairs["POSTGRES_URL"].endswith("@db.niko.sryze.cc:5432/niko_production")
-    assert pairs["REDIS_URL"].endswith("@cache.niko.sryze.cc:6379/0")
-    assert pairs["VAULT_ADDR"] == "https://vault.niko.sryze.cc"
-    assert pairs["RABBITMQ_URL"].endswith("@queue.niko.sryze.cc:5672/niko")
+    assert pairs["POSTGRES_URL"].endswith("@db.nikobot.cc:5432/niko_production")
+    assert pairs["REDIS_URL"].endswith("@cache.nikobot.cc:6379/0")
+    assert pairs["VAULT_ADDR"] == "https://vault.nikobot.cc"
+    assert pairs["RABBITMQ_URL"].endswith("@queue.nikobot.cc:5672/niko")
 
 
 def test_the_staff_addresses_are_the_public_ones():
@@ -231,10 +231,10 @@ def test_the_staff_addresses_are_the_public_ones():
 
     dump = app.test_client().get("/dump.sql").get_data(as_text=True)
     for address in (
-        "owner@niko.sryze.cc",
-        "admin@niko.sryze.cc",
-        "support@niko.sryze.cc",
-        "support-lead@niko.sryze.cc",
+        "owner@nikobot.cc",
+        "admin@nikobot.cc",
+        "support@nikobot.cc",
+        "support-lead@nikobot.cc",
     ):
         assert address in dump
 
@@ -319,7 +319,7 @@ def test_security_txt_is_machine_readable_and_points_reports_at_the_team():
     body = response.get_data(as_text=True)
     assert response.status_code == 200
     assert response.mimetype == "text/plain"
-    assert "Contact: https://niko.sryze.cc/discord" in body
+    assert "Contact: https://nikobot.cc/discord" in body
     assert "Contact: https://github.com/developer51709/Niko/security/advisories/new" in body
     assert "Expires: 2027-12-31T23:59:59.000Z" in body
     assert "Preferred-Languages: en" in body

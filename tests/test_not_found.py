@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from webapp import app, config, site_build  # noqa: E402
 from webapp.routes import public_routes  # noqa: E402
 
-SITE = "https://niko.sryze.cc"
+SITE = "https://nikobot.cc"
 
 
 @pytest.fixture
@@ -32,16 +32,16 @@ def _state(body: str) -> dict:
 
 
 def test_a_host_under_the_domain_that_serves_nothing_is_unknown(site):
-    assert site.unknown_subdomain("foo.niko.sryze.cc") is True
-    assert site.unknown_subdomain("anything.bar.niko.sryze.cc") is True
+    assert site.unknown_subdomain("foo.nikobot.cc") is True
+    assert site.unknown_subdomain("anything.bar.nikobot.cc") is True
 
 
 def test_the_hosts_the_site_serves_are_not_unknown(site):
     # The apex, its www alias and every section the site answers for.
-    assert site.unknown_subdomain("niko.sryze.cc") is False
-    assert site.unknown_subdomain("www.niko.sryze.cc") is False
-    assert site.unknown_subdomain("dash.niko.sryze.cc") is False
-    assert site.unknown_subdomain("dash.niko.sryze.cc:443") is False
+    assert site.unknown_subdomain("nikobot.cc") is False
+    assert site.unknown_subdomain("www.nikobot.cc") is False
+    assert site.unknown_subdomain("dash.nikobot.cc") is False
+    assert site.unknown_subdomain("dash.nikobot.cc:443") is False
 
 
 def test_a_host_outside_the_site_is_left_alone(site):
@@ -57,7 +57,7 @@ def test_nothing_is_unknown_without_the_switch(monkeypatch):
     monkeypatch.setattr(config, "SUBDOMAIN_ROUTING", False)
     monkeypatch.setenv("PUBLIC_URL", SITE)
 
-    assert config.unknown_subdomain("foo.niko.sryze.cc") is False
+    assert config.unknown_subdomain("foo.nikobot.cc") is False
 
 
 def test_nothing_is_unknown_without_a_configured_domain(site, monkeypatch):
@@ -65,11 +65,11 @@ def test_nothing_is_unknown_without_a_configured_domain(site, monkeypatch):
     # the site from somebody else's host, so nothing is claimed.
     monkeypatch.delenv("PUBLIC_URL", raising=False)
 
-    assert site.unknown_subdomain("foo.niko.sryze.cc") is False
+    assert site.unknown_subdomain("foo.nikobot.cc") is False
 
 
 def test_an_unused_subdomain_answers_with_the_subdomain_variant(site):
-    response = _shell(app.test_client(), "/anything", "foo.niko.sryze.cc")
+    response = _shell(app.test_client(), "/anything", "foo.nikobot.cc")
     body = response.get_data(as_text=True)
 
     # A real 404: there is no page behind this host.
@@ -83,7 +83,7 @@ def test_an_unused_subdomain_answers_with_the_subdomain_variant(site):
 
 
 def test_the_root_of_an_unused_subdomain_is_also_a_404(site):
-    response = _shell(app.test_client(), "/", "foo.niko.sryze.cc")
+    response = _shell(app.test_client(), "/", "foo.nikobot.cc")
 
     assert response.status_code == 404
     assert _state(response.get_data(as_text=True))["unknown"] is True
@@ -97,7 +97,7 @@ def test_the_404_page_can_still_load_its_own_files(site):
     assert entry, "the build on disk should name its entry script"
 
     for path in (entry, "/manifest.webmanifest", "/favicon.svg"):
-        response = client.get(path, base_url="https://foo.niko.sryze.cc")
+        response = client.get(path, base_url="https://foo.nikobot.cc")
 
         assert response.status_code == 200, path
         assert response.mimetype != "text/html", path
@@ -108,7 +108,7 @@ def test_the_404_page_can_still_load_its_favicon(site):
     # unknown-host gate has to let /bot/ through or the page previews no icon.
     with patch.object(public_routes, "_bot_avatar_url", return_value=""), \
          patch.object(public_routes, "avatar_data_url", return_value=None):
-        response = app.test_client().get("/bot/favicon.svg", base_url="https://foo.niko.sryze.cc")
+        response = app.test_client().get("/bot/favicon.svg", base_url="https://foo.nikobot.cc")
 
     assert response.status_code == 302
     assert response.headers["Location"] == "/favicon.svg"
@@ -117,14 +117,14 @@ def test_the_404_page_can_still_load_its_favicon(site):
 def test_the_api_still_answers_on_an_unused_subdomain(site):
     # Refusing the API would turn a wrong host into a broken page instead of a
     # 404 page that renders.
-    response = app.test_client().get("/api/health", base_url="https://foo.niko.sryze.cc", headers={"Accept": "application/json"})
+    response = app.test_client().get("/api/health", base_url="https://foo.nikobot.cc", headers={"Accept": "application/json"})
 
     assert response.status_code == 200
     assert response.get_json()["ok"] is True
 
 
 def test_a_used_host_leaves_unknown_paths_to_the_page_variant(site):
-    for host in ("niko.sryze.cc", "dash.niko.sryze.cc", "www.niko.sryze.cc"):
+    for host in ("nikobot.cc", "dash.nikobot.cc", "www.nikobot.cc"):
         response = _shell(app.test_client(), "/no-such-page", host)
         body = response.get_data(as_text=True)
         state = _state(body)
@@ -139,7 +139,7 @@ def test_with_the_switch_off_an_unused_subdomain_serves_the_site(monkeypatch):
     monkeypatch.setattr(config, "SUBDOMAIN_ROUTING", False)
     monkeypatch.setenv("PUBLIC_URL", SITE)
 
-    response = _shell(app.test_client(), "/no-such-page", "foo.niko.sryze.cc")
+    response = _shell(app.test_client(), "/no-such-page", "foo.nikobot.cc")
 
     assert response.status_code == 200
     assert "unknown" not in _state(response.get_data(as_text=True))

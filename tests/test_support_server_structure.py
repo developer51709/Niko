@@ -914,7 +914,7 @@ class SupportServerStructureTests(unittest.TestCase):
                 for component in ad_components
                 if isinstance(component, discord.ui.TextDisplay)
             )
-            self.assertIn("https://niko.sryze.cc/discord/partnership", partnership_ad_text)
+            self.assertIn("https://nikobot.cc/discord/partnership", partnership_ad_text)
             self.assertIn("What the card shows", partnership_ad_text)
             ad_buttons = [
                 component for component in ad_components
@@ -926,7 +926,7 @@ class SupportServerStructureTests(unittest.TestCase):
             )
             self.assertEqual(
                 [button.url for button in ad_buttons],
-                ["https://niko.sryze.cc/discord/partnership", "https://niko.sryze.cc/discord"],
+                ["https://nikobot.cc/discord/partnership", "https://nikobot.cc/discord"],
             )
             panel_registry_calls = [
                 call for call in pool.execute.await_args_list

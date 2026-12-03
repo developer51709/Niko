@@ -82,7 +82,7 @@ the same one in `docker-compose.yml`, `.pgpass`, `credentials.json` and
 `dump.sql`; the AWS key in `.env` opens `.aws/credentials`; the Discord token
 appears in `.env`, `config.js` and `CLAUDE.md`. The site's own URL and the
 shared staff addresses (`owner@`, `admin@`, `support@`, `support-lead@` on
-`niko.sryze.cc`) are real too: they are public already, the donation site is
+`nikobot.cc`) are real too: they are public already, the donation site is
 simply the public site, and a made-up address that bounces would only reveal
 that the file is fake. A mismatch between two leaked
 files is the fastest way to spot a decoy, so there are none. The `.env.backup`
@@ -109,14 +109,14 @@ the ZIP, so a scanner hammering these paths costs the deployment almost nothing.
 
 Several decoys point at hosts under the public domain that the site does not
 run: `db.`, `read.`, `cache.`, `nyan.`, `vault.` and `queue.` on
-`niko.sryze.cc`. The wildcard DNS for the site sends them here, and instead of
+`nikobot.cc`. The wildcard DNS for the site sends them here, and instead of
 the subdomain 404 a request to one is answered with a short ANSI animation in
 the caller's terminal — a nyan cat from the data stores, a rickroll from the
 secret store and the queue — followed by a card saying the host is a decoy. A
 crawler that tries the fake PostgreSQL password gets a few seconds of
 animation instead of a login prompt, and anything it writes down is noise.
 
-`nyan.niko.sryze.cc` (and `nyancat.`) is the exception: it exists only as a
+`nyan.nikobot.cc` (and `nyancat.`) is the exception: it exists only as a
 joke. It opens with the intro screen and an animated five-second countdown
 (the port's version of upstream's telnet banner, including `press Ctrl+C to
 stop`), then plays the animation until the visitor stops it. There is no
@@ -146,9 +146,9 @@ disconnects. The cursor is hidden while a frame runs and restored at the end.
 To watch one locally:
 
 ```bash
-curl -H 'X-Forwarded-Host: vault.niko.sryze.cc' http://localhost:5173/
-curl -H 'X-Forwarded-Host: nyan.niko.sryze.cc' http://localhost:5173/
-curl -H 'X-Forwarded-Host: cache.niko.sryze.cc' http://localhost:5173/
+curl -H 'X-Forwarded-Host: vault.nikobot.cc' http://localhost:5173/
+curl -H 'X-Forwarded-Host: nyan.nikobot.cc' http://localhost:5173/
+curl -H 'X-Forwarded-Host: cache.nikobot.cc' http://localhost:5173/
 ```
 
 ## Inspecting it

@@ -26,11 +26,11 @@ def test_hits_are_aggregated_and_survive_a_restart(store):
     first = security.record_hit(
         ip="198.51.100.7",
         path="/.env",
-        host="niko.sryze.cc",
+        host="nikobot.cc",
         method="GET",
         user_agent="scanner/1.0",
     )
-    security.record_hit(ip="198.51.100.7", path="/dump.sql", host="dash.niko.sryze.cc")
+    security.record_hit(ip="198.51.100.7", path="/dump.sql", host="dash.nikobot.cc")
 
     assert first["hit"]["hits"] == 1
     assert first["ban"] is None
@@ -47,7 +47,7 @@ def test_hits_are_aggregated_and_survive_a_restart(store):
     assert hit["ip"] == "198.51.100.7"
     assert hit["hits"] == 2
     assert hit["last_path"] == "/dump.sql"
-    assert hit["last_host"] == "dash.niko.sryze.cc"
+    assert hit["last_host"] == "dash.nikobot.cc"
     assert hit["banned"] is False
 
 
@@ -82,7 +82,7 @@ def test_autoban_creates_a_ban_after_the_threshold(store):
         "/dashboard",
         headers={
             "X-Forwarded-For": "8.8.8.8",
-            "X-Forwarded-Host": "dash.niko.sryze.cc",
+            "X-Forwarded-Host": "dash.nikobot.cc",
         },
     )
     assert subdomain.status_code == 403
@@ -156,7 +156,7 @@ def test_owner_api_lists_hits_and_saves_the_guard(store, monkeypatch):
     monkeypatch.setattr(honeypot_routes, "_current_staff_role", lambda: "owner")
     monkeypatch.setattr(auth, "_current_user_blacklist_entry", lambda: None)
 
-    security.record_hit(ip="8.8.4.4", path="/.env", host="niko.sryze.cc")
+    security.record_hit(ip="8.8.4.4", path="/.env", host="nikobot.cc")
     listed = client.get("/api/owner/honeypot")
     assert listed.status_code == 200
     assert listed.get_json()["hits"][0]["ip"] == "8.8.4.4"

@@ -307,7 +307,7 @@ def _draw_copy(canvas: Image.Image) -> None:
     footer_font = _orbitron(19, "Medium")
     footer_y = 650
     draw.ellipse((MARGIN_X, footer_y, MARGIN_X + 7, footer_y + 7), fill=(*SAND, 160))
-    _tracked_text(draw, (MARGIN_X + 22, footer_y - 6), "NIKO.SRYZE.CC", footer_font, (*CREAM, 150), 2.6)
+    _tracked_text(draw, (MARGIN_X + 22, footer_y - 6), "NIKOBOT.CC", footer_font, (*CREAM, 150), 2.6)
     rule_x = MARGIN_X + 270
     draw.line((rule_x, footer_y + 3, rule_x + 42, footer_y + 3), fill=(*CREAM, 70), width=2)
     _tracked_text(

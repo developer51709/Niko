@@ -20,13 +20,13 @@ from webapp import app  # noqa: E402
 DOCS = ROOT / "docs" / "discovery"
 PUBLIC = ROOT / "web" / "public" / "assets" / "discovery"
 DIST = ROOT / "src" / "website" / "dist" / "assets" / "discovery"
-CARD_URL = "https://niko.sryze.cc/assets/discovery"
+CARD_URL = "https://nikobot.cc/assets/discovery"
 
 LISTING_LINKS = (
     "https://discord.com/oauth2/authorize?client_id=1520558530472448170",
-    "https://niko.sryze.cc/dashboard",
-    "https://niko.sryze.cc/discord",
-    "https://niko.sryze.cc/docs",
+    "https://nikobot.cc/dashboard",
+    "https://nikobot.cc/discord",
+    "https://nikobot.cc/docs",
 )
 
 

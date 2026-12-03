@@ -12,9 +12,9 @@ This document contains every piece of information needed to complete Discord's
 | **Bot name** | Niko |
 | **Purpose** | Multi-feature Discord companion — AI chat, economy, leveling, moderation, music, and community tools |
 | **Audience** | General Discord communities (any server that invites the bot) |
-| **Support server** | https://niko.sryze.cc/discord — the site resolves the current invite, so this link never goes stale |
-| **Privacy Policy URL** | https://niko.sryze.cc/privacy (also `/legal privacy` in-bot and `docs/privacy-policy.md`) |
-| **Terms of Service URL** | https://niko.sryze.cc/terms (also `/legal terms` in-bot and `docs/terms-of-service.md`) |
+| **Support server** | https://nikobot.cc/discord — the site resolves the current invite, so this link never goes stale |
+| **Privacy Policy URL** | https://nikobot.cc/privacy (also `/legal privacy` in-bot and `docs/privacy-policy.md`) |
+| **Terms of Service URL** | https://nikobot.cc/terms (also `/legal terms` in-bot and `docs/terms-of-service.md`) |
 
 ---
 
@@ -135,10 +135,10 @@ in English, German, Spanish and French (EN / DE / ES / FR).
 The same documents are published on the website, and those are the URLs to submit
 with a verification or monetization application:
 
-- Privacy Policy: https://niko.sryze.cc/privacy
-- Terms of Service: https://niko.sryze.cc/terms
-- Community Policy: https://niko.sryze.cc/community
-- Support server: https://niko.sryze.cc/discord
+- Privacy Policy: https://nikobot.cc/privacy
+- Terms of Service: https://nikobot.cc/terms
+- Community Policy: https://nikobot.cc/community
+- Support server: https://nikobot.cc/discord
 
 The website pages are the source of truth for wording; `src/cogs/legal/cog.py`
 and the `docs/*.md` copies must be kept in sync with them.
@@ -186,6 +186,6 @@ and the `docs/*.md` copies must be kept in sync with them.
 - [ ] Terms of Service URL is publicly accessible
 - [ ] `/legal privacy` and `/legal terms` commands work in your test server
 - [ ] Bot description on the Discord Developer Portal accurately describes all features
-- [ ] Support server link is https://niko.sryze.cc/discord and resolves to a live invite
+- [ ] Support server link is https://nikobot.cc/discord and resolves to a live invite
 - [ ] All three privileged intents are enabled in the Developer Portal → Bot settings
 - [ ] Bot does not use message content for any purpose not listed above

@@ -3,10 +3,10 @@
 **Effective date:** <t:1794614400:F> (2026-11-14)
 **Updated by:** <@1052690741874401360>
 
-This is the repository copy of the policy published at https://niko.sryze.cc/privacy.
+This is the repository copy of the policy published at https://nikobot.cc/privacy.
 Keep both in sync, along with `/legal privacy` in `src/cogs/legal/cog.py`.
 
-Niko is a free, volunteer-run Discord bot. It is not a company, a registered business, a partnership, or any other legal entity: it is maintained by individuals in their personal capacity, in their own time. "Official instances" means the bot invited from https://niko.sryze.cc and everything served from that domain, including the dashboard, public leaderboards, support server, and web forms.
+Niko is a free, volunteer-run Discord bot. It is not a company, a registered business, a partnership, or any other legal entity: it is maintained by individuals in their personal capacity, in their own time. "Official instances" means the bot invited from https://nikobot.cc and everything served from that domain, including the dashboard, public leaderboards, support server, and web forms.
 
 **1. Which instances this policy covers**
 
@@ -15,7 +15,7 @@ This policy describes how the official public Niko instances handle data. It doe
 - **Official public instances.** All user data for these instances — account and server settings, economy and leveling records, AI memory, moderation and safety records, payment references, staff mail, and the anonymous usage counters — is stored in a **private MongoDB database** that we control. That database is not publicly reachable, is not shared with other bots or services, and is readable only with credentials held by the maintainers who operate Niko.
 - **Private, beta, and self-hosted instances.** Niko's source is public, so anyone can run their own copy. Those deployments may use the **deprecated SQLite storage method** instead of MongoDB, may store data in JSON files or a different database, and may keep it on hardware we have never seen.
 - **Self-hosted instances are outside our control.** We do not operate, host, administer, or have access to them, and we cannot read, export, correct, or delete anything they hold. We therefore **cannot handle data-removal requests, access requests, safety reports, or support requests about self-hosted, private, or beta instances**. Whoever runs such an instance is a separate controller: they decide what is collected, how long it is kept, how it is secured, and who can see it, and they are responsible for answering your requests and for their own legal obligations. Send any request about one of those instances to its operator, not to us.
-- **How to tell which one you are using.** If the bot's profile, help command, or website links to niko.sryze.cc, you are on an official instance. If it points somewhere else, or was started by someone you know, treat its operator as the responsible party.
+- **How to tell which one you are using.** If the bot's profile, help command, or website links to nikobot.cc, you are on an official instance. If it points somewhere else, or was started by someone you know, treat its operator as the responsible party.
 
 **2. What we collect**
 
@@ -103,9 +103,9 @@ Subject to the preserved records described above, and to the law where you live,
 
 **9. Data removal requests**
 
-You may request deletion of your account data or of a server you own through the data removal form: https://niko.sryze.cc/data-removal. You must sign in with Discord so ownership can be confirmed. A server request remains available after Niko is removed if you were the owner at the time. Every request is reviewed before deletion runs, so that a request cannot be used to erase a safety record or escape a restriction, and requests are retained as a compliance audit record.
+You may request deletion of your account data or of a server you own through the data removal form: https://nikobot.cc/data-removal. You must sign in with Discord so ownership can be confirmed. A server request remains available after Niko is removed if you were the owner at the time. Every request is reviewed before deletion runs, so that a request cannot be used to erase a safety record or escape a restriction, and requests are retained as a compliance audit record.
 
-If a law requires deletion or release of a preserved safety record, send a formal legal request by email to the bot owner at owner@niko.sryze.cc. It must include a court record or a signed legal document and the contact details of an official legal representative so authenticity can be verified. These matters are handled personally and confidentially. Submitting an ordinary request does not override this process.
+If a law requires deletion or release of a preserved safety record, send a formal legal request by email to the bot owner at owner@nikobot.cc. It must include a court record or a signed legal document and the contact details of an official legal representative so authenticity can be verified. These matters are handled personally and confidentially. Submitting an ordinary request does not override this process.
 
 **10. Third-party services**
 
@@ -132,4 +132,4 @@ Niko is not directed at children. Discord requires users to be at least 13 years
 
 Material changes — a new provider, a new category of data, or a shorter or longer retention period — will be announced in the support server and reflected on this page, and the effective date at the top moves. Continued use of Niko after a change constitutes acceptance.
 
--# Questions? Join the support server: https://niko.sryze.cc/discord · Formal legal requests: owner@niko.sryze.cc
+-# Questions? Join the support server: https://nikobot.cc/discord · Formal legal requests: owner@nikobot.cc

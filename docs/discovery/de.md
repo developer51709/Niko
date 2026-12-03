@@ -1,4 +1,4 @@
-![Niko — der warmherzige, fähige Discord-Begleiter für Communities, denen ihre Atmosphäre wichtig ist](https://niko.sryze.cc/assets/discovery/de.png)
+![Niko — der warmherzige, fähige Discord-Begleiter für Communities, denen ihre Atmosphäre wichtig ist](https://nikobot.cc/assets/discovery/de.png)
 
 **Niko ist der warmherzige, fähige Discord-Begleiter für Communities, denen ihre Atmosphäre wichtig ist.** Moderation, Musik, Fortschritt, Tickets, Social-Feeds und KI in einem einzigen aufgeräumten Bot — mit einem Web-Dashboard, das zeigt, was in deinem Server wirklich passiert.
 
@@ -27,6 +27,6 @@ Melde dich mit Discord an, um Einstellungen zu verwalten, Aktivität und Moderat
 Jeder Befehl, jedes Panel und jede Hilfe-Karte gibt es auf Deutsch, Englisch, Spanisch und Französisch — immer in der Sprache, die das Mitglied gewählt hat.
 
 - **Niko hinzufügen:** https://discord.com/oauth2/authorize?client_id=1520558530472448170
-- **Dashboard:** https://niko.sryze.cc/dashboard
-- **Support-Server:** https://niko.sryze.cc/discord
-- **Dokumentation:** https://niko.sryze.cc/docs
+- **Dashboard:** https://nikobot.cc/dashboard
+- **Support-Server:** https://nikobot.cc/discord
+- **Dokumentation:** https://nikobot.cc/docs

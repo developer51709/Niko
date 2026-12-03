@@ -1,4 +1,4 @@
-![Niko — the warm, capable Discord companion for communities that care](https://niko.sryze.cc/assets/discovery/en.png)
+![Niko — the warm, capable Discord companion for communities that care](https://nikobot.cc/assets/discovery/en.png)
 
 **Niko is the warm, capable Discord companion for communities that care.** Moderation, music, progression, tickets, social feeds, and AI live in one polished bot, backed by a web dashboard that shows what is really happening in your server.
 
@@ -27,6 +27,6 @@ Sign in with Discord to manage settings, review activity and moderation insights
 Every command, panel, and help card ships in English, German, Spanish, and French, and follows the language each member picks.
 
 - **Add Niko:** https://discord.com/oauth2/authorize?client_id=1520558530472448170
-- **Dashboard:** https://niko.sryze.cc/dashboard
-- **Support server:** https://niko.sryze.cc/discord
-- **Documentation:** https://niko.sryze.cc/docs
+- **Dashboard:** https://nikobot.cc/dashboard
+- **Support server:** https://nikobot.cc/discord
+- **Documentation:** https://nikobot.cc/docs

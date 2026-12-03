@@ -59,13 +59,13 @@ _OVERRIDES: dict[str, dict[str, str]] = {
     },
     "preview": {
         "DEVELOPMENT": "true",
-        "PUBLIC_URL": "https://preview.niko.sryze.cc",
+        "PUBLIC_URL": "https://preview.nikobot.cc",
         "MONGODB_DATABASE": "niko_preview",
         "MONGODB_URL": "mongodb+srv://niko_admin:preview-shared@cluster0.k7x2m.mongodb.net/niko_preview",
     },
     "staging": {
-        "PUBLIC_URL": "https://staging.niko.sryze.cc",
-        "DISCORD_REDIRECT_URI": "https://staging.niko.sryze.cc/auth/callback",
+        "PUBLIC_URL": "https://staging.nikobot.cc",
+        "DISCORD_REDIRECT_URI": "https://staging.nikobot.cc/auth/callback",
         "MONGODB_DATABASE": "niko_staging",
         "PRODUCTION_INSTANCE_URL": "https://niko-staging-01.niko-internal.example:8443",
     },

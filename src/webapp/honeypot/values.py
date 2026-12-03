@@ -43,17 +43,17 @@ _BASE64 = _ALNUM + "+/"
 #: because they are already public and a wrong value there would give the game
 #: away for no benefit.
 INTERNAL_DOMAIN = "niko-internal.example"
-PUBLIC_URL = "https://niko.sryze.cc"
-SUPPORT_URL = "https://niko.sryze.cc/discord"
+PUBLIC_URL = "https://nikobot.cc"
+SUPPORT_URL = "https://nikobot.cc/discord"
 
 #: The shared staff addresses, which are public on the site (see
 #: ``webapp.staff_email``). Decoys use these instead of inventing mailboxes on
 #: a made-up domain: they are already known, and a real-looking address that
 #: bounces is a hint that the file is fake.
-OWNER_EMAIL = "owner@niko.sryze.cc"
-ADMIN_EMAIL = "admin@niko.sryze.cc"
-SUPPORT_EMAIL = "support@niko.sryze.cc"
-SUPPORT_LEAD_EMAIL = "support-lead@niko.sryze.cc"
+OWNER_EMAIL = "owner@nikobot.cc"
+ADMIN_EMAIL = "admin@nikobot.cc"
+SUPPORT_EMAIL = "support@nikobot.cc"
+SUPPORT_LEAD_EMAIL = "support-lead@nikobot.cc"
 
 
 def _stream(label: str) -> random.Random:
@@ -131,8 +131,8 @@ def _values() -> dict[str, str]:
     # The service hosts are subdomains of the real site. None of them runs a
     # service: following a fake connection string there plays an easter egg
     # (see ``easter_eggs.py``) instead of reaching a login prompt.
-    pg_host = "db.niko.sryze.cc"
-    redis_host = "cache.niko.sryze.cc"
+    pg_host = "db.nikobot.cc"
+    redis_host = "cache.nikobot.cc"
     return {
         # ── Discord and the bot itself ──────────────────────────────────────
         "discord_id": discord_id,
@@ -175,12 +175,12 @@ def _values() -> dict[str, str]:
         "redis_password": redis_password,
         "redis_url": f"redis://:{redis_password}@{redis_host}:6379/0",
         # ── Internal services behind the same domain ────────────────────────
-        "vault_addr": "https://vault.niko.sryze.cc",
+        "vault_addr": "https://vault.nikobot.cc",
         "queue_password": queue_password,
         "queue_url": (
-            f"amqp://niko:{queue_password}@queue.niko.sryze.cc:5672/niko"
+            f"amqp://niko:{queue_password}@queue.nikobot.cc:5672/niko"
         ),
-        "queue_http": "https://queue.niko.sryze.cc",
+        "queue_http": "https://queue.nikobot.cc",
         # ── Third-party services ────────────────────────────────────────────
         "aws_key": aws_key,
         "aws_secret": aws_secret,
@@ -205,7 +205,7 @@ def _values() -> dict[str, str]:
         "mailgun_key": "key-" + hex_id(rng, 32),
         "mailgun_signing": hex_id(rng, 32),
         "smtp_host": "smtp.mailgun.org",
-        "smtp_user": "postmaster@niko.sryze.cc",
+        "smtp_user": "postmaster@nikobot.cc",
         "smtp_password": text(rng, 18),
         "openai_key": "sk-proj-" + text(rng, 148, _URLSAFE),
         "anthropic_key": "sk-ant-api03-" + text(rng, 93, _URLSAFE),

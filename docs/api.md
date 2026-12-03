@@ -231,8 +231,8 @@ and opens a modal. A developer can submit **one appeal per suspension**. The
 owner reviews it in the Developer portal, and both decisions send a follow-up
 DM. An approval lifts the suspension and restores portal access, but the
 revoked keys stay revoked. The approval DM links to
-`https://niko.sryze.cc/developers/rate-limits`,
-`https://niko.sryze.cc/developers/policies`, and Discord's rate-limit
+`https://nikobot.cc/developers/rate-limits`,
+`https://nikobot.cc/developers/policies`, and Discord's rate-limit
 documentation.
 
 ### Developer portal

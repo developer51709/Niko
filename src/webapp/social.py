@@ -197,7 +197,7 @@ def _staff_embed_context(profile_key: str) -> dict | None:
     links = [link for link in (member.get("public_links") or []) if isinstance(link, dict) and link.get("url")]
     if links:
         label = "link" if len(links) == 1 else "links"
-        lines.append(f"-# {len(links)} public {label} · niko.sryze.cc/team")
+        lines.append(f"-# {len(links)} public {label} · nikobot.cc/team")
     return {
         "kind": "staff",
         "template": "/team",

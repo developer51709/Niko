@@ -20,7 +20,7 @@ def subdomains(monkeypatch):
     return config
 
 
-def _shell(client, path: str, base_url: str = "https://dash.niko.sryze.cc"):
+def _shell(client, path: str, base_url: str = "https://dash.nikobot.cc"):
     return client.get(path, base_url=base_url, headers={"Accept": "text/html"})
 
 
@@ -80,28 +80,28 @@ def test_no_dashboard_link_is_written_against_the_apex():
 
 def test_the_switch_is_off_unless_it_is_set(monkeypatch):
     monkeypatch.setattr(config, "SUBDOMAIN_ROUTING", False)
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
 
-    assert config.subdomain_prefix("dash.niko.sryze.cc") == ""
+    assert config.subdomain_prefix("dash.nikobot.cc") == ""
     # Nothing is shared across hosts while the feature is off.
     assert config.session_cookie_domain() == ""
 
 
 def test_the_dashboard_label_maps_to_the_dashboard_path(subdomains):
-    assert subdomains.subdomain_prefix("dash.niko.sryze.cc") == "/dashboard"
+    assert subdomains.subdomain_prefix("dash.nikobot.cc") == "/dashboard"
 
 
 def test_only_the_first_label_selects_a_section(subdomains):
     # A wildcard certificate and one DNS record cover every deployment host.
-    assert subdomains.subdomain_prefix("dash.staging.niko.sryze.cc") == "/dashboard"
-    assert subdomains.subdomain_prefix("DASH.niko.sryze.cc:443") == "/dashboard"
+    assert subdomains.subdomain_prefix("dash.staging.nikobot.cc") == "/dashboard"
+    assert subdomains.subdomain_prefix("DASH.nikobot.cc:443") == "/dashboard"
 
 
 def test_the_apex_and_unknown_hosts_keep_the_normal_site(subdomains):
-    assert subdomains.subdomain_prefix("niko.sryze.cc") == ""
-    assert subdomains.subdomain_prefix("www.niko.sryze.cc") == ""
+    assert subdomains.subdomain_prefix("nikobot.cc") == ""
+    assert subdomains.subdomain_prefix("www.nikobot.cc") == ""
     assert subdomains.subdomain_prefix("localhost:5000") == ""
-    assert subdomains.subdomain_prefix("beta.niko.sryze.cc") == ""
+    assert subdomains.subdomain_prefix("beta.nikobot.cc") == ""
     assert subdomains.subdomain_prefix(None) == ""
 
 
@@ -114,7 +114,7 @@ def test_a_section_host_tells_the_shell_which_path_it_stands_in_for(subdomains):
     assert '"prefix": "/dashboard"' in body
     # Metadata describes the dashboard page, not the home page, and points at
     # the apex form of the same page.
-    assert "https://niko.sryze.cc/dashboard/staff" in body
+    assert "https://nikobot.cc/dashboard/staff" in body
 
 
 def test_a_proxied_section_host_is_read_from_the_forwarded_name(subdomains):
@@ -123,14 +123,14 @@ def test_a_proxied_section_host_is_read_from_the_forwarded_name(subdomains):
     response = app.test_client().get(
         "/staff",
         base_url="http://127.0.0.1:5000",
-        headers={"Accept": "text/html", "X-Forwarded-Host": "dash.niko.sryze.cc"},
+        headers={"Accept": "text/html", "X-Forwarded-Host": "dash.nikobot.cc"},
     )
 
     assert '"prefix": "/dashboard"' in response.get_data(as_text=True)
 
 
 def test_the_apex_shell_carries_no_prefix(subdomains):
-    response = _shell(app.test_client(), "/staff", base_url="https://niko.sryze.cc")
+    response = _shell(app.test_client(), "/staff", base_url="https://nikobot.cc")
     body = response.get_data(as_text=True)
 
     assert response.status_code == 200
@@ -143,28 +143,28 @@ def test_the_apex_shell_carries_no_prefix(subdomains):
 def test_the_long_form_on_a_section_host_lands_on_the_short_one(subdomains):
     client = app.test_client()
 
-    response = client.get("/dashboard/staff", base_url="https://dash.niko.sryze.cc")
+    response = client.get("/dashboard/staff", base_url="https://dash.nikobot.cc")
     assert response.status_code == 301
     assert response.headers["Location"] == "/staff"
 
     # The dashboard root is the subdomain's own root.
-    response = client.get("/dashboard", base_url="https://dash.niko.sryze.cc")
+    response = client.get("/dashboard", base_url="https://dash.nikobot.cc")
     assert response.status_code == 301
     assert response.headers["Location"] == "/"
 
     # A query string survives the hop.
-    response = client.get("/dashboard/staff?tab=email", base_url="https://dash.niko.sryze.cc")
+    response = client.get("/dashboard/staff?tab=email", base_url="https://dash.nikobot.cc")
     assert response.headers["Location"] == "/staff?tab=email"
 
 
 def test_the_long_form_on_the_apex_is_not_redirected(subdomains):
-    response = app.test_client().get("/dashboard/staff", base_url="https://niko.sryze.cc")
+    response = app.test_client().get("/dashboard/staff", base_url="https://nikobot.cc")
 
     assert response.status_code == 200
 
 
 def test_the_api_is_served_unchanged_on_a_section_host(subdomains):
-    response = app.test_client().get("/api/health", base_url="https://dash.niko.sryze.cc")
+    response = app.test_client().get("/api/health", base_url="https://dash.nikobot.cc")
 
     # Nothing under /api/ is a page, so no host may rewrite or redirect it.
     assert response.status_code == 200
@@ -172,11 +172,11 @@ def test_the_api_is_served_unchanged_on_a_section_host(subdomains):
 
 
 def test_the_canonical_origin_decides_the_shared_domain(subdomains, monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc/")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc/")
 
     # The cookie belongs to the whole domain so both the apex and `dash.` see
     # the same session.
-    assert subdomains.session_cookie_domain() == ".niko.sryze.cc"
+    assert subdomains.session_cookie_domain() == ".nikobot.cc"
 
 
 @pytest.mark.parametrize("public_url", ["", "https://localhost:5000", "http://127.0.0.1:5000"])
@@ -187,11 +187,11 @@ def test_a_host_without_a_domain_shares_nothing(subdomains, monkeypatch, public_
 
 
 def test_a_section_host_carries_the_shared_cookie(subdomains, monkeypatch):
-    monkeypatch.setitem(app.config, "SESSION_COOKIE_DOMAIN", ".niko.sryze.cc")
+    monkeypatch.setitem(app.config, "SESSION_COOKIE_DOMAIN", ".nikobot.cc")
 
     response = app.test_client().get(
         "/auth/logout",
-        base_url="https://dash.niko.sryze.cc",
+        base_url="https://dash.nikobot.cc",
         headers={"Accept": "text/html"},
     )
 
@@ -201,13 +201,13 @@ def test_a_section_host_carries_the_shared_cookie(subdomains, monkeypatch):
     # writes it without the leading dot that ``.domain`` implies.
     written = [header for header in cookies if header.startswith(f"{app.config['SESSION_COOKIE_NAME']}=")]
     assert written
-    assert all("Domain=niko.sryze.cc" in header for header in written)
+    assert all("Domain=nikobot.cc" in header for header in written)
 
 
 def test_every_section_is_known_by_the_origin_that_serves_it(subdomains, monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc/")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc/")
 
-    assert subdomains.section_origins() == {"/dashboard": "https://dash.niko.sryze.cc"}
+    assert subdomains.section_origins() == {"/dashboard": "https://dash.nikobot.cc"}
 
 
 @pytest.mark.parametrize("public_url", ["", "not-a-url"])
@@ -225,20 +225,20 @@ def test_a_port_on_the_site_survives_the_section_origin(subdomains, monkeypatch)
 
 
 def test_the_apex_shell_says_where_the_dashboard_lives(subdomains, monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
 
-    body = _shell(app.test_client(), "/", base_url="https://niko.sryze.cc").get_data(as_text=True)
+    body = _shell(app.test_client(), "/", base_url="https://nikobot.cc").get_data(as_text=True)
 
     # The apex keeps its own paths, but its dashboard link has to reach the
     # section host, or it would land on the long form.
-    assert '"sections": {"/dashboard": "https://dash.niko.sryze.cc"}' in body
+    assert '"sections": {"/dashboard": "https://dash.nikobot.cc"}' in body
 
 
 def test_the_shell_names_no_sections_without_the_switch(monkeypatch):
     monkeypatch.setattr(config, "SUBDOMAIN_ROUTING", False)
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
 
-    body = _shell(app.test_client(), "/", base_url="https://niko.sryze.cc").get_data(as_text=True)
+    body = _shell(app.test_client(), "/", base_url="https://nikobot.cc").get_data(as_text=True)
 
     assert '"sections"' not in body
 
@@ -250,7 +250,7 @@ def _redirect_uri_param(response) -> str:
 
 
 def test_a_section_host_signs_in_through_the_sites_own_callback(subdomains, monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
     # The deployment's own registered callback and the development fallback are
     # both unset here, so this is the address the server works out itself.
@@ -261,54 +261,54 @@ def test_a_section_host_signs_in_through_the_sites_own_callback(subdomains, monk
     # Discord refuses a redirect_uri it has not been given, and `dash.` is not
     # one of them: the sign-in has to name the site's one callback even when it
     # starts on a section host.
-    shared = _redirect_uri_param(client.get("/auth/login?next=/staff", base_url="https://dash.niko.sryze.cc"))
-    apex = _redirect_uri_param(client.get("/auth/login?next=/dashboard/staff", base_url="https://niko.sryze.cc"))
+    shared = _redirect_uri_param(client.get("/auth/login?next=/staff", base_url="https://dash.nikobot.cc"))
+    apex = _redirect_uri_param(client.get("/auth/login?next=/dashboard/staff", base_url="https://nikobot.cc"))
 
-    assert shared == "https://niko.sryze.cc/auth/callback"
-    assert apex == "https://niko.sryze.cc/auth/callback"
+    assert shared == "https://nikobot.cc/auth/callback"
+    assert apex == "https://nikobot.cc/auth/callback"
 
 
 def test_the_callback_stays_with_the_request_host_without_the_switch(monkeypatch):
     monkeypatch.setattr(config, "SUBDOMAIN_ROUTING", False)
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
     monkeypatch.delenv("DISCORD_REDIRECT_URI", raising=False)
     monkeypatch.delenv("REPLIT_DEV_DOMAIN", raising=False)
 
-    response = app.test_client().get("/auth/login", base_url="https://dash.niko.sryze.cc")
+    response = app.test_client().get("/auth/login", base_url="https://dash.nikobot.cc")
 
     # Nothing is routed, so the callback a host asks for is its own — which is
     # what a deployment without sections has always registered.
-    assert _redirect_uri_param(response) == "https://dash.niko.sryze.cc/auth/callback"
+    assert _redirect_uri_param(response) == "https://dash.nikobot.cc/auth/callback"
 
 
 def test_a_configured_callback_wins_over_everything(subdomains, monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
-    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://niko.sryze.cc/auth/callback")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://nikobot.cc/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
 
-    response = app.test_client().get("/auth/login", base_url="https://dash.niko.sryze.cc")
+    response = app.test_client().get("/auth/login", base_url="https://dash.nikobot.cc")
 
     # A deployment that registered its own address keeps it, sections or not.
-    assert _redirect_uri_param(response) == "https://niko.sryze.cc/auth/callback"
+    assert _redirect_uri_param(response) == "https://nikobot.cc/auth/callback"
 
 
 @pytest.mark.parametrize("host, path, expected", [
-    ("dash.niko.sryze.cc", "/staff", "/dashboard/staff"),
-    ("dash.niko.sryze.cc", "/", "/dashboard"),
-    ("dash.niko.sryze.cc", "/dashboard/staff", "/dashboard/staff"),
-    ("dash.niko.sryze.cc", "/staff?tab=email", "/dashboard/staff?tab=email"),
-    ("dash.niko.sryze.cc", "/dashboardx", "/dashboard/dashboardx"),
-    ("niko.sryze.cc", "/dashboard/staff", "/dashboard/staff"),
-    ("niko.sryze.cc", "/", "/"),
+    ("dash.nikobot.cc", "/staff", "/dashboard/staff"),
+    ("dash.nikobot.cc", "/", "/dashboard"),
+    ("dash.nikobot.cc", "/dashboard/staff", "/dashboard/staff"),
+    ("dash.nikobot.cc", "/staff?tab=email", "/dashboard/staff?tab=email"),
+    ("dash.nikobot.cc", "/dashboardx", "/dashboard/dashboardx"),
+    ("nikobot.cc", "/dashboard/staff", "/dashboard/staff"),
+    ("nikobot.cc", "/", "/"),
 ])
 def test_a_short_path_is_remembered_in_its_apex_form(subdomains, host, path, expected):
     assert config.apex_path(host, path) == expected
 
 
 def test_a_sign_in_on_another_site_continues_where_the_callback_lands(subdomains, monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
-    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://niko.sryze.cc/auth/callback")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://nikobot.cc/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
 
     # A preview host and the site are different sites: the state cookie set on
@@ -317,31 +317,31 @@ def test_a_sign_in_on_another_site_continues_where_the_callback_lands(subdomains
     response = app.test_client().get("/auth/login?next=/dashboard", base_url="https://preview.e2b.app")
 
     assert response.status_code == 302
-    assert response.headers["Location"] == "https://niko.sryze.cc/auth/login?next=%2Fdashboard"
+    assert response.headers["Location"] == "https://nikobot.cc/auth/login?next=%2Fdashboard"
 
 
 def test_a_callback_on_another_address_is_not_followed(subdomains, monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
     monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://staging.example.test/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
 
     # A callback that is not the site cannot be followed: sending the visitor
     # there would leave this site for one that may not even exist. The attempt
     # goes ahead and the callback reports both addresses when it fails.
-    response = app.test_client().get("/auth/login", base_url="https://niko.sryze.cc")
+    response = app.test_client().get("/auth/login", base_url="https://nikobot.cc")
 
     assert _redirect_uri_param(response) == "https://staging.example.test/auth/callback"
 
 
 def test_a_section_host_signs_in_without_leaving_the_site(subdomains, monkeypatch):
-    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://niko.sryze.cc/auth/callback")
+    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://nikobot.cc/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
 
     # `dash.` and the apex share the site's cookies, so there is nothing to hop
     # over: the button goes straight to Discord.
-    response = app.test_client().get("/auth/login?next=/staff", base_url="https://dash.niko.sryze.cc")
+    response = app.test_client().get("/auth/login?next=/staff", base_url="https://dash.nikobot.cc")
 
-    assert _redirect_uri_param(response) == "https://niko.sryze.cc/auth/callback"
+    assert _redirect_uri_param(response) == "https://nikobot.cc/auth/callback"
 
 
 @pytest.mark.parametrize("client, hostname", [
@@ -353,44 +353,44 @@ def test_a_section_host_signs_in_without_leaving_the_site(subdomains, monkeypatc
 ])
 def test_a_sign_in_can_choose_the_discord_build(monkeypatch, client, hostname):
     """Canary and PTB keep their own sessions, so a second account can sign in."""
-    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://niko.sryze.cc/auth/callback")
+    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://nikobot.cc/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
 
     query = f"&client={client}" if client else ""
-    response = app.test_client().get(f"/auth/login?next=/dashboard{query}", base_url="https://niko.sryze.cc")
+    response = app.test_client().get(f"/auth/login?next=/dashboard{query}", base_url="https://nikobot.cc")
     location = response.headers["Location"]
 
     # Only the host changes: the client id, callback and state are the same
     # request either way, so Discord still checks the registered callback.
     assert location.startswith(f"https://{hostname}/oauth2/authorize?")
     params = parse_qs(urlparse(location).query)
-    assert params["redirect_uri"][0] == "https://niko.sryze.cc/auth/callback"
+    assert params["redirect_uri"][0] == "https://nikobot.cc/auth/callback"
     assert params["response_type"] == ["code"]
     assert params["state"]
 
 
 def test_a_resent_sign_in_keeps_the_chosen_build(subdomains, monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
-    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://niko.sryze.cc/auth/callback")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://nikobot.cc/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
 
     # A preview host hands the sign-in to the site that receives the callback;
     # the build has to travel with it or the second leg would land on stable.
     response = app.test_client().get("/auth/login?next=/dashboard&client=canary", base_url="https://preview.e2b.app")
 
-    assert response.headers["Location"] == "https://niko.sryze.cc/auth/login?next=%2Fdashboard&client=canary"
+    assert response.headers["Location"] == "https://nikobot.cc/auth/login?next=%2Fdashboard&client=canary"
 
 
 def _state_param(response) -> str:
     return parse_qs(urlparse(response.headers["Location"]).query).get("state", [""])[0]
 
 
-def _start_sign_in(monkeypatch, path: str = "/dashboard/staff", host: str = "dash.niko.sryze.cc") -> str:
+def _start_sign_in(monkeypatch, path: str = "/dashboard/staff", host: str = "dash.nikobot.cc") -> str:
     """Run ``/auth/login`` the way a section host does and return its state."""
     from types import SimpleNamespace
     from webapp.routes import auth_routes
 
-    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://niko.sryze.cc/auth/callback")
+    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://nikobot.cc/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
     # The callback would otherwise call Discord; an unusable code is enough to
     # prove the state was accepted, because the session check comes first.
@@ -401,21 +401,21 @@ def _start_sign_in(monkeypatch, path: str = "/dashboard/staff", host: str = "das
 
 
 def test_a_callback_without_a_state_says_so(subdomains):
-    response = app.test_client().get("/auth/callback?code=x", base_url="https://niko.sryze.cc")
+    response = app.test_client().get("/auth/callback?code=x", base_url="https://nikobot.cc")
 
     location = response.headers["Location"]
     # A callback opened directly is a different failure from a stale link, and
     # saying which one it was is what makes it diagnosable.
     assert "error=no_state" in location
-    assert "to=niko.sryze.cc" in location
+    assert "to=nikobot.cc" in location
 
 
 def test_a_tampered_state_is_reported_as_a_stale_link(subdomains):
-    response = app.test_client().get("/auth/callback?state=abc.def&code=x", base_url="https://niko.sryze.cc")
+    response = app.test_client().get("/auth/callback?state=abc.def&code=x", base_url="https://nikobot.cc")
 
     location = response.headers["Location"]
     assert "error=invalid_state" in location
-    assert "to=niko.sryze.cc" in location
+    assert "to=nikobot.cc" in location
 
 
 def test_an_expired_state_is_rejected(subdomains, monkeypatch):
@@ -424,7 +424,7 @@ def test_an_expired_state_is_rejected(subdomains, monkeypatch):
     state = _start_sign_in(monkeypatch)
     monkeypatch.setattr(auth_routes, "_OAUTH_STATE_MAX_AGE", -1)
 
-    response = app.test_client().get(f"/auth/callback?state={state}&code=x", base_url="https://niko.sryze.cc")
+    response = app.test_client().get(f"/auth/callback?state={state}&code=x", base_url="https://nikobot.cc")
 
     assert "error=invalid_state" in response.headers["Location"]
 
@@ -434,7 +434,7 @@ def test_the_state_alone_verifies_the_sign_in(subdomains, monkeypatch):
 
     # A client that has never seen this site: no cookies at all. The signature in
     # the state is the whole check, so the sign-in still gets past it.
-    response = app.test_client().get(f"/auth/callback?state={state}&code=x", base_url="https://niko.sryze.cc")
+    response = app.test_client().get(f"/auth/callback?state={state}&code=x", base_url="https://nikobot.cc")
 
     location = response.headers["Location"]
     assert "error=no_state" not in location
@@ -450,7 +450,7 @@ def test_a_stale_duplicate_session_cookie_does_not_block_the_sign_in(subdomains,
     # an expired link. Nothing reads that cookie any more; this is the guard.
     response = app.test_client().get(
         f"/auth/callback?state={state}&code=x",
-        base_url="https://niko.sryze.cc",
+        base_url="https://nikobot.cc",
         headers={"Cookie": "session=stale-host-only; session=stale-domain"},
     )
 
@@ -464,8 +464,8 @@ def test_a_sign_in_that_completes_lands_on_the_section_host(subdomains, monkeypa
     from types import SimpleNamespace
     from webapp.routes import auth_routes
 
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
-    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://niko.sryze.cc/auth/callback")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://nikobot.cc/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
     monkeypatch.setattr(
         auth_routes,
@@ -478,29 +478,29 @@ def test_a_sign_in_that_completes_lands_on_the_section_host(subdomains, monkeypa
     monkeypatch.setattr(auth_routes, "discord_get", lambda path, token: {"id": "42", "username": "tester"})
 
     client = app.test_client()
-    state = _state_param(client.get("/auth/login?next=/dashboard/staff", base_url="https://dash.niko.sryze.cc"))
-    done = client.get(f"/auth/callback?state={state}&code=abc", base_url="https://niko.sryze.cc")
+    state = _state_param(client.get("/auth/login?next=/dashboard/staff", base_url="https://dash.nikobot.cc"))
+    done = client.get(f"/auth/callback?state={state}&code=abc", base_url="https://nikobot.cc")
 
     # The whole round trip, exactly as production runs it: sign in on ``dash.``,
     # come back to the callback, and land signed in on the section host.
-    assert done.headers["Location"] == "https://dash.niko.sryze.cc/staff"
+    assert done.headers["Location"] == "https://dash.nikobot.cc/staff"
 
 
 def test_a_finished_sign_in_returns_to_the_section_host(subdomains, monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
     from webapp.routes import auth_routes
 
-    state = auth_routes._encode_oauth_state("/dashboard/staff", "/dashboard", "dash.niko.sryze.cc")
+    state = auth_routes._encode_oauth_state("/dashboard/staff", "/dashboard", "dash.nikobot.cc")
     sign_in = auth_routes._decode_oauth_state(state)
 
-    assert auth_routes._oauth_destination(sign_in["r"], sign_in["n"]) == "https://dash.niko.sryze.cc/staff"
+    assert auth_routes._oauth_destination(sign_in["r"], sign_in["n"]) == "https://dash.nikobot.cc/staff"
 
 
 def test_an_apex_sign_in_stays_on_the_apex(subdomains, monkeypatch):
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
     from webapp.routes import auth_routes
 
-    state = auth_routes._encode_oauth_state("/dashboard/staff", "", "niko.sryze.cc")
+    state = auth_routes._encode_oauth_state("/dashboard/staff", "", "nikobot.cc")
     sign_in = auth_routes._decode_oauth_state(state)
 
     assert auth_routes._oauth_destination(sign_in["r"], sign_in["n"]) == "/dashboard/staff"
@@ -508,9 +508,9 @@ def test_an_apex_sign_in_stays_on_the_apex(subdomains, monkeypatch):
 
 def test_the_helpers_are_inert_without_the_switch(monkeypatch):
     monkeypatch.setattr(config, "SUBDOMAIN_ROUTING", False)
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
 
-    response = app.test_client().get("/dashboard/staff", base_url="https://dash.niko.sryze.cc")
+    response = app.test_client().get("/dashboard/staff", base_url="https://dash.nikobot.cc")
 
     # With the feature off a ``dash.`` host is just another host for the site.
     assert response.status_code == 200

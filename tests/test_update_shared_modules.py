@@ -131,7 +131,7 @@ class SharedModuleApplyTests(unittest.TestCase):
                 "webapp": {"src/webapp/x.py": "b" * 40},
             })
             bodies = {
-                "src/config/links.py": b"SITE = 'https://niko.sryze.cc'\n",
+                "src/config/links.py": b"SITE = 'https://nikobot.cc'\n",
                 "src/webapp/x.py": b"NEW = 2\n",
             }
             order: list[str] = []
@@ -154,7 +154,7 @@ class SharedModuleApplyTests(unittest.TestCase):
         # links.py is applied first even though the owner only selected webapp,
         # and the strategy reports a replacement rather than a new module.
         self.assertEqual(order, ["src/config/links.py", "src/webapp/x.py"])
-        self.assertEqual(links, "SITE = 'https://niko.sryze.cc'\n")
+        self.assertEqual(links, "SITE = 'https://nikobot.cc'\n")
         self.assertEqual(result["areas"]["support"]["strategy"], "updated shared modules")
 
     def test_a_deployment_that_has_every_config_keeps_support_out_of_the_run(self):

@@ -223,8 +223,8 @@ def test_an_unreachable_bot_child_is_reported_as_an_unreachable_discord(run_toke
 
 def test_a_sign_in_completes_in_a_process_with_no_bot(monkeypatch):
     """The OAuth callback is what was failing in production: it must relay."""
-    monkeypatch.setenv("PUBLIC_URL", "https://niko.sryze.cc")
-    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://niko.sryze.cc/auth/callback")
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+    monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://nikobot.cc/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
     monkeypatch.setattr(runtime, "_discord_bot", None)
 
@@ -242,13 +242,13 @@ def test_a_sign_in_completes_in_a_process_with_no_bot(monkeypatch):
     monkeypatch.setattr(discord_api, "_relay_discord_request", fake_relay)
 
     with app.test_client() as client:
-        state = auth_routes._encode_oauth_state("/dashboard", "", "niko.sryze.cc")
+        state = auth_routes._encode_oauth_state("/dashboard", "", "nikobot.cc")
         response = client.get(
-            f"/auth/callback?code=abc&state={state}", base_url="https://niko.sryze.cc"
+            f"/auth/callback?code=abc&state={state}", base_url="https://nikobot.cc"
         )
         # The session has to survive the redirect: reading it back on the next
         # request is what proves the sign-in really completed.
-        status = client.get("/auth/status", base_url="https://niko.sryze.cc")
+        status = client.get("/auth/status", base_url="https://nikobot.cc")
 
     assert response.status_code == 302
     assert response.headers["Location"].endswith("/dashboard")

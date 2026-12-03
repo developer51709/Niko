@@ -304,7 +304,7 @@ class ReferralRouteTests(unittest.TestCase):
         client = self.signed_in_client()
         with mock.patch.object(referral_routes, "_discord_bot", None):
             payload = client.get("/api/me/referrals").get_json()
-        self.assertEqual(payload["link"], "https://niko.sryze.cc/discord?ref=42")
+        self.assertEqual(payload["link"], "https://nikobot.cc/discord?ref=42")
         self.assertEqual(payload["invited"], 0)
         self.assertEqual(payload["coins"], 0)
         self.assertEqual(payload["reward"], REFERRAL_REWARD)

@@ -57,7 +57,7 @@ The first is about the person; the second is about the bot. Approving one never 
 
 The developer portal is gated. Signing in is not enough: an account needs a grant from the owner before it can register applications, accept the developer policy, or create keys. The only way to ask for that grant is a support ticket.
 
-1. Join the [Niko support server](https://niko.sryze.cc/discord) and open a ticket that asks for developer portal access.
+1. Join the [Niko support server](https://nikobot.cc/discord) and open a ticket that asks for developer portal access.
 2. Include enough detail for a real decision: the Discord account that will own the integration, what it does and who it is for, the scopes it needs and why, how the service stores, protects, and deletes Niko data, and roughly how much it will call the API.
 3. The owner reviews the request. If it is granted, that account can open the developer portal with the scopes that were approved. If it is refused, the portal keeps answering that developer access has not been granted.
 
@@ -92,11 +92,11 @@ Approval is manual and can be withdrawn. An application can be denied, and appro
 - **Signed webhooks, not polling.** Partners can subscribe to `warn.created`, `warn.deleted`, and `warns.cleared` instead of scraping. Every delivery is signed with HMAC-SHA256 over the timestamp and raw body, so a forged event cannot be mistaken for ours.
 - **Rate limits.** External API traffic is limited per source address before a key is even read, and the portal watches per-key volume, error ratios, address spread, and repeated blocks. Crossing a threshold suspends the developer account and revokes every key it owns.
 - **Suspension and appeal.** A suspended developer can read their suspension state and appeal through the portal; data access stays off until the owner lifts it. Lifting a suspension does not restore revoked keys.
-- **Retention follows the moderation policy.** A warning written by a partner is a moderation record, exactly like one written with `/warn`. It is kept while it is needed to protect communities and is not erased by a routine data-removal request, which is explained in the [privacy policy](https://niko.sryze.cc/privacy).
+- **Retention follows the moderation policy.** A warning written by a partner is a moderation record, exactly like one written with `/warn`. It is kept while it is needed to protect communities and is not erased by a routine data-removal request, which is explained in the [privacy policy](https://nikobot.cc/privacy).
 - **Kill switch.** Removing the partner bot from your server, revoking its access in the portal, or asking us in the support server all stop its access. The first takes effect without anyone on our side doing anything.
 
 ## If something looks wrong
 
 A warning you do not recognise, a member who says they were never in your server, or a partner bot writing cases you did not ask for: open a ticket in the support server with the member ID and the case number from `/warnings`. We can trace which application wrote a case, when, and under which key.
 
-Developers who want to build an integration should start by opening a ticket in the support server for portal access. The [developer portal](https://niko.sryze.cc/developers) explains the scopes, the policy, and the endpoint reference once you are in. Server staff who just want to manage warnings should read the [Warning System guide](https://niko.sryze.cc/docs/moderation-warnings).
+Developers who want to build an integration should start by opening a ticket in the support server for portal access. The [developer portal](https://nikobot.cc/developers) explains the scopes, the policy, and the endpoint reference once you are in. Server staff who just want to manage warnings should read the [Warning System guide](https://nikobot.cc/docs/moderation-warnings).

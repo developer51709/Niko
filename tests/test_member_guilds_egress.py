@@ -32,7 +32,7 @@ from webapp import auth, discord_api, runtime  # noqa: E402
 from webapp import config as webapp_config  # noqa: E402
 from webapp.routes import dashboard_routes  # noqa: E402
 
-USER_AGENT = "DiscordBot (https://niko.sryze.cc, 2.7.1)"
+USER_AGENT = "DiscordBot (https://nikobot.cc, 2.7.1)"
 PROXY = "http://user:pass@p.webshare.io:80"
 GUILDS = [{"id": "111", "name": "Owned server", "owner": True, "permissions": "0"}]
 

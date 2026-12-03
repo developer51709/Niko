@@ -41,6 +41,6 @@ Official Niko announcements are a feature too. A blacklisted server stops receiv
 
 ## Submitting an Appeal
 
-A blacklisted server's owner can appeal at [niko.sryze.cc/appeals/blacklist](https://niko.sryze.cc/appeals/blacklist). The page shows the blacklist reason and asks for a statement explaining the situation; either the server owner or the affected user submits it, and only one appeal is reviewed per blacklist — a denied appeal cannot be resubmitted.
+A blacklisted server's owner can appeal at [nikobot.cc/appeals/blacklist](https://nikobot.cc/appeals/blacklist). The page shows the blacklist reason and asks for a statement explaining the situation; either the server owner or the affected user submits it, and only one appeal is reviewed per blacklist — a denied appeal cannot be resubmitted.
 
 A staff member reviews the appeal with a note that you can see. If the appeal is approved, the blacklist is lifted immediately and the server's saved starboard, polls and giveaways are unlocked in the same step. If it is denied, the blacklist stands and the features stay off.

@@ -191,7 +191,7 @@ def test_the_creator_card_shows_the_public_staff_profile():
     assert f"**Role:** {_PROFILE['role_label']}" in text
     assert _PROFILE["bio"] in text
     # The footer opens the same public page the team directory links to.
-    assert "[View staff profile](https://niko.sryze.cc/team/soren.xd)" in text
+    assert "[View staff profile](https://nikobot.cc/team/soren.xd)" in text
 
 
 def test_the_creator_card_has_no_social_link_buttons():

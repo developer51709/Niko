@@ -112,8 +112,8 @@ def test_an_attachment_without_flags_reads_as_unflagged():
 # ── Where the placeholder lives ──────────────────
 
 def test_the_log_points_at_the_served_placeholder_and_explainer():
-    assert flagged_media.placeholder_url("gore") == "https://niko.sryze.cc/assets/placeholders/gore.png"
-    assert flagged_media.learn_more_url("self-harm") == "https://niko.sryze.cc/help/flagged-media?type=self-harm"
+    assert flagged_media.placeholder_url("gore") == "https://nikobot.cc/assets/placeholders/gore.png"
+    assert flagged_media.learn_more_url("self-harm") == "https://nikobot.cc/help/flagged-media?type=self-harm"
 
 
 def test_the_explainer_page_lists_the_same_flag_slugs():

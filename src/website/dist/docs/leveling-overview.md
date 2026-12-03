@@ -45,7 +45,7 @@ This renders a beautiful image card showing:
 /leveling leaderboard
 ```
 
-Replies with a link to the server's own public leaderboard page at `https://niko.sryze.cc/levels/<server id>`. The page lists ranked members with avatars, levels, and XP progress, and it refreshes itself while it is open, so the standings stay current as members earn XP. Share the link in an announcement or channel topic; anyone can open it in a browser.
+Replies with a link to the server's own public leaderboard page at `https://nikobot.cc/levels/<server id>`. The page lists ranked members with avatars, levels, and XP progress, and it refreshes itself while it is open, so the standings stay current as members earn XP. Share the link in an announcement or channel topic; anyone can open it in a browser.
 
 ### Open Management Panel
 ```

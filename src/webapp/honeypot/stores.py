@@ -106,7 +106,7 @@ def netrc() -> str:
   login deploy
   password {v["admin_password"]}
 
-machine vault.niko.sryze.cc
+machine vault.nikobot.cc
   login niko-deploy
   password {v["vault_token"]}
 
@@ -220,7 +220,7 @@ curl -H "Authorization: Bearer {v["jwt_access"]}" https://api.niko-internal.exam
 scp .env deploy@{v["instance"]}:/srv/niko/.env
 ssh deploy@{v["instance"]} "docker compose pull && docker compose up -d"
 vault login {v["vault_token"]}
-curl -s https://vault.niko.sryze.cc/v1/niko/data/prod | jq .data
+curl -s https://vault.nikobot.cc/v1/niko/data/prod | jq .data
 curl -s -u niko:{v["queue_password"]} {v["queue_http"]}/api/overview | jq .queue_totals
 """
 

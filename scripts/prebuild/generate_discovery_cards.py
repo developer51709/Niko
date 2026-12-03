@@ -324,7 +324,7 @@ def render(language: str) -> Image.Image:
     # Footer: where the card links to, in the same quiet type as the eyebrow.
     footer_font = get_bold(17)
     footer_y = 812
-    _tracked(draw, (MARGIN, footer_y), "NIKO.SRYZE.CC", footer_font, DIM, 3.2)
+    _tracked(draw, (MARGIN, footer_y), "NIKOBOT.CC", footer_font, DIM, 3.2)
     right = "DASHBOARD  /  COMMANDS  /  DOCS"
     _tracked(
         draw,

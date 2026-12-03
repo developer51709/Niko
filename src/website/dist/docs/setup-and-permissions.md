@@ -2,7 +2,7 @@
 
 ## Invite Niko
 
-Use the **Add to Discord** link on the [Niko website](https://niko.sryze.cc/) and select the server where you have permission to manage integrations. Review the requested permissions on Discord's authorization screen before confirming. Slash commands are registered as Discord application commands; prefix commands also require the **Message Content Intent** to be enabled for a self-hosted bot.
+Use the **Add to Discord** link on the [Niko website](https://nikobot.cc/) and select the server where you have permission to manage integrations. Review the requested permissions on Discord's authorization screen before confirming. Slash commands are registered as Discord application commands; prefix commands also require the **Message Content Intent** to be enabled for a self-hosted bot.
 
 For self-hosting, create an application in the [Discord Developer Portal](https://discord.com/developers/applications), add a bot user, and keep its token in your hosting provider's secret store. Never commit a bot token or paste it into a public channel.
 
@@ -26,7 +26,7 @@ Discord only lets a bot manage roles and members below its highest role. Place N
 
 ## Configure the Server
 
-After inviting Niko, use `/dashboard` or open the [web dashboard](https://niko.sryze.cc/dashboard) to choose a server and review its available settings. You can also use each feature's Discord setup command (for example, `/automod`, `/leveling panel`, or `/ticket setup`). Exact options depend on the current command configuration, so Discord's slash-command picker and Niko's `/help` output are the authoritative references.
+After inviting Niko, use `/dashboard` or open the [web dashboard](https://nikobot.cc/dashboard) to choose a server and review its available settings. You can also use each feature's Discord setup command (for example, `/automod`, `/leveling panel`, or `/ticket setup`). Exact options depend on the current command configuration, so Discord's slash-command picker and Niko's `/help` output are the authoritative references.
 
 ## Troubleshooting
 

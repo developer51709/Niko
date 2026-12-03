@@ -6,10 +6,10 @@ self-contained description rather than a translation note on the English one.
 
 | Language | Description | Card |
 |---|---|---|
-| English | [`en.md`](en.md) | <https://niko.sryze.cc/assets/discovery/en.png> |
-| German | [`de.md`](de.md) | <https://niko.sryze.cc/assets/discovery/de.png> |
-| Spanish | [`es.md`](es.md) | <https://niko.sryze.cc/assets/discovery/es.png> |
-| French | [`fr.md`](fr.md) | <https://niko.sryze.cc/assets/discovery/fr.png> |
+| English | [`en.md`](en.md) | <https://nikobot.cc/assets/discovery/en.png> |
+| German | [`de.md`](de.md) | <https://nikobot.cc/assets/discovery/de.png> |
+| Spanish | [`es.md`](es.md) | <https://nikobot.cc/assets/discovery/es.png> |
+| French | [`fr.md`](fr.md) | <https://nikobot.cc/assets/discovery/fr.png> |
 
 ## Publishing a description
 

@@ -1,4 +1,4 @@
-![Niko — le compagnon Discord chaleureux et complet des communautés qui tiennent à leur ambiance](https://niko.sryze.cc/assets/discovery/fr.png)
+![Niko — le compagnon Discord chaleureux et complet des communautés qui tiennent à leur ambiance](https://nikobot.cc/assets/discovery/fr.png)
 
 **Niko est le compagnon Discord chaleureux et complet des communautés qui tiennent à leur ambiance.** Modération, musique, progression, tickets, flux sociaux et IA réunis dans un seul bot soigné, avec un tableau de bord web qui montre ce qui se passe vraiment sur votre serveur.
 
@@ -27,6 +27,6 @@ Connectez-vous avec Discord pour gérer les réglages, consulter l'activité et 
 Chaque commande, panneau et carte d'aide existe en français, anglais, allemand et espagnol, et suit la langue choisie par chaque membre.
 
 - **Ajouter Niko :** https://discord.com/oauth2/authorize?client_id=1520558530472448170
-- **Tableau de bord :** https://niko.sryze.cc/dashboard
-- **Serveur de support :** https://niko.sryze.cc/discord
-- **Documentation :** https://niko.sryze.cc/docs
+- **Tableau de bord :** https://nikobot.cc/dashboard
+- **Serveur de support :** https://nikobot.cc/discord
+- **Documentation :** https://nikobot.cc/docs

@@ -416,4 +416,4 @@ class EconomyLeaderboardPrivacyTests(unittest.TestCase):
         asyncio.run(LeaderboardMixin.leaderboard.callback(LeaderboardMixin(), context))
         text = context.view.children[0].children[-1].content
         self.assertIn("private profiles stay ranked", text)
-        self.assertIn("https://niko.sryze.cc/leaderboard", text)
+        self.assertIn("https://nikobot.cc/leaderboard", text)

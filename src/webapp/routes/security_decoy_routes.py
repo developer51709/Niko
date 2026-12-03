@@ -22,7 +22,7 @@ the Flask app already answers.
 
 Several decoy connection strings point at hosts the site does not run
 (``db``, ``read``, ``cache``, ``vault`` and ``queue`` under the public
-``.niko.sryze.cc`` domain). Those hosts are wildcard DNS, so a crawler that
+``.nikobot.cc`` domain). Those hosts are wildcard DNS, so a crawler that
 follows a fake password there reaches this service; instead of the subdomain
 404 it gets a short terminal animation (see ``webapp.honeypot.easter_eggs``).
 ``nyan`` (and ``nyancat``) is the same animation as a pure easter egg: no decoy
@@ -50,7 +50,7 @@ from ..runtime import request_host
 from ..security_guard import banned_response
 
 _GITHUB_REPO = "https://github.com/developer51709/Niko"
-_SUPPORT_SERVER = "https://niko.sryze.cc/discord"
+_SUPPORT_SERVER = "https://nikobot.cc/discord"
 _SECURITY_ADVISORIES = f"{_GITHUB_REPO}/security/advisories/new"
 
 _SECURITY_TXT = f"""\
@@ -58,7 +58,7 @@ Contact: {_SUPPORT_SERVER}
 Contact: {_SECURITY_ADVISORIES}
 Expires: 2027-12-31T23:59:59.000Z
 Preferred-Languages: en
-Canonical: https://niko.sryze.cc/.well-known/security.txt
+Canonical: https://nikobot.cc/.well-known/security.txt
 # Niko does not serve environment secrets or credentials from this website.
 # Source: {_GITHUB_REPO}
 # Join {_SUPPORT_SERVER}, then open a "Bug"-tagged post in #community-help or a
@@ -156,7 +156,7 @@ def _security_txt_response() -> Response:
 #: Domains the fake service hosts live under. The literal public domain is
 #: always accepted, so the decoys work even on a deployment whose
 #: ``PUBLIC_URL`` points somewhere else (a preview or a staging host).
-_EGG_DOMAINS = ("niko.sryze.cc",)
+_EGG_DOMAINS = ("nikobot.cc",)
 
 #: How many animations may stream at once. Everything else gets the closing
 #: card immediately, so a scanner cannot pin a thread per request.

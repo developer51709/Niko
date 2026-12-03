@@ -98,7 +98,7 @@ def intro(
     host: str = "", hide_cursor: bool = True
 ) -> Iterator[tuple[float, str]]:
     """Upstream's intro screen, with the countdown animating in place."""
-    name = host or "nyan.niko.sryze.cc"
+    name = host or "nyan.nikobot.cc"
     for step in range(INTRO_STEPS):
         fields = {
             "host": name,

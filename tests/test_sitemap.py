@@ -20,7 +20,7 @@ SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 def write_manifest(dist: Path, pages: dict) -> Path:
     path = dist / "social-pages.json"
     path.write_text(
-        json.dumps({"site": "https://niko.sryze.cc", "pages": pages}),
+        json.dumps({"site": "https://nikobot.cc", "pages": pages}),
         encoding="utf-8",
     )
     return path

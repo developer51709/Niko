@@ -41,8 +41,8 @@ PAYLOAD_LIMIT = 3000
 INVITE_URL = re.compile(
     r"^https://discord\.com/oauth2/authorize\?client_id=\d+&permissions=8&scope=bot\+applications\.commands$"
 )
-COMMANDS_URL = "https://niko.sryze.cc/commands"
-SUPPORT_URL = "https://niko.sryze.cc/discord"
+COMMANDS_URL = "https://nikobot.cc/commands"
+SUPPORT_URL = "https://nikobot.cc/discord"
 STATS_LINE = re.compile(r"^-# [\d,]+ commands · [\d,]+ servers · [\d,]+ members$", re.M)
 STATS = {"command_count": 329, "guild_count": 63, "user_count": 2611}
 # A stand-in for the invite the running site builds from its own app id.
@@ -98,7 +98,7 @@ def staff_context(name="Aiko", role="Head Support", accent=0xC8A882, links=3):
         "section": f"{role.upper()} · STAFF",
         "thumbnail": f"https://cdn.discordapp.com/avatars/{name}/avatar.png",
         "accent": accent,
-        "lines": [f"-# {links} public links · niko.sryze.cc/team"] if links else [],
+        "lines": [f"-# {links} public links · nikobot.cc/team"] if links else [],
     }
 
 
@@ -118,7 +118,7 @@ def test_the_build_writes_a_page_list_and_one_shell_instead_of_a_page_per_route(
     assert len(pages) > 50, "the build should describe every public page"
     for page in pages.values():
         assert page.get("title") and page.get("description"), page
-        assert page["image"].startswith("https://niko.sryze.cc/og/"), page
+        assert page["image"].startswith("https://nikobot.cc/og/"), page
     # The whole point of the move: the build no longer writes per-route HTML.
     assert len(list(DIST.rglob("index.html"))) == 1, "the build must only emit the one shell"
 
@@ -154,7 +154,7 @@ def test_the_page_information_sits_above_the_opengraph_image():
         assert len(content.splitlines()) >= 3, route
         # The image is the same file the plain fallback preview uses.
         image = gallery["items"][0]["media"]["url"]
-        assert image.startswith("https://niko.sryze.cc/og/") and image.endswith(".png"), image
+        assert image.startswith("https://nikobot.cc/og/") and image.endswith(".png"), image
         assert f'<meta property="og:image" content="{image}"' in html, route
         assert len(gallery["items"]) <= 10
 
@@ -204,13 +204,13 @@ def test_the_rendered_head_replaces_only_the_shells_own_title_region():
     for needle in ("theme-color", "manifest.webmanifest", "apple-touch-icon", "viewport"):
         assert needle in html, needle
     assert re.search(r'src="/assets/index-[^"]+\.js"', html), "the built asset tag was lost"
-    assert 'property="og:url" content="https://niko.sryze.cc/commands"' in html
+    assert 'property="og:url" content="https://nikobot.cc/commands"' in html
 
 
 def test_an_unlisted_route_still_gets_a_preview_pointing_at_its_own_url():
     for route in ("/billing", "/transcript", "/a-route-that-does-not-exist"):
         html = render(route)
-        assert f'<link rel="canonical" href="https://niko.sryze.cc{route}" />' in html, route
+        assert f'<link rel="canonical" href="https://nikobot.cc{route}" />' in html, route
         assert "<title>Niko — Discord companion</title>" in html, route
         assert embed(html)["component"]["components"][3]["components"], route
 
@@ -227,7 +227,7 @@ def test_over_budget_copy_is_shortened_instead_of_dropped():
         "description": "Long copy. " * 400,
         "section": "Command reference",
         "landing": True,
-        "image": "https://niko.sryze.cc/og/commands.png",
+        "image": "https://nikobot.cc/og/commands.png",
     }
     script = social_preview.component_embed_script(page, INVITE, STATS)
     assert script, "an over-budget page must still render an embed"
@@ -247,7 +247,7 @@ def test_hostile_page_copy_cannot_escape_the_script_or_the_head(tmp_path):
         "description": 'a & b < c > d "quoted"',
         "section": "Sec",
         "landing": False,
-        "image": "https://niko.sryze.cc/og/home.png",
+        "image": "https://nikobot.cc/og/home.png",
     }
     script = social_preview.component_embed_script(page, INVITE)
     assert script.count("</script>") == 1
@@ -308,8 +308,8 @@ def test_a_guild_leaderboard_describes_the_server_instead_of_niko():
     assert len(json.dumps(payload).encode()) <= PAYLOAD_LIMIT
     # The head still describes the server, and the OG fallback is intact.
     assert "<title>Sage Gardens — Level leaderboard</title>" in html
-    assert '<link rel="canonical" href="https://niko.sryze.cc/levels/123456" />' in html
-    assert '<meta property="og:image" content="https://niko.sryze.cc/og/' in html
+    assert '<link rel="canonical" href="https://nikobot.cc/levels/123456" />' in html
+    assert '<meta property="og:image" content="https://nikobot.cc/og/' in html
     assert [button["label"] for button in container["components"][2]["components"]] == [
         "Add Niko", "Commands", "Support server"
     ]
@@ -372,7 +372,7 @@ def test_a_page_with_an_unrecognised_subject_keeps_the_standard_container():
     payload = embed(html)
     assert [component["type"] for component in payload["component"]["components"]] == [10, 12, 14, 1]
     assert "<title>Server Leaderboard — Niko</title>" in html
-    assert '<link rel="canonical" href="https://niko.sryze.cc/levels/999" />' in html
+    assert '<link rel="canonical" href="https://nikobot.cc/levels/999" />' in html
 
 
 # ── The same path through the running app ─────────────────────────────────────
@@ -454,7 +454,7 @@ def test_the_server_describes_a_team_profile_from_the_public_roster(monkeypatch)
     assert aiko["section"] == "HEAD SUPPORT · STAFF"
     assert aiko["accent"] == 0xC8A882
     assert aiko["description"] == "Support lead, fond of tea and tidy ticket queues."
-    assert aiko["lines"] == ["-# 1 public link · niko.sryze.cc/team"]
+    assert aiko["lines"] == ["-# 1 public link · nikobot.cc/team"]
     bo = social._staff_embed_context("10")
     assert bo["accent"] is None and bo["lines"] == []
     assert bo["description"] == "Moderator on the Niko team. Say hi in the support server."
@@ -566,7 +566,7 @@ def test_the_partnership_link_renders_the_ad_card_partners_paste():
 
     # Clients without component support still get a preview describing the ad.
     assert f"<title>{context['title']}</title>" in html
-    assert '<link rel="canonical" href="https://niko.sryze.cc/discord/partnership" />' in html
+    assert '<link rel="canonical" href="https://nikobot.cc/discord/partnership" />' in html
     escaped = json.dumps(payload, separators=(",", ":")).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     assert len(escaped.encode("utf-8")) <= PAYLOAD_LIMIT
 

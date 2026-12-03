@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from cogs.moderation import utils as mod_utils  # noqa: E402
 
-WARN_SOURCE = "https://niko.sryze.cc/docs/verified-applications"
+WARN_SOURCE = "https://nikobot.cc/docs/verified-applications"
 
 
 class FakePool:

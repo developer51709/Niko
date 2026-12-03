@@ -60,7 +60,7 @@ import requests
 #: subfolders of their own once a page has sub pages).
 SITE_LOCALES = Path("web/src/locales")
 
-#: Origin of the beta instance, e.g. ``https://beta.niko.sryze.cc``. Empty keeps
+#: Origin of the beta instance, e.g. ``https://beta.nikobot.cc``. Empty keeps
 #: the feed off and the site on its own build. One variable names beta for every
 #: feed that reads from it: translations here, and the owner's update page in
 #: :mod:`webapp.updates`.
