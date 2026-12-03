@@ -36,7 +36,7 @@ STATUS_DEVICE = "vr"
 STATUS_ROTATE = True
 PRODUCTION_STATUS_MESSAGES: list[str] = [
     ".help | \u201chey niko\u201d",
-    "https://niko.sryze.cc",
+    "https://nikobot.cc",
     "in over {servers} servers",
     "{commands} commands to explore",
     "music, AI, giveaways & more",

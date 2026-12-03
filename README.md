@@ -9,10 +9,10 @@
 Moderation, music, progression, tickets, social feeds, and AI — in one polished Discord experience with a full web dashboard.
 
 [Add Niko](https://discord.com/oauth2/authorize?client_id=1520558530472448170) ·
-[Dashboard](https://niko.sryze.cc/dashboard) ·
-[Support server](https://niko.sryze.cc/discord) ·
-[Documentation](https://niko.sryze.cc/docs) ·
-[Changelog](https://niko.sryze.cc/changelog)
+[Dashboard](https://nikobot.cc/dashboard) ·
+[Support server](https://nikobot.cc/discord) ·
+[Documentation](https://nikobot.cc/docs) ·
+[Changelog](https://nikobot.cc/changelog)
 
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![discord.py 2.7+](https://img.shields.io/badge/discord.py-2.7%2B-5865F2?style=flat-square&logo=discord&logoColor=white)
@@ -20,7 +20,7 @@ Moderation, music, progression, tickets, social feeds, and AI — in one polishe
 ![React 18](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)
 ![Vite 6](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
 
-<img src="https://niko.sryze.cc/bot/card.svg" alt="Niko's live Discord profile: servers, members, commands, latency, and uptime" width="620" />
+<img src="https://nikobot.cc/bot/card.svg" alt="Niko's live Discord profile: servers, members, commands, latency, and uptime" width="620" />
 
 <sub>Live profile — every figure is read from the running bot when the card loads, not from a stored snapshot.</sub>
 
@@ -230,11 +230,11 @@ Public documentation, release notes, and the command reference are also availabl
 Niko takes user privacy seriously. If you believe you have found a vulnerability, please report it privately:
 
 1. Open a private security advisory at [github.com/developer51709/Niko/security/advisories/new](https://github.com/developer51709/Niko/security/advisories/new), or
-2. Join the [support server](https://niko.sryze.cc/discord) and open a **Bug** post in `#community-help` or a private ticket from `#create-a-ticket`.
+2. Join the [support server](https://nikobot.cc/discord) and open a **Bug** post in `#community-help` or a private ticket from `#create-a-ticket`.
 
 Include the affected endpoint or page, reproduction steps, and the impact. Please do not include real secrets or other people's private data. Valid reports are rewarded with the **Bug Bounty** role, because every vulnerability fixed is a potential future incident prevented.
 
-The deployment also publishes [`/.well-known/security.txt`](https://niko.sryze.cc/.well-known/security.txt). Commonly scanned secret paths (`/.env`, `/.aws/credentials`, `dump.sql`, agent configuration files and friends) answer with generated decoy files instead of a 404. Every value in them comes from [`src/webapp/honeypot/values.py`](src/webapp/honeypot/values.py), so nothing served there is a real credential; the whole fake environment can be reproduced with `PYTHONPATH=src python -m webapp.honeypot --list`, and the package's [README](src/webapp/honeypot/README.md) explains what it does and why it exists.
+The deployment also publishes [`/.well-known/security.txt`](https://nikobot.cc/.well-known/security.txt). Commonly scanned secret paths (`/.env`, `/.aws/credentials`, `dump.sql`, agent configuration files and friends) answer with generated decoy files instead of a 404. Every value in them comes from [`src/webapp/honeypot/values.py`](src/webapp/honeypot/values.py), so nothing served there is a real credential; the whole fake environment can be reproduced with `PYTHONPATH=src python -m webapp.honeypot --list`, and the package's [README](src/webapp/honeypot/README.md) explains what it does and why it exists.
 
 ---
 

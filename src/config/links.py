@@ -3,7 +3,7 @@
 import os
 from urllib.parse import urlencode
 
-WEBSITE = "https://niko.sryze.cc"
+WEBSITE = "https://nikobot.cc"
 
 #: Permissions the OAuth prompt asks for. Administrator (``permissions=8``) is
 #: deliberately not included: Discord's bot review, and top.gg's approval
@@ -54,7 +54,7 @@ SUPPORT_SERVER = f"{WEBSITE}/discord"
 
 # Legacy community-server invite. No surface references this any more; keep it
 # only so older imports resolve. Use SUPPORT_SERVER for anything user-facing.
-COMMUNITY_SERVER = "https://discord.gg/3sAKtw3dMa"
+COMMUNITY_SERVER = "this variable is deprecated"
 
 GITHUB = "https://github.com/developer51709/Niko"
 TOS = f"{WEBSITE}/terms"
@@ -77,7 +77,7 @@ FLAGGED_MEDIA_HELP = f"{WEBSITE}/help/flagged-media"
 
 # Direct contact for formal legal requests. Legal mail is read in the owner team
 # mailbox on the site's own domain; no private address is ever published.
-OWNER_CONTACT = "owner@niko.sryze.cc"
+OWNER_CONTACT = "owner@nikobot.cc"
 
 # top.gg listing. The bot ID defaults to the application ID the rest of the
 # deployment uses; set TOPGG_BOT_ID when the listing belongs to a different app.
