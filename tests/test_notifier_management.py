@@ -440,6 +440,88 @@ class PlatformExistenceTests(unittest.TestCase):
                         ("Valentine", channel_id),
                     )
 
+    def test_a_channel_page_without_the_json_keys_still_resolves(self):
+        from utils.social import youtube
+
+        channel_id = "UC" + "c" * 22
+        html = (
+            "<html><head>"
+            f'<link rel="canonical" href="https://www.youtube.com/channel/{channel_id}">'
+            "</head></html>"
+        )
+        feed = SimpleNamespace(feed={"title": "Valentine"}, entries=[])
+        with patch.object(youtube, "_fetch_channel_page", return_value=(html, None)), patch.object(
+            youtube, "_fetch_feed", return_value=feed
+        ):
+            self.assertEqual(
+                asyncio.run(youtube.resolve_youtube_channel("zcupidcorpse")),
+                ("Valentine", channel_id),
+            )
+
+    def test_a_blocked_page_is_reported_as_unreadable_not_missing(self):
+        from utils.social import youtube
+
+        class Response:
+            def __init__(self, status, body):
+                self.status = status
+                self.body = body
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc_info):
+                return False
+
+            async def text(self):
+                return self.body
+
+        class Session:
+            status = 200
+            body = "<html><title>Before you continue to YouTube</title></html>"
+
+            def __init__(self, *args, **kwargs):
+                pass
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc_info):
+                return False
+
+            def get(self, *args, **kwargs):
+                return Response(Session.status, Session.body)
+
+        with patch.object(youtube.aiohttp, "ClientSession", Session):
+            # A consent wall: the page loaded but named no channel.
+            self.assertIsNone(asyncio.run(youtube.resolve_youtube_channel("zcupidcorpse")))
+            self.assertEqual(youtube.last_lookup_failure(), youtube.FAILURE_UNREADABLE)
+
+            # A 404 is YouTube saying the handle really does not exist.
+            Session.status = 404
+            self.assertIsNone(asyncio.run(youtube.resolve_youtube_channel("nobody")))
+            self.assertEqual(youtube.last_lookup_failure(), youtube.FAILURE_NOT_A_CHANNEL)
+
+    def test_the_not_found_help_only_claims_a_block_when_the_page_was_unreadable(self):
+        with patch.object(
+            notifier, "youtube_lookup_failure", return_value=notifier.youtube_unreadable_failure
+        ):
+            self.assertIn("blocking", notifier.validation_hint("youtube"))
+        with patch.object(notifier, "youtube_lookup_failure", return_value="not-a-channel"):
+            self.assertEqual(notifier.validation_hint("youtube"), "")
+
+    def test_a_consent_wall_is_not_read_as_a_channel(self):
+        from utils.social import youtube
+
+        wall = "<html><head><title>Before you continue to YouTube</title></head></html>"
+        self.assertIsNone(youtube.channel_id_from_page(wall))
+        channel_id = "UC" + "d" * 22
+        og_page = (
+            '<meta property="og:url" content="https://www.youtube.com/channel/'
+            + channel_id
+            + '">'
+        )
+        self.assertEqual(youtube.channel_id_from_page(og_page), channel_id)
+
     def test_youtube_existence_only_fails_on_a_missing_channel(self):
         from utils.social import youtube
 

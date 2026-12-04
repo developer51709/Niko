@@ -8,6 +8,7 @@
     "not_found_on": "Impossible de trouver **{query}** sur **{platform}**.",
     "not_found_hint": "Vérifie le nom et réessaie.",
     "twitch_hint": "Le suivi Twitch nécessite TWITCH_CLIENT_ID et TWITCH_CLIENT_SECRET, et ce bot n'a ni l'un ni l'autre configuré.",
+    "youtube_hint": "Niko n'a pas pu lire cette page de chaîne YouTube, ce qui veut généralement dire que YouTube bloque la requête et non que le nom est faux. Réessaie dans un instant ou suis l'ID de la chaîne (il commence par UC).",
     "channel_not_found": "Salon introuvable. Essaie une mention #salon ou un nom de salon.",
     "not_added_title": "### {cross} Non ajouté",
     "limit_guild": "Ce serveur suit déjà {max} comptes. Retires-en un avant d'en ajouter un autre.",

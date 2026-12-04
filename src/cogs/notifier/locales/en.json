@@ -8,6 +8,7 @@
     "not_found_on": "Could not find **{query}** on **{platform}**.",
     "not_found_hint": "Double-check the name and try again.",
     "twitch_hint": "Twitch tracking needs TWITCH_CLIENT_ID and TWITCH_CLIENT_SECRET, and this bot has neither configured.",
+    "youtube_hint": "Niko could not read that YouTube channel page, which usually means YouTube is blocking the request rather than the name being wrong. Try again in a moment, or follow the channel ID (it starts with UC) instead.",
     "channel_not_found": "Couldn't find that channel. Try a #mention or channel name.",
     "not_added_title": "### {cross} Not Added",
     "limit_guild": "This server already follows {max} accounts. Remove one before adding another.",

@@ -52,6 +52,8 @@ from utils.social.youtube import (
     make_stored,
     display_name as yt_display,
     channel_id_of,
+    last_lookup_failure as youtube_lookup_failure,
+    FAILURE_UNREADABLE as youtube_unreadable_failure,
 )
 from utils.social.twitch import (
     fetch_latest_twitch,
@@ -244,15 +246,19 @@ def platform_catalog() -> list[dict]:
     ]
 
 
-def validation_hint(platform: str) -> str:
-    """Explain a verification failure that is about configuration, not input.
+def validation_hint(platform: str, locale=None) -> str:
+    """Explain a verification failure that is about configuration or access.
 
     Twitch is the one platform with app credentials, and without them no login
-    can ever be confirmed. Saying so beats "could not find" for an account the
-    owner knows exists.
+    can ever be confirmed. YouTube is the one platform looked up through a page
+    YouTube may refuse to serve, so an unreadable page is no proof the handle is
+    wrong. Saying so beats "could not find" for an account the owner knows
+    exists, and tells a blocked lookup apart from a bad name.
     """
     if platform == "twitch" and not twitch_configured():
-        return msg("en", "twitch_hint")
+        return msg(locale, "twitch_hint")
+    if platform == "youtube" and youtube_lookup_failure() == youtube_unreadable_failure:
+        return msg(locale, "youtube_hint")
     return ""
 
 
@@ -519,7 +525,7 @@ class AddFollowModal(Modal):
                     content=(
                         msg(self.guild, "not_found_as", query=raw, label=meta["label"])
                         + "\n"
-                        + (validation_hint(self.platform) or msg(self.guild, "not_found_hint"))
+                        + (validation_hint(self.platform, self.guild) or msg(self.guild, "not_found_hint"))
                     )
                 ),
                 accent_colour=discord.Colour(0xED4245),
@@ -1018,7 +1024,7 @@ class Notifier(commands.Cog):
 
         ok, stored = await _validate(platform, query)
         if not ok:
-            hint = validation_hint(platform)
+            hint = validation_hint(platform, ctx)
             fail = discord.ui.LayoutView()
             fail.add_item(discord.ui.Container(
                 discord.ui.TextDisplay(content=msg(ctx, "account_not_found_title")),
@@ -1097,7 +1103,7 @@ class Notifier(commands.Cog):
         status_msg = await ctx.send(view=status)
         ok, stored = await _validate(platform, username)
         if not ok:
-            hint = validation_hint(platform)
+            hint = validation_hint(platform, ctx)
             fail = discord.ui.LayoutView()
             fail.add_item(discord.ui.Container(
                 discord.ui.TextDisplay(content=msg(ctx, "not_found_title")),
