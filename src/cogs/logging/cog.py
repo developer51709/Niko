@@ -23,6 +23,9 @@ CMDS = command_texts(__package__)
 
 LOG_WEBHOOK_NAME = "Niko | Server Logs"
 
+#: The webhook store: one document per logging channel, keyed on its channel.
+WEBHOOKS = "logging_webhooks"
+
 #: How long a loaded logging config is reused before it is read again. Every
 #: single log event used to re-read the whole table (and on MongoDB iterate the
 #: whole collection), because the config was reloaded unconditionally at the
@@ -943,13 +946,7 @@ class ServerLogger(commands.Cog):
                 async with lock:
                     self._deleted_webhooks.add(webhook.id)
                     self._webhook_cache.pop(key, None)
-                    pool = getattr(database, "_shared_pool", None)
-                    if pool is not None:
-                        await pool.execute(
-                            "DELETE FROM logging_webhooks WHERE guild_id = $1 AND channel_id = $2",
-                            guild.id,
-                            channel.id,
-                        )
+                    await self._forget_log_webhook(guild.id, channel.id)
                 webhook = await self._get_log_webhook(channel)
                 if webhook is None:
                     return await self._send_with_bot(channel, view, files)
@@ -979,6 +976,38 @@ class ServerLogger(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
+    # ── webhook store ────────────────────────────────
+
+    async def _stored_log_webhook(self, guild_id: int, channel_id: int) -> dict | None:
+        """The persisted webhook for a channel, or None."""
+        pool = getattr(database, "_shared_pool", None)
+        if pool is None:
+            return None
+        return await pool.documents(WEBHOOKS).read_one(
+            {"guild_id": int(guild_id), "channel_id": int(channel_id)}
+        )
+
+    async def _store_log_webhook(self, guild_id: int, channel_id: int, webhook) -> None:
+        """Remember a channel's log webhook, replacing its previous document."""
+        pool = getattr(database, "_shared_pool", None)
+        if pool is None:
+            return
+        await pool.documents(WEBHOOKS).write({
+            "guild_id": int(guild_id),
+            "channel_id": int(channel_id),
+            "webhook_id": int(webhook.id),
+            "token": webhook.token,
+        })
+
+    async def _forget_log_webhook(self, guild_id: int, channel_id: int) -> None:
+        """Drop a webhook that Discord no longer accepts."""
+        pool = getattr(database, "_shared_pool", None)
+        if pool is None:
+            return
+        await pool.documents(WEBHOOKS).delete(
+            {"guild_id": int(guild_id), "channel_id": int(channel_id)}
+        )
+
     async def _get_log_webhook(self, channel) -> discord.Webhook | None:
         """Return the persisted log webhook for a channel, replacing it if deleted.
 
@@ -999,11 +1028,7 @@ class ServerLogger(commands.Cog):
             pool = getattr(database, "_shared_pool", None)
             if pool is None:
                 return None
-            row = await pool.fetchrow(
-                "SELECT webhook_id, token FROM logging_webhooks WHERE guild_id = $1 AND channel_id = $2",
-                channel.guild.id,
-                channel.id,
-            )
+            row = await self._stored_log_webhook(channel.guild.id, channel.id)
             if row:
                 try:
                     webhook = discord.Webhook.partial(
@@ -1044,13 +1069,7 @@ class ServerLogger(commands.Cog):
             if not webhook.token:
                 logging.error("logging_cog", f"Created log webhook in {channel} without a token; cannot persist it")
                 return None
-            await pool.execute(
-                "INSERT OR REPLACE INTO logging_webhooks (guild_id, channel_id, webhook_id, token) VALUES ($1, $2, $3, $4)",
-                channel.guild.id,
-                channel.id,
-                webhook.id,
-                webhook.token,
-            )
+            await self._store_log_webhook(channel.guild.id, channel.id, webhook)
             self._deleted_webhooks.discard(webhook.id)
             self._webhook_cache[key] = webhook
             return webhook
