@@ -2018,11 +2018,10 @@ def _parse_event(raw: dict) -> dict | None:
 
 
 async def _read_events(message_id: str) -> list[dict]:
-    rows = await _pool().fetch(
-        "SELECT event, recipient, reason, severity, detail, occurred_at FROM staff_email_events "
-        f"WHERE message_id = $1 ORDER BY occurred_at DESC LIMIT ${2}",
-        message_id,
-        MAX_EVENTS_SHOWN,
+    rows = await _pool().documents("staff_email_events").read(
+        {"message_id": message_id},
+        sort=[("occurred_at", -1)],
+        limit=MAX_EVENTS_SHOWN,
     )
     return [
         {
@@ -2059,25 +2058,22 @@ async def _apply_event(event: dict) -> str:
         # neither ours nor addressed to us is none of this inbox's business.
         return "ignored"
 
-    existing = await pool.fetchrow(
-        "SELECT event_id FROM staff_email_events WHERE event_id = $1", event["event_id"]
-    )
+    event_store = pool.documents("staff_email_events")
+    existing = await event_store.read_one({"event_id": event["event_id"]})
     if existing:
         return "duplicate"
 
-    await pool.execute(
-        "INSERT INTO staff_email_events (event_id, message_id, mailbox, event, recipient, "
-        "reason, severity, detail, occurred_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-        event["event_id"],
-        (message or {}).get("message_id"),
-        mailbox or None,
-        event["event"],
-        event["recipient"],
-        event["reason"],
-        event["severity"],
-        event.get("detail") or None,
-        event["occurred_at"],
-    )
+    await event_store.write({
+        "event_id": event["event_id"],
+        "message_id": (message or {}).get("message_id"),
+        "mailbox": mailbox or None,
+        "event": event["event"],
+        "recipient": event["recipient"],
+        "reason": event["reason"],
+        "severity": event["severity"],
+        "detail": event.get("detail") or None,
+        "occurred_at": event["occurred_at"],
+    })
 
     state = EVENT_STATUS.get(event["event"])
     if message is None or state is None:

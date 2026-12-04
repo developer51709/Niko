@@ -24,6 +24,62 @@ import pytest  # noqa: E402
 from webapp import staff_email  # noqa: E402
 
 
+class _StaffDocuments:
+    """The staff roster as documents over the pool's roster rows."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    @staticmethod
+    def _matches(row, filter_doc):
+        return all(row.get(key) == value for key, value in (filter_doc or {}).items())
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        return [
+            dict(row)
+            for row in self.pool.staff
+            if self._matches(row, filter_doc)
+        ]
+
+    async def read_one(self, filter_doc, projection=None):
+        return next(
+            (dict(row) for row in self.pool.staff if self._matches(row, filter_doc)),
+            None,
+        )
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        for row in self.pool.staff:
+            if self._matches(row, filter_doc):
+                row.update(update.get("$set") or {})
+                return {"matched_count": 1, "modified_count": 1}
+        return {"matched_count": 0, "modified_count": 0}
+
+
+class _EventDocuments:
+    """The delivery-event store as documents over the pool's event rows."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        rows = [
+            dict(row)
+            for row in self.pool.events.values()
+            if all(row.get(key) == value for key, value in (filter_doc or {}).items())
+        ]
+        for column, direction in reversed(list(sort or [])):
+            rows.sort(key=lambda row: row.get(column) or 0, reverse=int(direction) < 0)
+        return rows[: int(limit)] if limit is not None else rows
+
+    async def read_one(self, filter_doc, projection=None):
+        rows = await self.read(filter_doc, projection=projection, limit=1)
+        return rows[0] if rows else None
+
+    async def write(self, document, *, key=None):
+        self.pool.events[document["event_id"]] = dict(document)
+        return {"id": document["event_id"], "created": True}
+
+
 class FakePool:
     """Enough of the shared pool to store messages, threads, and addresses."""
 
@@ -34,6 +90,12 @@ class FakePool:
         self.addresses = {}  # local -> address book row
         self.staff = []  # staff_members rows
         self.statements = []
+
+    def documents(self, name):
+        if name == "staff_members":
+            return _StaffDocuments(self)
+        assert name == "staff_email_events", name
+        return _EventDocuments(self)
 
     async def fetch(self, query, *args):
         q = " ".join(query.split())
