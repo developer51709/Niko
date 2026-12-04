@@ -33,9 +33,6 @@ USER_DELETIONS: tuple[tuple[str, str], ...] = (
     ("roleplay_blocks", "blocked_id"),
     # Niko's per-server conversation memory is personal data (the deleted
     # ``memory.json`` equivalent), so an account request clears it everywhere.
-    ("ai_memory", "user_id"),
-    ("uwulock_config", "user_id"),
-    ("voicemaster_channels", "owner_id"),
 )
 
 # (table, column) pairs removed through the document API, where the stored id
@@ -44,6 +41,9 @@ USER_DELETIONS: tuple[tuple[str, str], ...] = (
 USER_DOCUMENT_DELETIONS: tuple[tuple[str, str, type], ...] = (
     ("poll_votes", "user_id", int),
     ("participants", "user_id", int),
+    ("uwulock_config", "user_id", int),
+    ("ai_memory", "user_id", int),
+    ("voicemaster_channels", "owner_id", int),
     ("staff_application_submissions", "user_id", str),
     ("staff_team_submissions", "user_id", str),
 )
@@ -79,7 +79,6 @@ GUILD_DELETIONS: tuple[str, ...] = (
     "server_activity",
     "starboard_config",
     "starboard_messages",
-    "uwulock_config",
     "uwulock_messages",
     "voicemaster_settings",
     "voicemaster_channels",
@@ -91,6 +90,7 @@ GUILD_DOCUMENT_DELETIONS: tuple[str, ...] = (
     "giveaways",
     "polls",
     "staff_applications",
+    "uwulock_config",
 )
 
 # ── Never deleted by a standard request ─────────────────────────────────────

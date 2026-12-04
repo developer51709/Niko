@@ -26,6 +26,31 @@ msg = make_flat_msg(MESSAGES)
 # -----------------------------
 # UWU LOCK COG
 # -----------------------------
+async def _replace_stale_webhook(
+    cxn, guild_id: int, channel_id: int, stale_url: str, fresh_url: str
+) -> None:
+    """Point every rule in one channel from a dead webhook to its replacement.
+
+    The document API updates one document at a time, so each rule sharing the
+    stale URL is rewritten by its own full key.
+    """
+    store = cxn.documents("uwulock_config")
+    rows = await store.read({
+        "guild_id": int(guild_id),
+        "channel_id": int(channel_id),
+        "webhook_url": stale_url,
+    })
+    for row in rows:
+        await store.update(
+            {
+                "guild_id": int(guild_id),
+                "channel_id": int(channel_id),
+                "user_id": int(row["user_id"]),
+            },
+            {"$set": {"webhook_url": fresh_url}},
+        )
+
+
 async def _store_attribution(cxn, repost_id, message) -> None:
     """Remember which original message a transformed repost stands for.
 
@@ -56,9 +81,7 @@ class UwULock(commands.Cog):
 
     async def cog_load(self):
         """Load active lock rules from the primary database."""
-        rows = await self.bot.cxn.fetch(
-            "SELECT guild_id, channel_id, user_id, webhook_url FROM uwulock_config"
-        )
+        rows = await self.bot.cxn.documents("uwulock_config").read()
         for row in rows:
             self.data.setdefault(int(row["guild_id"]), {}).setdefault(
                 int(row["channel_id"]), {}
@@ -95,9 +118,8 @@ class UwULock(commands.Cog):
                     logging.warning("UwULock", f"Could not delete webhook for {channel_id}: {exc}")
                     return await ctx.send(msg(ctx, "fetch_fail"))
 
-            await self.bot.cxn.execute(
-                "DELETE FROM uwulock_config WHERE guild_id = $1 AND channel_id = $2 AND user_id = $3",
-                guild_id, channel_id, user_id,
+            await self.bot.cxn.documents("uwulock_config").delete(
+                {"guild_id": guild_id, "channel_id": channel_id, "user_id": user_id}
             )
             del self.data[guild_id][channel_id][user_id]
             if not self.data[guild_id][channel_id]:
@@ -142,21 +164,30 @@ class UwULock(commands.Cog):
                 return await ctx.send(msg(ctx, "fetch_fail"))
 
         if stale_webhook_url:
-            await self.bot.cxn.execute(
-                "UPDATE uwulock_config SET webhook_url = $1 "
-                "WHERE guild_id = $2 AND channel_id = $3 AND webhook_url = $4",
-                webhook.url, guild_id, channel_id, stale_webhook_url,
+            await _replace_stale_webhook(
+                self.bot.cxn, guild_id, channel_id, stale_webhook_url, webhook.url
             )
             for entry in channel_rules.values():
                 if entry["webhook"] == stale_webhook_url:
                     entry["webhook"] = webhook.url
 
         try:
-            await self.bot.cxn.execute(
-                "INSERT INTO uwulock_config (guild_id, channel_id, user_id, webhook_url) "
-                "VALUES ($1, $2, $3, $4)",
-                guild_id, channel_id, user_id, webhook.url,
-            )
+            store = self.bot.cxn.documents("uwulock_config")
+            # One rule per member per channel: a second lock must fail the same
+            # way the plain insert did, so the new webhook is cleaned up.
+            existing_row = await store.read_one({
+                "guild_id": guild_id,
+                "channel_id": channel_id,
+                "user_id": user_id,
+            })
+            if existing_row is not None:
+                raise RuntimeError("This member is already UwU-locked in this channel")
+            await store.write({
+                "guild_id": guild_id,
+                "channel_id": channel_id,
+                "user_id": user_id,
+                "webhook_url": webhook.url,
+            })
         except Exception:
             try:
                 await webhook.delete(reason="UwU lock setup could not be saved")

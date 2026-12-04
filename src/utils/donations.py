@@ -144,34 +144,33 @@ async def save_invoice(
     """Persist an OxaPay invoice so it survives bot restarts."""
     if not getattr(bot, "cxn", None):
         raise RuntimeError("The bot database is unavailable.")
-    await bot.cxn.execute(
-        """
-        INSERT INTO donation_invoices
-            (order_id, track_id, user_id, amount, currency, pay_currency, pay_link, status, channel_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, 'Waiting', $8)
-        ON CONFLICT(order_id) DO UPDATE SET
-            track_id = $9, user_id = $10, amount = $11, currency = $12,
-            pay_currency = $13, pay_link = $14, channel_id = $15
-        """,
-        order_id, track_id, user_id, amount, currency, pay_currency, pay_link, channel_id,
-        track_id, user_id, amount, currency, pay_currency, pay_link, channel_id,
-    )
+    store = bot.cxn.documents("donation_invoices")
+    # A re-save refreshes the payer's details but never resets the status: the
+    # old upsert only updated the non-status columns.
+    fields = {
+        "track_id": track_id,
+        "user_id": user_id,
+        "amount": amount,
+        "currency": currency,
+        "pay_currency": pay_currency,
+        "pay_link": pay_link,
+        "channel_id": channel_id,
+    }
+    if await store.read_one({"order_id": order_id}) is None:
+        await store.write({"order_id": order_id, "status": "Waiting", **fields})
+    else:
+        await store.update({"order_id": order_id}, {"$set": fields})
 
 
 async def get_invoice(bot, *, order_id: str | None = None, track_id: str | None = None):
     """Return one persisted invoice by its website order or OxaPay track ID."""
     if not getattr(bot, "cxn", None):
         return None
+    store = bot.cxn.documents("donation_invoices")
     if order_id:
-        return await bot.cxn.fetchrow(
-            "SELECT order_id, track_id, user_id, amount, currency, pay_currency, pay_link, status, channel_id, created_at, paid_at "
-            "FROM donation_invoices WHERE order_id = $1", order_id
-        )
+        return await store.read_one({"order_id": order_id})
     if track_id:
-        return await bot.cxn.fetchrow(
-            "SELECT order_id, track_id, user_id, amount, currency, pay_currency, pay_link, status, channel_id, created_at, paid_at "
-            "FROM donation_invoices WHERE track_id = $1", track_id
-        )
+        return await store.read_one({"track_id": track_id})
     return None
 
 
@@ -179,9 +178,8 @@ async def get_pending_invoices(bot) -> list:
     """Return invoices still eligible for a provider status check."""
     if not getattr(bot, "cxn", None):
         return []
-    return await bot.cxn.fetch(
-        "SELECT order_id, track_id, user_id, amount, currency, pay_currency, pay_link, status, channel_id "
-        "FROM donation_invoices WHERE status IN ('Waiting', 'Paying', 'Confirming')"
+    return await bot.cxn.documents("donation_invoices").read(
+        {"status": {"$in": ["Waiting", "Paying", "Confirming"]}}
     )
 
 
@@ -189,9 +187,9 @@ async def update_invoice_status(bot, track_id: str, status: str) -> None:
     """Store a non-terminal provider status without un-paying an invoice."""
     if not getattr(bot, "cxn", None):
         return
-    await bot.cxn.execute(
-        "UPDATE donation_invoices SET status = $1 WHERE track_id = $2 AND status <> 'Paid'",
-        status, track_id,
+    await bot.cxn.documents("donation_invoices").update(
+        {"track_id": track_id, "status": {"$ne": "Paid"}},
+        {"$set": {"status": status}},
     )
 
 
@@ -211,10 +209,13 @@ async def confirm_invoice(bot, track_id: str, provider_data: dict | None = None)
             return None, False
         if str(invoice.get("status", "")).lower() == "paid":
             return invoice, False
-        await bot.cxn.execute(
-            "UPDATE donation_invoices SET status = 'Paid', paid_at = datetime('now') "
-            "WHERE track_id = $1 AND status <> 'Paid'",
-            track_id,
+        # Stored as text, exactly as ``datetime('now')`` wrote it: UTC, second
+        # precision, no timezone suffix (a document update does not serialise
+        # a datetime, so the shape is formatted here).
+        paid_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        await bot.cxn.documents("donation_invoices").update(
+            {"track_id": track_id, "status": {"$ne": "Paid"}},
+            {"$set": {"status": "Paid", "paid_at": paid_at}},
         )
         refreshed = await get_invoice(bot, track_id=track_id) or invoice
         return refreshed, True
@@ -226,12 +227,9 @@ async def get_donation_totals(bot) -> dict:
     if not getattr(bot, "cxn", None):
         return totals
     try:
-        paid = await bot.cxn.fetchval(
-            "SELECT SUM(amount) FROM donation_invoices WHERE status = 'Paid'"
-        )
-        count = await bot.cxn.fetchval(
-            "SELECT COUNT(*) FROM donation_invoices WHERE status = 'Paid'"
-        )
+        paid_invoices = await bot.cxn.documents("donation_invoices").read({"status": "Paid"})
+        paid = sum(float(row.get("amount") or 0) for row in paid_invoices)
+        count = len(paid_invoices)
         donors = await bot.cxn.documents("donors").count()
     except Exception:
         return totals

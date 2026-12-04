@@ -1750,12 +1750,18 @@ async def _migrate_uwulock_data(bot):
                         webhook_url = entry.get("webhook") if isinstance(entry, dict) else None
                         if not webhook_url:
                             continue
-                        await bot.cxn.execute(
-                            "INSERT OR IGNORE INTO uwulock_config "
-                            "(guild_id, channel_id, user_id, webhook_url) "
-                            "VALUES ($1, $2, $3, $4)",
-                            guild_id, channel_id, user_id, webhook_url,
-                        )
+                        lock_store = bot.cxn.documents("uwulock_config")
+                        if await lock_store.read_one({
+                            "guild_id": guild_id,
+                            "channel_id": channel_id,
+                            "user_id": user_id,
+                        }) is None:
+                            await lock_store.write({
+                                "guild_id": guild_id,
+                                "channel_id": channel_id,
+                                "user_id": user_id,
+                                "webhook_url": webhook_url,
+                            })
                         migrated += 1
 
         backup_path = path + ".migrated"

@@ -10,6 +10,7 @@ score, which has been removed entirely.
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 from typing import NamedTuple, Optional
 
 #: Long-term notes kept per (guild, user). Older lines are dropped at a line
@@ -57,16 +58,20 @@ async def _ensure_table(pool) -> None:
     _table_pool = pool
 
 
+def _store(pool):
+    """The memory collection, keyed by the guild and member pair."""
+    return pool.documents(_TABLE)
+
+
 async def _read(guild_id: int, user_id: int):
     pool = _pool()
     if pool is None:
         return None
     await _ensure_table(pool)
-    return await pool.fetchrow(
-        "SELECT memory, history FROM ai_memory WHERE guild_id = $1 AND user_id = $2",
-        int(guild_id),
-        int(user_id),
-    )
+    return await _store(pool).read_one({
+        "guild_id": int(guild_id),
+        "user_id": int(user_id),
+    })
 
 
 def _decode_history(raw) -> list[dict]:
@@ -166,14 +171,15 @@ async def record_turn(
             user_label=user_label,
             assistant_label=assistant_label,
         )
-        await pool.execute(
-            "INSERT OR REPLACE INTO ai_memory (guild_id, user_id, memory, history)"
-            " VALUES ($1, $2, $3, $4)",
-            int(guild_id),
-            int(user_id),
-            memory,
-            json.dumps(turns),
-        )
+        await _store(pool).write({
+            "guild_id": int(guild_id),
+            "user_id": int(user_id),
+            "memory": memory,
+            # The column holds JSON text, not a native list, so rows written by
+            # the old SQL path and by this one stay identical.
+            "history": json.dumps(turns),
+            "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        })
     except Exception:  # noqa: BLE001 - a failed memory write must not lose the reply
         return
 
@@ -204,11 +210,7 @@ async def clear_user(guild_id: int, user_id: int) -> None:
     if pool is None:
         return
     await _ensure_table(pool)
-    await pool.execute(
-        "DELETE FROM ai_memory WHERE guild_id = $1 AND user_id = $2",
-        int(guild_id),
-        int(user_id),
-    )
+    await _store(pool).delete({"guild_id": int(guild_id), "user_id": int(user_id)})
 
 
 async def clear_user_everywhere(user_id: int) -> None:
@@ -217,7 +219,7 @@ async def clear_user_everywhere(user_id: int) -> None:
     if pool is None:
         return
     await _ensure_table(pool)
-    await pool.execute("DELETE FROM ai_memory WHERE user_id = $1", int(user_id))
+    await _store(pool).delete({"user_id": int(user_id)}, many=True)
 
 
 async def clear_guild(guild_id: int) -> None:
@@ -226,4 +228,4 @@ async def clear_guild(guild_id: int) -> None:
     if pool is None:
         return
     await _ensure_table(pool)
-    await pool.execute("DELETE FROM ai_memory WHERE guild_id = $1", int(guild_id))
+    await _store(pool).delete({"guild_id": int(guild_id)}, many=True)
