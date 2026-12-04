@@ -4,6 +4,7 @@ Handles connection, table creation, and legacy migrations.
 """
 
 import os
+import secrets
 import sqlite3 as _sqlite3
 import time
 
@@ -1946,15 +1947,14 @@ async def _migrate_warns_data(bot):
                 for w in warn_list:
                     if not isinstance(w, dict):
                         continue
-                    await bot.cxn.execute(
-                        "INSERT INTO warns (guild_id, user_id, moderator_id, reason, created_at) "
-                        "VALUES ($1, $2, $3, $4, $5)",
-                        guild_id,
-                        user_id,
-                        w.get("mod", 0),
-                        w.get("reason", ""),
-                        w.get("time", ""),
-                    )
+                    await bot.cxn.documents("warns").write({
+                        "id": secrets.randbits(48) or 1,
+                        "guild_id": guild_id,
+                        "user_id": user_id,
+                        "moderator_id": w.get("mod", 0),
+                        "reason": w.get("reason", ""),
+                        "created_at": w.get("time", ""),
+                    })
                     migrated += 1
 
         os.rename(path, path + ".migrated")
@@ -1993,14 +1993,13 @@ async def _migrate_mutes_data(bot):
                     user_id = int(uid_str)
                 except (TypeError, ValueError):
                     continue
-                await bot.cxn.execute(
-                    "INSERT INTO mutes (guild_id, user_id, reason, until) "
-                    "VALUES ($1, $2, $3, $4)",
-                    guild_id,
-                    user_id,
-                    mute_data.get("reason"),
-                    mute_data.get("until"),
-                )
+                await bot.cxn.documents("mutes").write({
+                    "id": secrets.randbits(48) or 1,
+                    "guild_id": guild_id,
+                    "user_id": user_id,
+                    "reason": mute_data.get("reason"),
+                    "until": mute_data.get("until"),
+                })
                 migrated += 1
 
         os.rename(path, path + ".migrated")

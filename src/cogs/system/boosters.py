@@ -33,6 +33,8 @@ HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})$")
 
 #: One settings document per guild.
 BOOSTER_CONFIG = "booster_config"
+#: One personal-role document per member per guild.
+BOOSTER_ROLES = "booster_roles"
 
 
 def _config_from(document: dict | None) -> dict:
@@ -63,6 +65,36 @@ async def save_booster_config(pool, guild_id: int, config: dict) -> None:
         "boost_message": stored["boost_message"],
         "unboost_message": stored["unboost_message"],
     })
+
+
+async def get_booster_role(pool, guild_id: int, user_id: int) -> dict | None:
+    """The personal role Niko created for one member, if there is one."""
+    return await pool.documents(BOOSTER_ROLES).read_one({
+        "guild_id": int(guild_id),
+        "user_id": int(user_id),
+    })
+
+
+async def save_booster_role(pool, guild_id: int, user_id: int, role_id: int) -> None:
+    """Record a member's personal role, one per member per guild."""
+    await pool.documents(BOOSTER_ROLES).write({
+        "guild_id": int(guild_id),
+        "user_id": int(user_id),
+        "role_id": int(role_id),
+    })
+
+
+async def forget_booster_role(pool, guild_id: int, user_id: int) -> None:
+    """Drop one member's record once the role itself is gone."""
+    await pool.documents(BOOSTER_ROLES).delete({
+        "guild_id": int(guild_id),
+        "user_id": int(user_id),
+    })
+
+
+async def guild_booster_roles(pool, guild_id: int) -> list[dict]:
+    """Every saved personal role in one guild."""
+    return await pool.documents(BOOSTER_ROLES).read({"guild_id": int(guild_id)})
 
 
 def _parse_color(value: str) -> discord.Colour | None:
@@ -122,18 +154,11 @@ class BoosterRoles(commands.Cog):
 
         key = (member.guild.id, member.id)
         async with self._member_locks[key]:
-            row = await self.bot.cxn.fetchrow(
-                "SELECT role_id FROM booster_roles WHERE guild_id = $1 AND user_id = $2",
-                member.guild.id,
-                member.id,
-            )
+            row = await get_booster_role(self.bot.cxn, member.guild.id, member.id)
             role = member.guild.get_role(int(row["role_id"])) if row else None
             if row and role is None:
-                await self.bot.cxn.execute(
-                    "DELETE FROM booster_roles WHERE guild_id = $1 AND user_id = $2",
-                    member.guild.id,
-                    member.id,
-                )
+                # The member (or the team) deleted the role Discord-side.
+                await forget_booster_role(self.bot.cxn, member.guild.id, member.id)
             if role is not None:
                 if role not in member.roles:
                     await member.add_roles(role, reason="Restore the member's booster role")
@@ -148,12 +173,8 @@ class BoosterRoles(commands.Cog):
             )
             try:
                 await member.add_roles(role, reason="Assign the member's booster role")
-                await self.bot.cxn.execute(
-                    "INSERT OR REPLACE INTO booster_roles (guild_id, user_id, role_id) "
-                    "VALUES ($1, $2, $3)",
-                    member.guild.id,
-                    member.id,
-                    role.id,
+                await save_booster_role(
+                    self.bot.cxn, member.guild.id, member.id, role.id
                 )
             except Exception:
                 try:
@@ -164,11 +185,7 @@ class BoosterRoles(commands.Cog):
             return role
 
     async def _remove_role(self, guild: discord.Guild, user_id: int) -> None:
-        row = await self.bot.cxn.fetchrow(
-            "SELECT role_id FROM booster_roles WHERE guild_id = $1 AND user_id = $2",
-            guild.id,
-            user_id,
-        )
+        row = await get_booster_role(self.bot.cxn, guild.id, user_id)
         if row is None:
             return
         role = guild.get_role(int(row["role_id"]))
@@ -180,11 +197,7 @@ class BoosterRoles(commands.Cog):
             except discord.HTTPException:
                 log.exception("Could not delete booster role %s in guild %s", role.id, guild.id)
                 return
-        await self.bot.cxn.execute(
-            "DELETE FROM booster_roles WHERE guild_id = $1 AND user_id = $2",
-            guild.id,
-            user_id,
-        )
+        await forget_booster_role(self.bot.cxn, guild.id, user_id)
 
     async def sync_guild(self, guild: discord.Guild) -> None:
         """Apply the current role switch to cached boosters and saved roles."""
@@ -196,9 +209,7 @@ class BoosterRoles(commands.Cog):
         self._syncing_guilds.add(guild.id)
         try:
             config = await self._config(guild.id)
-            rows = await self.bot.cxn.fetch(
-                "SELECT user_id FROM booster_roles WHERE guild_id = $1", guild.id
-            )
+            rows = await guild_booster_roles(self.bot.cxn, guild.id)
             if not config["roles_enabled"]:
                 for row in rows:
                     await self._remove_role(guild, int(row["user_id"]))

@@ -547,12 +547,7 @@ class ModerationUtils(commands.Cog):
             "source_bot_id": source_bot_id,
         }
         try:
-            await pool.execute(
-                "INSERT INTO warns (id, guild_id, user_id, moderator_id, reason, created_at, "
-                "source_bot_id) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-                warn_id, int(guild_id), int(user_id), int(moderator_id),
-                str(reason or ""), created_at, source_bot_id,
-            )
+            await pool.documents("warns").write(record)
         except Exception as e:
             from utils import logging
             logging.error("Moderation", f"Failed to add warn for {user_id} in {guild_id}: {e}")
@@ -572,17 +567,12 @@ class ModerationUtils(commands.Cog):
             return None
         reason = str(reason or "").strip()[:1000]
         try:
-            row = await pool.fetchrow(
-                "SELECT id, guild_id, user_id, moderator_id, reason, created_at, source_bot_id "
-                "FROM warns WHERE id = $1 AND guild_id = $2",
-                int(warn_id), int(guild_id),
-            )
+            store = pool.documents("warns")
+            key = {"id": int(warn_id), "guild_id": int(guild_id)}
+            row = await store.read_one(key)
             if row is None:
                 return None
-            await pool.execute(
-                "UPDATE warns SET reason = $1 WHERE id = $2 AND guild_id = $3",
-                reason, int(warn_id), int(guild_id),
-            )
+            await store.update(key, {"$set": {"reason": reason}})
         except Exception as e:
             from utils import logging
             logging.error("Moderation", f"Failed to update warn {warn_id} in {guild_id}: {e}")
@@ -605,18 +595,13 @@ class ModerationUtils(commands.Cog):
             return None, 0
         offset = max(0, int(offset))
         limit = max(1, min(int(limit), 500))
-        where = "guild_id = $1"
-        args = [int(guild_id)]
+        query = {"guild_id": int(guild_id)}
         if user_id is not None:
-            where += " AND user_id = $2"
-            args.append(int(user_id))
+            query["user_id"] = int(user_id)
         try:
-            total = int(await pool.fetchval(f"SELECT COUNT(*) FROM warns WHERE {where}", *args) or 0)
-            rows = await pool.fetch(
-                "SELECT id, guild_id, user_id, moderator_id, reason, created_at, source_bot_id "
-                f"FROM warns WHERE {where} ORDER BY id ASC LIMIT ? OFFSET ?",
-                *args, limit, offset,
-            )
+            rows = await pool.documents("warns").read(query, sort=[("id", 1)])
+            total = len(rows)
+            rows = rows[offset:offset + limit]
         except Exception as e:
             from utils import logging
             logging.error("Moderation", f"Failed to list warnings for {guild_id}: {e}")
@@ -629,17 +614,12 @@ class ModerationUtils(commands.Cog):
         if pool is None:
             return None
         try:
-            row = await pool.fetchrow(
-                "SELECT id, guild_id, user_id, moderator_id, reason, created_at "
-                "FROM warns WHERE id = $1 AND guild_id = $2",
-                int(warn_id), int(guild_id),
-            )
+            store = pool.documents("warns")
+            key = {"id": int(warn_id), "guild_id": int(guild_id)}
+            row = await store.read_one(key)
             if row is None:
                 return None
-            await pool.execute(
-                "DELETE FROM warns WHERE id = $1 AND guild_id = $2",
-                int(warn_id), int(guild_id),
-            )
+            await store.delete(key)
         except Exception as e:
             from utils import logging
             logging.error("Moderation", f"Failed to delete warn {warn_id} in {guild_id}: {e}")
@@ -654,36 +634,19 @@ class ModerationUtils(commands.Cog):
         if pool is None:
             return []
         try:
-            if pool.db_type == "mongodb":
-                results = []
-                async for doc in pool.collection("warns").find(
-                    {"guild_id": guild_id, "user_id": user_id}
-                ):
-                    results.append({
-                        "id": doc.get("id"),
-                        "mod": doc.get("moderator_id", 0),
-                        "reason": doc.get("reason", ""),
-                        "time": doc.get("created_at", ""),
-                        "source_bot_id": doc.get("source_bot_id"),
-                    })
-                return results
-            else:
-                rows = await pool.fetch(
-                    "SELECT id, moderator_id, reason, created_at, source_bot_id FROM warns "
-                    "WHERE guild_id = $1 AND user_id = $2 "
-                    "ORDER BY id ASC",
-                    guild_id, user_id,
-                )
-                return [
-                    {
-                        "id": row["id"],
-                        "mod": row["moderator_id"],
-                        "reason": row["reason"],
-                        "time": row["created_at"],
-                        "source_bot_id": row["source_bot_id"],
-                    }
-                    for row in rows
-                ]
+            rows = await pool.documents("warns").read(
+                {"guild_id": guild_id, "user_id": user_id}, sort=[("id", 1)]
+            )
+            return [
+                {
+                    "id": row.get("id"),
+                    "mod": row.get("moderator_id", 0),
+                    "reason": row.get("reason", ""),
+                    "time": row.get("created_at", ""),
+                    "source_bot_id": row.get("source_bot_id"),
+                }
+                for row in rows
+            ]
         except Exception as e:
             from utils import logging
             logging.error("Moderation", f"Failed to get warnings for {user_id} in {guild_id}: {e}")
@@ -695,15 +658,10 @@ class ModerationUtils(commands.Cog):
         if pool is None:
             return 0
         try:
-            rows = await pool.fetch(
-                "SELECT id, guild_id, user_id, moderator_id, reason, created_at "
-                "FROM warns WHERE guild_id = $1 AND user_id = $2 ORDER BY id ASC",
-                int(guild_id), int(user_id),
-            )
-            await pool.execute(
-                "DELETE FROM warns WHERE guild_id = $1 AND user_id = $2",
-                int(guild_id), int(user_id),
-            )
+            store = pool.documents("warns")
+            query = {"guild_id": int(guild_id), "user_id": int(user_id)}
+            rows = await store.read(query, sort=[("id", 1)])
+            await store.delete(query, many=True)
         except Exception as e:
             from utils import logging
             logging.error("Moderation", f"Failed to clear warnings for {user_id} in {guild_id}: {e}")
@@ -899,45 +857,31 @@ class ModerationUtils(commands.Cog):
         if isinstance(until, datetime):
             until = until.isoformat()
         try:
-            if pool.db_type == "mongodb":
-                # One document per member, keyed by its case id: ``mutes`` declares
-                # ``id`` as its primary key, and a document whose ``_id`` is an
-                # auto ObjectId cannot be found by that key. The id is kept across
-                # re-mutes; a legacy ObjectId document is re-keyed once, here.
-                collection = pool.collection("mutes")
-                existing = await collection.find_one(
-                    {"guild_id": int(guild_id), "user_id": int(user_id)}
-                )
-                mute_id = (existing or {}).get("id") or (secrets.randbits(48) or 1)
-                document = {
-                    "id": mute_id,
-                    "guild_id": int(guild_id),
-                    "user_id": int(user_id),
-                    "reason": reason,
-                    "until": until,
-                    "created_at": datetime.now(timezone.utc).isoformat(),
-                }
-                if existing is None or existing.get("_id") == mute_id:
-                    await collection.replace_one(
-                        {"_id": mute_id}, document, upsert=True
-                    )
-                else:
-                    # Written first so an interrupted re-key duplicates the mute
-                    # for a moment instead of losing it.
-                    await collection.insert_one({**document, "_id": mute_id})
-                    await collection.delete_one({"_id": existing["_id"]})
-            else:
-                # One row per member: re-muting or adopting a timeout replaces
-                # the expiry instead of stacking a second row on top of it.
-                await pool.execute(
-                    "DELETE FROM mutes WHERE guild_id = $1 AND user_id = $2",
-                    int(guild_id), int(user_id),
-                )
-                await pool.execute(
-                    "INSERT INTO mutes (guild_id, user_id, reason, until) "
-                    "VALUES ($1, $2, $3, $4)",
-                    int(guild_id), int(user_id), reason, until,
-                )
+            # One document per member, keyed by its case id: ``mutes`` declares
+            # ``id`` as its primary key, and a document whose ``_id`` is an auto
+            # ObjectId cannot be found by that key. The id is kept across
+            # re-mutes; a legacy ObjectId document is re-keyed once, here.
+            store = pool.documents("mutes")
+            query = {"guild_id": int(guild_id), "user_id": int(user_id)}
+            existing = await store.read_one(query)
+            mute_id = (existing or {}).get("id") or (secrets.randbits(48) or 1)
+            if (
+                pool.db_type == "mongodb"
+                and existing is not None
+                and existing.get("_id") != mute_id
+            ):
+                # Removed only after its replacement is written below, so an
+                # interrupted re-key duplicates the mute for a moment instead of
+                # losing it.
+                await pool.collection("mutes").delete_one({"_id": existing["_id"]})
+            await store.write({
+                "id": mute_id,
+                "guild_id": int(guild_id),
+                "user_id": int(user_id),
+                "reason": reason,
+                "until": until,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            })
         except Exception as e:
             from utils import logging
             logging.error("Moderation", f"Failed to save mute for {user_id}: {e}")
@@ -948,15 +892,9 @@ class ModerationUtils(commands.Cog):
         if pool is None:
             return None
         try:
-            if pool.db_type == "mongodb":
-                return await pool.collection("mutes").find_one({
-                    "guild_id": int(guild_id), "user_id": int(user_id),
-                })
-            rows = await pool.fetch(
-                "SELECT id, reason, until FROM mutes WHERE guild_id = $1 AND user_id = $2",
-                int(guild_id), int(user_id),
-            )
-            return rows[0] if rows else None
+            return await pool.documents("mutes").read_one({
+                "guild_id": int(guild_id), "user_id": int(user_id),
+            })
         except Exception as e:
             from utils import logging
             logging.error("Moderation", f"Failed to read mute for {user_id}: {e}")
@@ -1060,16 +998,9 @@ class ModerationUtils(commands.Cog):
         if pool is None:
             return
         try:
-            if pool.db_type == "mongodb":
-                await pool.collection("mutes").delete_many({
-                    "guild_id": int(guild_id),
-                    "user_id": int(user_id),
-                })
-            else:
-                await pool.execute(
-                    "DELETE FROM mutes WHERE guild_id = $1 AND user_id = $2",
-                    int(guild_id), int(user_id),
-                )
+            await pool.documents("mutes").delete(
+                {"guild_id": int(guild_id), "user_id": int(user_id)}, many=True
+            )
         except Exception as e:
             from utils import logging
             logging.error("Moderation", f"Failed to remove mute for {user_id}: {e}")
@@ -1195,14 +1126,14 @@ class ModerationUtils(commands.Cog):
             pool = _pool()
             if pool is not None:
                 try:
-                    if pool.db_type == "mongodb":
-                        records = [
-                            doc async for doc in pool.collection("mutes").find({"until": {"$ne": None}})
-                        ]
-                    else:
-                        records = await pool.fetch(
-                            "SELECT id, guild_id, user_id, until, reason FROM mutes WHERE until IS NOT NULL"
-                        )
+                    # Filtered here: a null comparison is not portable across
+                    # the document backends, and a missing ``until`` simply
+                    # means the mute has no expiry.
+                    records = [
+                        record
+                        for record in await pool.documents("mutes").read()
+                        if record.get("until") is not None
+                    ]
                     for record in records:
                         until = _parse_mute_until(record.get("until"))
                         if until is None or now < until:

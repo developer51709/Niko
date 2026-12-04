@@ -53,21 +53,13 @@ def now() -> float:
 
 async def get_account(pool, user_id: int) -> str | None:
     """The Last.fm handle this member linked, if any."""
-    row = await pool.fetchrow(
-        "SELECT username, checked_at FROM lastfm_users WHERE user_id = $1",
-        int(user_id),
-    )
+    row = await pool.documents("lastfm_users").read_one({"user_id": int(user_id)})
     return row["username"] if row else None
 
 
 async def get_account_row(pool, user_id: int) -> dict | None:
     """The link row (handle, timestamps and whether it was OAuth-verified)."""
-    row = await pool.fetchrow(
-        "SELECT user_id, username, session_key, linked_at, checked_at "
-        "FROM lastfm_users WHERE user_id = $1",
-        int(user_id),
-    )
-    return dict(row) if row else None
+    return await pool.documents("lastfm_users").read_one({"user_id": int(user_id)})
 
 
 async def get_accounts(pool, user_ids: Iterable[int]) -> dict[int, str]:
@@ -76,13 +68,10 @@ async def get_accounts(pool, user_ids: Iterable[int]) -> dict[int, str]:
     if not ids:
         return {}
     found: dict[int, str] = {}
+    store = pool.documents("lastfm_users")
     for start in range(0, len(ids), 90):
         chunk = ids[start:start + 90]
-        placeholders = ", ".join("$%d" % (index + 1) for index in range(len(chunk)))
-        rows = await pool.fetch(
-            f"SELECT user_id, username FROM lastfm_users WHERE user_id IN ({placeholders})",
-            *chunk,
-        )
+        rows = await store.read({"user_id": {"$in": chunk}})
         for row in rows:
             found[int(row["user_id"])] = row["username"]
     return found
@@ -103,6 +92,7 @@ async def set_account(
     session for one member's Last.fm account to somebody else's row.
     """
     stamp = now()
+    store = pool.documents("lastfm_users")
     if session_key is None:
         existing = None
         try:
@@ -112,39 +102,53 @@ async def set_account(
         if existing and str(existing.get("session_key") or ""):
             previous = str(existing.get("username") or "").casefold()
             if previous and previous != str(username).casefold():
-                await pool.execute(
-                    "UPDATE lastfm_users SET session_key = NULL WHERE user_id = $1",
-                    int(user_id),
+                await store.update(
+                    {"user_id": int(user_id)}, {"$set": {"session_key": None}}
                 )
-        await pool.execute(
-            "INSERT INTO lastfm_users (user_id, username, linked_at, checked_at) "
-            "VALUES ($1, $2, $3, $4) "
-            "ON CONFLICT (user_id) DO UPDATE SET username = $5, checked_at = $6",
-            int(user_id), str(username), stamp, stamp, str(username), stamp,
+        if existing:
+            # A typed handle never rewrites the first link time.
+            await store.update(
+                {"user_id": int(user_id)},
+                {"$set": {"username": str(username), "checked_at": stamp}},
+            )
+        else:
+            await store.write({
+                "user_id": int(user_id),
+                "username": str(username),
+                "linked_at": stamp,
+                "checked_at": stamp,
+            })
+        return
+    if await store.read_one({"user_id": int(user_id)}) is not None:
+        await store.update(
+            {"user_id": int(user_id)},
+            {"$set": {
+                "username": str(username),
+                "session_key": str(session_key),
+                "checked_at": stamp,
+            }},
         )
         return
-    await pool.execute(
-        "INSERT INTO lastfm_users (user_id, username, session_key, linked_at, checked_at) "
-        "VALUES ($1, $2, $3, $4, $5) "
-        "ON CONFLICT (user_id) DO UPDATE SET username = $6, session_key = $7, "
-        "checked_at = $8",
-        int(user_id), str(username), str(session_key), stamp, stamp,
-        str(username), str(session_key), stamp,
-    )
+    await store.write({
+        "user_id": int(user_id),
+        "username": str(username),
+        "session_key": str(session_key),
+        "linked_at": stamp,
+        "checked_at": stamp,
+    })
 
 
 async def remove_account(pool, user_id: int) -> None:
     """Forget a member's link. Index rows are left alone on purpose: they are
     other members' ranking data too, and a relink should not rewrite a server."""
-    await pool.execute("DELETE FROM lastfm_users WHERE user_id = $1", int(user_id))
+    await pool.documents("lastfm_users").delete({"user_id": int(user_id)})
 
 
 async def touch_account(pool, user_id: int, checked_at: float | None = None) -> None:
     """Record that the linked handle was seen to exist on Last.fm."""
-    await pool.execute(
-        "UPDATE lastfm_users SET checked_at = $1 WHERE user_id = $2",
-        float(checked_at if checked_at is not None else now()),
-        int(user_id),
+    await pool.documents("lastfm_users").update(
+        {"user_id": int(user_id)},
+        {"$set": {"checked_at": float(checked_at if checked_at is not None else now())}},
     )
 
 

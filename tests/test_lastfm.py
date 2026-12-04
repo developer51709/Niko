@@ -344,6 +344,40 @@ class _IndexDocuments:
         }
 
 
+class _UserDocuments:
+    """The account links as documents over the pool's seeded row."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def read_one(self, filter_doc, projection=None):
+        if self.pool.row is None:
+            return None
+        row = dict(self.pool.row)
+        if "user_id" not in row:
+            row["user_id"] = filter_doc.get("user_id")
+        return row
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        return [dict(row) for row in self.pool.rows]
+
+    async def write(self, document, *, key=None):
+        self.pool.executed.append(("INSERT lastfm_users", dict(document)))
+        self.pool.users[int(document["user_id"])] = dict(document)
+        return {"id": document["user_id"], "created": True}
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        self.pool.executed.append(("UPDATE lastfm_users", dict(update.get("$set") or {})))
+        row = self.pool.users.get(int(filter_doc.get("user_id")))
+        if row is not None:
+            row.update(update.get("$set") or {})
+        return {"matched_count": 1, "modified_count": 1}
+
+    async def delete(self, filter_doc, *, many=False):
+        self.pool.executed.append(("DELETE lastfm_users", dict(filter_doc)))
+        return 1
+
+
 class _Pool:
     """A pool that records statements and answers the one read the index needs."""
 
@@ -354,8 +388,11 @@ class _Pool:
         self.fetched = []
         self.index = {}
         self.written = []
+        self.users = {}
 
     def documents(self, name):
+        if name == "lastfm_users":
+            return _UserDocuments(self)
         assert name == "lastfm_artist_index", name
         return _IndexDocuments(self)
 
@@ -405,14 +442,14 @@ def test_indexing_raises_a_count_when_the_member_listened_more():
 def test_an_approval_stores_the_session_key_and_a_typed_link_keeps_it():
     pool = _Pool()
     asyncio.run(_store.set_account(pool, 1, "soren", session_key="abc123"))
-    query, args = pool.executed[0]
-    assert "session_key" in query
-    assert "abc123" in args
+    _query, document = pool.executed[0]
+    assert document["session_key"] == "abc123"
+    assert pool.users[1]["session_key"] == "abc123"
 
     # Typing a handle does not prove ownership, so it must not erase the proof
     # an earlier approval stored.
     asyncio.run(_store.set_account(pool, 1, "soren"))
-    assert "session_key" not in pool.executed[1][0]
+    assert "session_key" not in pool.executed[1][1]
 
 
 def test_typing_a_different_handle_drops_the_old_approval():
@@ -420,12 +457,14 @@ def test_typing_a_different_handle_drops_the_old_approval():
     # one Last.fm account to a row that now names another.
     pool = _Pool(row={"user_id": 1, "username": "Old", "session_key": "abc"})
     asyncio.run(_store.set_account(pool, 1, "new"))
-    assert any("session_key = NULL" in query for query, _ in pool.executed)
+    assert any(
+        update.get("session_key", "missing") is None for _query, update in pool.executed
+    )
 
     # The same handle in different casing is the same account: keep it.
     same = _Pool(row={"user_id": 1, "username": "Soren", "session_key": "abc"})
     asyncio.run(_store.set_account(same, 1, "soren"))
-    assert not any("NULL" in query for query, _ in same.executed)
+    assert not any("session_key" in update for _query, update in same.executed)
 
 
 def test_a_dm_has_no_index_to_write_to():
@@ -1310,7 +1349,7 @@ def test_unlink_confirms_the_handle_it_removed():
     assert "session key" in text
     assert "boards keep" in text
     assert "/fm link" in text
-    assert any("DELETE FROM lastfm_users" in query for query, _ in pool.executed)
+    assert any(query == "DELETE lastfm_users" for query, _ in pool.executed)
 
 
 def _top_artists_payload(artists):

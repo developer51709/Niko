@@ -22,29 +22,70 @@ from cogs.moderation import utils as mod_utils  # noqa: E402
 WARN_SOURCE = "https://nikobot.cc/docs/verified-applications"
 
 
+class _Documents:
+    """A tiny in-memory document store, enough for the warn methods."""
+
+    def __init__(self, pool, name):
+        self.pool = pool
+        self.name = name
+
+    def _matches(self, filter_doc):
+        return [
+            row
+            for row in self.pool.rows.setdefault(self.name, {}).values()
+            if all(row.get(column) == value for column, value in (filter_doc or {}).items())
+        ]
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        rows = [dict(row) for row in self._matches(filter_doc)]
+        for column, direction in reversed(list(sort or [])):
+            rows.sort(key=lambda row: row.get(column) or 0, reverse=int(direction) < 0)
+        if skip:
+            rows = rows[int(skip):]
+        return rows[: int(limit)] if limit is not None else rows
+
+    async def read_one(self, filter_doc, projection=None):
+        rows = await self.read(filter_doc, limit=1)
+        return rows[0] if rows else None
+
+    async def count(self, filter_doc=None):
+        return len(self._matches(filter_doc))
+
+    async def write(self, document, *, key=None):
+        self.pool.rows.setdefault(self.name, {})[document["id"]] = dict(document)
+        self.pool.calls.append(("write", self.name, dict(document)))
+        return {"id": document["id"], "created": True}
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        rows = self._matches(filter_doc)
+        for row in rows:
+            row.update(update.get("$set") or {})
+        self.pool.calls.append(("update", self.name, dict(filter_doc), dict(update.get("$set") or {})))
+        return {"matched_count": len(rows), "modified_count": len(rows)}
+
+    async def delete(self, filter_doc, *, many=False):
+        doomed = [
+            key
+            for key, row in self.pool.rows.setdefault(self.name, {}).items()
+            if all(row.get(column) == value for column, value in (filter_doc or {}).items())
+        ][: None if many else 1]
+        for key in doomed:
+            del self.pool.rows[self.name][key]
+        self.pool.calls.append(("delete", self.name, dict(filter_doc), many))
+        return len(doomed)
+
+
 class FakePool:
     """Enough of the database adapter for the warning methods."""
 
     db_type = "sqlite"
 
     def __init__(self, rows=()):
-        self.rows = list(rows)
-        self.calls: list[tuple[str, tuple]] = []
+        self.rows = {"warns": {int(row["id"]): dict(row) for row in rows}, "mutes": {}}
+        self.calls: list[tuple] = []
 
-    async def execute(self, sql, *args):
-        self.calls.append((sql, args))
-
-    async def fetchrow(self, sql, *args):
-        for row in self.rows:
-            if row["id"] == args[0]:
-                return row
-        return None
-
-    async def fetch(self, sql, *args):
-        return list(self.rows)
-
-    async def fetchval(self, sql, *args):
-        return len(self.rows)
+    def documents(self, name):
+        return _Documents(self, name)
 
 
 def _utils(monkeypatch, pool) -> mod_utils.ModerationUtils:
@@ -61,9 +102,9 @@ def test_an_api_warning_records_the_application_bot(monkeypatch):
     record = asyncio.run(utils.add_warn(10, 20, 30, "spam", source_bot_id=777))
 
     assert record["source_bot_id"] == 777
-    insert = [call for call in pool.calls if "INSERT INTO warns" in call[0]][0]
-    assert "source_bot_id" in insert[0]
-    assert insert[1][-1] == 777
+    stored = pool.rows["warns"][int(record["id"])]
+    assert stored["source_bot_id"] == 777
+    assert stored["guild_id"] == 10 and stored["user_id"] == 20
 
 
 def test_a_moderator_warning_has_no_source(monkeypatch):
@@ -77,7 +118,7 @@ def test_a_moderator_warning_has_no_source(monkeypatch):
 
 def test_get_warnings_exposes_the_case_id_and_source(monkeypatch):
     pool = FakePool([{
-        "id": 5, "moderator_id": 30, "reason": "spam",
+        "id": 5, "guild_id": 10, "user_id": 20, "moderator_id": 30, "reason": "spam",
         "created_at": "2026-11-05T00:00:00+00:00", "source_bot_id": 777,
     }])
     utils = _utils(monkeypatch, pool)
@@ -90,7 +131,7 @@ def test_get_warnings_exposes_the_case_id_and_source(monkeypatch):
 
 def test_editing_a_warning_keeps_its_id_and_source(monkeypatch):
     pool = FakePool([{
-        "id": 5, "guild_id": "10", "user_id": "20", "moderator_id": 30,
+        "id": 5, "guild_id": 10, "user_id": 20, "moderator_id": 30,
         "reason": "old", "created_at": "2026-11-05T00:00:00+00:00",
         "source_bot_id": 777,
     }])
@@ -101,12 +142,12 @@ def test_editing_a_warning_keeps_its_id_and_source(monkeypatch):
     assert updated["id"] == 5
     assert updated["source_bot_id"] == 777
     assert updated["reason"] == "corrected reason"
-    assert any("UPDATE warns SET reason" in sql for sql, _ in pool.calls)
+    assert ("update", "warns", {"id": 5, "guild_id": 10}, {"reason": "corrected reason"}) in pool.calls
 
 
 def test_deleting_one_case_does_not_touch_the_rest(monkeypatch):
     pool = FakePool([{
-        "id": 5, "guild_id": "10", "user_id": "20", "moderator_id": 30,
+        "id": 5, "guild_id": 10, "user_id": 20, "moderator_id": 30,
         "reason": "spam", "created_at": "2026-11-05T00:00:00+00:00",
         "source_bot_id": None,
     }])
@@ -115,8 +156,8 @@ def test_deleting_one_case_does_not_touch_the_rest(monkeypatch):
     removed = asyncio.run(utils.delete_warning(10, 5))
 
     assert removed["id"] == 5
-    deletes = [call for call in pool.calls if call[0].startswith("DELETE FROM warns")]
-    assert deletes and "id = $1 AND guild_id = $2" in deletes[0][0]
+    assert ("delete", "warns", {"id": 5, "guild_id": 10}, False) in pool.calls
+    assert pool.rows["warns"] == {}
 
 
 def test_the_panel_pages_four_warnings_at_a_time():
