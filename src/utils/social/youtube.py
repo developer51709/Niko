@@ -12,6 +12,19 @@ _YT_THUMB = "https://img.youtube.com/vi/{video_id}/maxresdefault.jpg"
 #: A channel id is always "UC" plus 22 URL-safe base64 characters.
 _CHANNEL_ID_RE = re.compile(r"^UC[A-Za-z0-9_\-]{22}$")
 
+#: A pasted profile link, with or without a scheme. The dashboard detects the
+#: platform from a link and hands it to the resolver unchanged, so links have to
+#: work here as well as bare handles do.
+_PROFILE_URL_RE = re.compile(
+    r"^(?:https?://)?(?:www\.|m\.)?(?:youtube\.com|youtu\.be)/(?P<rest>[^\s#]*)",
+    re.IGNORECASE,
+)
+
+#: The path shapes that name a channel: /channel/<id>, /@handle, /c/<name>, /user/<name>.
+_CHANNEL_PATH_RE = re.compile(r"^channel/(UC[A-Za-z0-9_\-]{22})(?:[/?]|$)")
+_HANDLE_PATH_RE = re.compile(r"^@([^/?#]+)")
+_LEGACY_PATH_RE = re.compile(r"^(?:c|user)/([^/?#]+)")
+
 
 # ─────────────────────────────────────────
 #  Internal helpers
@@ -27,6 +40,33 @@ def _parse_stored(username: str) -> tuple[str, str]:
         display, cid = username.split("|", 1)
         return display, cid
     return username, username
+
+
+def normalize_query(raw: str) -> str | None:
+    """Reduce a pasted profile link to the handle or channel id it names.
+
+    ``youtube.com/@creator``, ``youtube.com/@creator/videos`` and
+    ``youtube.com/channel/UC…`` all name a channel, but the resolver used to
+    ask YouTube for the literal text it was handed, so every link form came
+    back as a channel that does not exist. ``None`` means the link points at
+    something that is not a channel at all (a video or a playlist).
+    """
+    text = (raw or "").strip()
+    match = _PROFILE_URL_RE.match(text)
+    if match is None:
+        return text.lstrip("@").strip() or None
+
+    path = match.group("rest").rstrip("/")
+    by_id = _CHANNEL_PATH_RE.match(path)
+    if by_id:
+        return by_id.group(1)
+    handle = _HANDLE_PATH_RE.match(path)
+    if handle:
+        return handle.group(1)
+    legacy = _LEGACY_PATH_RE.match(path)
+    if legacy:
+        return legacy.group(1)
+    return None
 
 
 def make_stored(display_name: str, channel_id: str) -> str:
@@ -119,7 +159,9 @@ async def resolve_youtube_channel(query: str) -> tuple[str, str] | None:
     A channel does not need any uploads to resolve: the display name comes from
     the feed's own title, which YouTube serves for an empty channel too.
     """
-    query = query.strip().lstrip("@")
+    query = normalize_query(query)
+    if query is None:
+        return None
 
     # Already a valid channel ID (UC + 22 base64 chars = 24 total)
     if _CHANNEL_ID_RE.match(query):

@@ -400,6 +400,46 @@ class PlatformExistenceTests(unittest.TestCase):
         self.assertEqual(verified, ("Quiet Channel", channel_id))
         self.assertIsNone(latest)
 
+    def test_youtube_profile_links_are_read_as_the_channel_they_point_at(self):
+        from utils.social import youtube
+
+        channel_id = "UC" + "b" * 22
+        cases = {
+            "@zcupidcorpse": "zcupidcorpse",
+            "zcupidcorpse": "zcupidcorpse",
+            "https://www.youtube.com/@zcupidcorpse": "zcupidcorpse",
+            "https://www.youtube.com/@zcupidcorpse/videos": "zcupidcorpse",
+            "www.youtube.com/@zcupidcorpse": "zcupidcorpse",
+            "youtube.com/@zcupidcorpse?si=share": "zcupidcorpse",
+            "https://www.youtube.com/c/Valentine": "Valentine",
+            "https://www.youtube.com/user/valentine": "valentine",
+            f"https://www.youtube.com/channel/{channel_id}": channel_id,
+            f"youtube.com/channel/{channel_id}/videos": channel_id,
+            # A video or a playlist is not a channel, so it must not resolve.
+            "https://youtu.be/USb0JTaS7Ns": None,
+            "https://www.youtube.com/watch?v=USb0JTaS7Ns": None,
+            "https://www.youtube.com/playlist?list=PL123": None,
+        }
+        for value, expected in cases.items():
+            with self.subTest(value=value):
+                self.assertEqual(youtube.normalize_query(value), expected)
+
+    def test_a_pasted_channel_link_verifies(self):
+        from utils.social import youtube
+
+        channel_id = "UC" + "b" * 22
+        feed = SimpleNamespace(feed={"title": "Valentine"}, entries=[])
+        for link in (
+            f"https://www.youtube.com/channel/{channel_id}",
+            f"youtube.com/channel/{channel_id}/videos",
+        ):
+            with self.subTest(link=link):
+                with patch.object(youtube, "_fetch_feed", return_value=feed):
+                    self.assertEqual(
+                        asyncio.run(youtube.validate_youtube_channel(link)),
+                        ("Valentine", channel_id),
+                    )
+
     def test_youtube_existence_only_fails_on_a_missing_channel(self):
         from utils.social import youtube
 
