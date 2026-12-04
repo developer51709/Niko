@@ -236,6 +236,21 @@ def test_a_text_id_written_by_a_document_call_site_is_not_duplicated():
     assert collection.documents["42"]["welcome"] == "hello"
 
 
+def test_a_write_prefers_the_canonical_document_when_a_key_has_two():
+    collection = _Collection()
+    # The SQL layer keyed the guild as an int; a later native write keyed the
+    # same guild as text. A document write must not alternate between them.
+    collection.documents[555] = {"_id": 555, "guild_id": 555, "spam_threshold": 6}
+    collection.documents["555"] = {"_id": "555", "guild_id": 555, "spam_threshold": 9}
+    documents = MongoDocuments("moderation_config", collection)
+
+    result = asyncio.run(documents.write({"guild_id": 555, "spam_threshold": 12}))
+
+    assert result == {"id": 555, "created": False}
+    assert collection.documents[555]["spam_threshold"] == 12
+    assert collection.documents["555"]["spam_threshold"] == 9
+
+
 def test_renaming_a_key_moves_the_id_with_it():
     collection = _Collection()
     collection.documents["555_twitch_shroud"] = {

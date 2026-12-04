@@ -192,6 +192,10 @@ PRIMARY_KEYS: dict = {
     "blacklist_users": "id",
     "blacklist_guilds": "id",
     "blacklist_appeals": "appeal_id",
+    "abuse_strikes": "user_id",
+    # Native document collections: their _id is the key the module writes.
+    "proxy_workers": "id",
+    "verification_challenges": "token",
     "guild_feature_locks": ("guild_id", "feature"),
     "roleplay_actions": "message_id",
     "roleplay_blocks": ("blocker_id", "blocked_id"),

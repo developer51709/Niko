@@ -140,7 +140,7 @@ class MongoDocuments:
         if existing is None:
             natural = document_natural_key(self.name, document)
             if natural:
-                existing = await self._collection.find_one(natural)
+                existing = await self._canonical(natural, document)
         if existing is not None:
             existing_id = existing.get("_id")
             await self._collection.replace_one(
@@ -160,6 +160,25 @@ class MongoDocuments:
             {"_id": new_id}, _document_body(document), upsert=True
         )
         return {"id": new_id, "created": True}
+
+    async def _canonical(self, natural: dict, document: dict) -> dict | None:
+        """The existing document a write should replace when a key has several.
+
+        Two writers that keyed the same guild differently (an int ``_id`` from
+        the SQL layer, a text one from a later native write) leave two
+        documents answering one lookup.  Picking the one whose ``_id`` is the
+        collection's canonical key keeps a write landing on the same document
+        every time instead of alternating between them; the duplicate itself
+        is data to merge, which the repair script does.
+        """
+        candidates = await self._collection.find(natural).to_list(length=None)
+        if not candidates:
+            return None
+        canonical = document_id(self.name, document)
+        for candidate in candidates:
+            if candidate.get("_id") == canonical:
+                return candidate
+        return candidates[0]
 
     async def update(
         self, filter_doc: dict, update: dict, *, upsert: bool = False

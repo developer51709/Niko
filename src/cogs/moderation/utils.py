@@ -109,13 +109,23 @@ async def _load_all_moderation_configs() -> dict:
                     except (TypeError, ValueError):
                         continue
                 raw = {k: v for k, v in doc.items() if k not in ("_id", "guild_id")}
-                if isinstance(raw, str):
+                # A config migrated from the SQLite table keeps its settings in
+                # a JSON blob under ``data``; saves since then wrote the keys
+                # flat. Read both, with the flat keys (the live config) winning,
+                # so a guild migrated months ago is not shown as defaults.
+                blob = raw.pop("data", None)
+                if isinstance(blob, str):
                     try:
-                        raw = json.loads(raw)
+                        blob = json.loads(blob)
                     except Exception:
-                        raw = {}
+                        blob = None
+                if isinstance(blob, dict):
+                    raw = {**blob, **raw}
                 if isinstance(raw, dict) and raw:
-                    configs[str(gid)] = raw
+                    # A guild can still have both documents (the duplicate the
+                    # repair script merges), so their keys are merged here too
+                    # instead of the last one read replacing the other.
+                    configs[str(gid)] = {**configs.get(str(gid), {}), **raw}
         else:
             rows = await pool.fetch("SELECT guild_id, data FROM moderation_config")
             for row in rows:
@@ -140,10 +150,11 @@ async def _save_guild_moderation_config(guild_id: int, cfg: dict):
         raise RuntimeError("Database pool is not available.")
     payload = json.dumps(cfg)
     if pool.db_type == "mongodb":
-        await pool.collection(_MOD_COLLECTION).replace_one(
-            {"_id": str(guild_id)},
-            {"_id": str(guild_id), "guild_id": int(guild_id), **json.loads(payload)},
-            upsert=True,
+        # Through the document API, which replaces the guild's existing document
+        # in place. Keying the write on ``str(guild_id)`` used to create a
+        # second document beside the one the SQL layer keyed with an int.
+        await pool.documents(_MOD_COLLECTION).write(
+            {"guild_id": int(guild_id), **cfg}
         )
     else:
         await pool.execute(
@@ -889,17 +900,32 @@ class ModerationUtils(commands.Cog):
             until = until.isoformat()
         try:
             if pool.db_type == "mongodb":
-                await pool.collection("mutes").replace_one(
-                    {"guild_id": int(guild_id), "user_id": int(user_id)},
-                    {
-                        "guild_id": int(guild_id),
-                        "user_id": int(user_id),
-                        "reason": reason,
-                        "until": until,
-                        "created_at": datetime.now(timezone.utc).isoformat(),
-                    },
-                    upsert=True,
+                # One document per member, keyed by its case id: ``mutes`` declares
+                # ``id`` as its primary key, and a document whose ``_id`` is an
+                # auto ObjectId cannot be found by that key. The id is kept across
+                # re-mutes; a legacy ObjectId document is re-keyed once, here.
+                collection = pool.collection("mutes")
+                existing = await collection.find_one(
+                    {"guild_id": int(guild_id), "user_id": int(user_id)}
                 )
+                mute_id = (existing or {}).get("id") or (secrets.randbits(48) or 1)
+                document = {
+                    "id": mute_id,
+                    "guild_id": int(guild_id),
+                    "user_id": int(user_id),
+                    "reason": reason,
+                    "until": until,
+                    "created_at": datetime.now(timezone.utc).isoformat(),
+                }
+                if existing is None or existing.get("_id") == mute_id:
+                    await collection.replace_one(
+                        {"_id": mute_id}, document, upsert=True
+                    )
+                else:
+                    # Written first so an interrupted re-key duplicates the mute
+                    # for a moment instead of losing it.
+                    await collection.insert_one({**document, "_id": mute_id})
+                    await collection.delete_one({"_id": existing["_id"]})
             else:
                 # One row per member: re-muting or adopting a timeout replaces
                 # the expiry instead of stacking a second row on top of it.

@@ -57,7 +57,10 @@ Anything a collection violates shows up in the audit below.
    existing row by its key columns first, then by `_id`, and replaces it in
    place, keeping its existing `_id`. Only when nothing matches does it compute
    the `_id` from the key. This is what stops a migrated call site creating a
-   second row for a guild that already has one under a text `_id`.
+   second row for a guild that already has one under a text `_id`. When one key
+   has several documents, the one whose `_id` is the collection's canonical key
+   is chosen every time, so a save cannot alternate between them; the duplicate
+   itself is data to merge (see below).
 8. **Changing a key changes `_id`.** An update whose `$set` touches a key column
    writes the new document under the new `_id` and then removes the old one.
    The legacy SQL path left `_id` stale, which made renamed rows unfindable.
@@ -103,3 +106,44 @@ so it is safe to run against production.
 
 A migration of one collection is finished when the audit reports no errors for
 it and the affected cogs/services pass their tests on both backends.
+
+## Repairing what the audit finds
+
+`scripts/repair_documents.py` fixes the two shapes that need a write. It is a
+dry run unless `--apply` is given; with `--apply` it dumps every document it is
+about to change to `data/repair-backups/` (or `--backup PATH`) first.
+
+```bash
+MONGODB_URL='mongodb://…' MONGODB_DATABASE=discord_bot \
+    python3 scripts/repair_documents.py            # print the plan
+
+python3 scripts/repair_documents.py --apply        # write, after the backup
+```
+
+- **duplicate keys** are merged into the document whose `_id` is the
+  collection's canonical key. That document's fields win; fields only the
+  others had are added, then the extras are removed. A merged
+  `moderation_config` therefore keeps the migrated `data` blob *and* the live
+  flat keys; the loader parses the blob and lets the flat keys win.
+- **documents missing their key** (old `warns`/`mutes` rows stored with an auto
+  ObjectId `_id`) are given a fresh 48-bit case id and re-keyed under it. The
+  new document is written before the old one is removed, so an interrupted run
+  duplicates a case for a moment instead of losing it. `--rekey` changes the
+  collections this applies to (default `warns mutes`).
+
+Two writers were also fixed so the audit stays clean afterwards:
+
+- moderation config saves go through `documents.write`, so they replace the
+  guild's existing document instead of creating a text-keyed twin;
+- a mute record is stored with a case id and `_id` equal to it, re-keying a
+  legacy ObjectId document once on the next mute.
+
+After applying, run the audit again: a collection is only cleared when it
+reports no errors for that collection.
+
+## Current collection notes
+
+The audit's `undeclared-key` warnings are informational. `abuse_strikes`,
+`proxy_workers` and `verification_challenges` are declared in `PRIMARY_KEYS`
+because their `_id` is a real key; `guild_privacy` has no references in the
+code base, so its documents are left alone until something reads them.
