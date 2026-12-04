@@ -7,6 +7,7 @@ import { Resvg } from "@resvg/resvg-js";
 import * as fontkit from "fontkit";
 import sharp from "sharp";
 import { parseChangelogEntry, sortChangelog, type ChangelogEntry } from "./src/content/changelog/schema";
+import { LEGAL_LAST_UPDATED_ISO } from "./src/content/legal";
 import {
   LLMS_COMMANDS,
   LLMS_DOC_GROUPS,
@@ -19,6 +20,7 @@ import {
 
 const SITE_URL = "https://nikobot.cc";
 const DOC_CONTENT_DIRECTORY = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "src/content/docs");
+const LOCALES_DIRECTORY = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "src/locales");
 const CHANGELOG_CONTENT_DIRECTORY = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "src/content/changelog");
 const DOC_FRONTMATTER_FIELD = /^([a-z_]+):\s*(.*)$/;
 const DEFAULT_DESCRIPTION = "Niko is the warm, capable Discord companion for communities that care.";
@@ -105,7 +107,7 @@ function changelogMarkdown(entry: ChangelogEntry) {
   return `${lines.join("\n")}\n`;
 }
 
-type DocEntry = { slug: string; title: string; excerpt: string; category: string; order: number };
+type DocEntry = { slug: string; title: string; excerpt: string; category: string; order: number; markdown: string };
 
 // A doc's frontmatter values are JSON strings, which is also how the dashboard
 // reads them (``web/src/data/docs.ts``), so an excerpt with quotes or a colon
@@ -114,6 +116,141 @@ function readFrontmatterString(values: Map<string, string>, key: string, file: s
   const value = values.get(key);
   if (!value) throw new Error(`Missing ${key} in ${file}`);
   return JSON.parse(value) as string;
+}
+
+//: The documents whose copy lives in a per-page locale catalogue. Each one is
+//: also written to the build as Markdown (``/privacy.md`` …), because a reader
+//: or an assistant should not have to render the site to read a legal document.
+const LEGAL_DOCUMENT_PAGES = ["privacy", "terms", "community"] as const;
+const DATA_REMOVAL_PAGE = "data-removal";
+
+function readCatalogue(page: string): Record<string, string> {
+  return JSON.parse(fs.readFileSync(path.join(LOCALES_DIRECTORY, page, "en.json"), "utf8")) as Record<string, string>;
+}
+
+// The legal copy is written in Discord markdown: `## ` subheadings, `- ` list
+// items and inline links. A standalone file nests the subheadings under the
+// section heading and makes internal links absolute.
+function standaloneLegalBody(text: string) {
+  return text
+    .replace(/\]\(\/(?!\/)/g, `](${SITE_URL}/`)
+    .split("\n")
+    .map((line) => (line.startsWith("## ") ? `### ${line.slice(3)}` : line))
+    .join("\n");
+}
+
+function legalDocumentMarkdown(page: string) {
+  const copy = readCatalogue(page);
+  const sections: string[] = [];
+  for (let index = 0; copy[`s${index}.title`]; index += 1) {
+    sections.push(`## ${copy[`s${index}.title`]}`, "", standaloneLegalBody(copy[`s${index}.body`] ?? ""), "");
+  }
+  return [
+    `# ${copy["doc.title"]}`,
+    "",
+    copy["doc.intro"],
+    "",
+    `Last updated: ${LEGAL_LAST_UPDATED_ISO}`,
+    "",
+    ...sections,
+  ].join("\n");
+}
+
+// The removal page mixes a policy with a signed-in form, so its Markdown keeps
+// the policy and points at the form for the part that needs a session.
+function dataRemovalMarkdown() {
+  const copy = readCatalogue("data-removal");
+  const article = (title: string, body: string) => [`### ${title}`, "", standaloneLegalBody(body), ""];
+  return [
+    `# ${copy["heading.titleA"]} ${copy["heading.titleB"]}`,
+    "",
+    copy["heading.body"],
+    "",
+    "Deletion requests are submitted on the signed-in form at https://nikobot.cc/data-removal. This is the policy that form applies.",
+    "",
+    `## ${copy["policy.title"]}`,
+    "",
+    ...article(copy["policy.account.title"], copy["policy.account.body"]),
+    ...article(copy["policy.server.title"], copy["policy.server.body"]),
+    ...article(
+      copy["policy.instances.title"],
+      `${copy["policy.instances.bodyBefore"]} [${copy["policy.instances.link"]}](https://nikobot.cc/privacy) ${copy["policy.instances.bodyAfter"]}`,
+    ),
+    ...article(
+      copy["policy.preserved.title"],
+      `${copy["policy.preserved.bodyBefore"]} **${copy["policy.preserved.not"]}** ${copy["policy.preserved.bodyAfter"]}`,
+    ),
+    ...article(
+      copy["policy.legal.title"],
+      `${copy["policy.legal.bodyBefore"]} [owner@nikobot.cc](mailto:owner@nikobot.cc) ${copy["policy.legal.bodyAfter"]}`,
+    ),
+    `### ${copy["policy.review.title"]}`,
+    "",
+    ...["policy.review.account", "policy.review.owner", "policy.review.limit", "policy.review.ownerReview", "policy.review.irreversible"].map((key) => `- ${copy[key]}`),
+    "",
+    `${copy["policy.contact.before"]} [${copy["policy.contact.link"]}](https://nikobot.cc/discord) ${copy["policy.contact.after"]}`,
+    "",
+  ].join("\n");
+}
+
+function writeLegalMarkdown(dist: string): Record<string, string> {
+  const pages: Record<string, string> = Object.fromEntries(
+    LEGAL_DOCUMENT_PAGES.map((page) => [page, legalDocumentMarkdown(page)]),
+  );
+  pages[DATA_REMOVAL_PAGE] = dataRemovalMarkdown();
+  fs.mkdirSync(path.join(dist, "legal"), { recursive: true });
+  for (const [slug, markdown] of Object.entries(pages)) {
+    fs.writeFileSync(path.join(dist, "legal", `${slug}.md`), markdown);
+  }
+  return pages;
+}
+
+function docsInCategory(docs: DocEntry[], category: string) {
+  return docs
+    .filter((doc) => doc.category === category)
+    .sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
+}
+
+//: A page's own Markdown starts at `#`. Inside llms-full it sits under a `##`
+//: section, so every heading moves down to keep the outline nested.
+function demoteHeadings(markdown: string, levels = 2) {
+  return markdown.replace(/^(#{1,6}) /gm, (_, hashes: string) =>
+    `${"#".repeat(Math.min(6, hashes.length + levels))} `,
+  );
+}
+
+// ``llms-full.txt`` is the same Markdown a reader gets from each page's own .md
+// URL, concatenated in the order the index lists it.
+function writeLlmsFull(dist: string, docs: DocEntry[], legalPages: Record<string, string>) {
+  const pages = (entries: string[]) => entries.map((entry) => demoteHeadings(entry).trim()).join("\n\n---\n\n");
+  const orderedDocs = LLMS_DOC_GROUPS.flatMap(({ id }) => docsInCategory(docs, id));
+  const legal = ["privacy", "terms", "community", DATA_REMOVAL_PAGE].map((slug) => legalPages[slug]);
+  const index = [
+    "# Niko — full documentation",
+    "",
+    `> ${LLMS_SUMMARY}`,
+    "",
+    ...LLMS_OVERVIEW.flatMap((paragraph) => [paragraph, ""]),
+    "This file contains the complete Markdown of every documentation page, legal page and changelog entry listed in https://nikobot.cc/llms.txt. Commands are generated from the live bot registry, so they are not repeated here: https://nikobot.cc/commands.md",
+    "",
+    "## Documentation",
+    "",
+    pages(orderedDocs.map((doc) => doc.markdown)),
+    "",
+    "## Legal",
+    "",
+    pages(legal),
+    "",
+    "## Changelog",
+    "",
+    pages(CHANGELOG.map(changelogMarkdown)),
+    "",
+    "## Optional",
+    "",
+    ...LLMS_OPTIONAL_LINKS.map((link) => `- [${link.title}](${link.url}) — ${link.summary}`),
+    "",
+  ].join("\n");
+  fs.writeFileSync(path.join(dist, "llms-full.txt"), index);
 }
 
 function writeMachineReadableContent(dist: string) {
@@ -129,15 +266,16 @@ function writeMachineReadableContent(dist: string) {
     }
     const slug = readFrontmatterString(values, "slug", file);
     const title = readFrontmatterString(values, "title", file);
+    const body = frontmatter[2].trim();
+    const markdown = `${body.startsWith("#") ? "" : `# ${title}\n\n`}${body}\n`;
     docs.push({
       slug,
       title,
       excerpt: readFrontmatterString(values, "excerpt", file),
       category: readFrontmatterString(values, "category", file),
       order: Number(values.get("order") ?? 0),
+      markdown,
     });
-    const body = frontmatter[2].trim();
-    const markdown = `${body.startsWith("#") ? "" : `# ${title}\n\n`}${body}\n`;
     const markdownPath = path.join(dist, "docs", `${slug}.md`);
     fs.mkdirSync(path.dirname(markdownPath), { recursive: true });
     fs.writeFileSync(markdownPath, markdown);
@@ -147,9 +285,7 @@ function writeMachineReadableContent(dist: string) {
   // section, in the section's own order, each page with the excerpt that
   // describes it. A category with no pages is simply left out.
   const docSections = LLMS_DOC_GROUPS.flatMap(({ id, label }) => {
-    const entries = docs
-      .filter((doc) => doc.category === id)
-      .sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
+    const entries = docsInCategory(docs, id);
     if (!entries.length) return [];
     return [
       `### ${label}`,
@@ -201,6 +337,7 @@ function writeMachineReadableContent(dist: string) {
     "",
   ].join("\n");
   fs.writeFileSync(path.join(dist, "llms.txt"), index);
+  writeLlmsFull(dist, docs, writeLegalMarkdown(dist));
 }
 
 // The changelog is one JSON file per entry in `src/content/changelog/`, named

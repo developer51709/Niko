@@ -10,7 +10,7 @@ export const LLMS_OVERVIEW = [
   "Niko is a self-hosted Discord bot and companion app for community servers. It is built for communities that want thoughtful moderation, engaging social features, and a dashboard that reflects how their server is actually doing, without handing that control to someone else's hosted service.",
   "The project ships as one deployment: a supervisor process that owns the public port and the update/rollback path, a gateway bot, a Flask API, and a React dashboard. The bot, the API and the dashboard share one database, so a setting changed in the dashboard applies in Discord immediately. Python 3.10+ and discord.py 2.7+ run the bot, Flask serves the API and the site, React 18 with TypeScript and Vite build the dashboard, and MongoDB is used when configured with SQLite and JSON fallbacks.",
   "Niko is free for every server. Niko Premium is an optional paid per-server subscription that adds AI image moderation for every image posted in the server; moderation, economy, leveling, tickets, giveaways, music, social features and the dashboard stay free. Niko also has a documented developer platform at https://nikobot.cc/developers, where integrations read and write server data through scoped API keys and signed webhooks.",
-  "Every documentation page and changelog entry linked below is also served as plain Markdown by appending .md to its URL, so an assistant can read the full text without scraping rendered pages.",
+  "Every documentation page, legal page and changelog entry linked below is also served as plain Markdown by appending .md to its URL, so an assistant can read the full text without scraping rendered pages. A single file containing all of it is at https://nikobot.cc/llms-full.txt, and the command reference is generated from the live bot registry at https://nikobot.cc/commands.md.",
 ];
 
 export type LlmsFeature = { name: string; summary: string };
@@ -109,8 +109,8 @@ export const LLMS_GETTING_STARTED: LlmsLink[] = [
   },
   {
     title: "Command reference",
-    url: "https://nikobot.cc/commands",
-    summary: "Every slash, prefix, hybrid and context command in the running build.",
+    url: "https://nikobot.cc/commands.md",
+    summary: "Every slash, prefix, hybrid and context command in the live registry, as Markdown.",
   },
   {
     title: "Developer documentation",
@@ -131,10 +131,10 @@ export const LLMS_OPTIONAL_LINKS: LlmsLink[] = [
   { title: "Server leaderboard", url: "https://nikobot.cc/levels", summary: "Live leveling standings for a single Discord server." },
   { title: "Support", url: "https://nikobot.cc/support", summary: "Answers, documentation and the community help routes." },
   { title: "Partnerships", url: "https://nikobot.cc/discord/partnership", summary: "What partner servers and their members get, and how to apply." },
-  { title: "Privacy policy", url: "https://nikobot.cc/privacy", summary: "What Niko stores and how it is used." },
-  { title: "Terms of service", url: "https://nikobot.cc/terms", summary: "The terms that apply when a server uses Niko." },
-  { title: "Data removal", url: "https://nikobot.cc/data-removal", summary: "Request deletion of account data or a server, and the policy that protects moderation records." },
-  { title: "Community policy", url: "https://nikobot.cc/community", summary: "The expectations for every server using Niko." },
+  { title: "Privacy policy", url: "https://nikobot.cc/privacy.md", summary: "What Niko stores and how it is used." },
+  { title: "Terms of service", url: "https://nikobot.cc/terms.md", summary: "The terms that apply when a server uses Niko." },
+  { title: "Data removal", url: "https://nikobot.cc/data-removal.md", summary: "Request deletion of account data or a server, and the policy that protects moderation records." },
+  { title: "Community policy", url: "https://nikobot.cc/community.md", summary: "The expectations for every server using Niko." },
 ];
 
 // The documentation categories, in the same order the docs center shows them.

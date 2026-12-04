@@ -4,6 +4,8 @@ import datetime
 import time
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
+from flask import Response
+
 from config import links as bot_links
 from utils import logging
 from .. import leaderboard_cache
@@ -220,9 +222,8 @@ def api_public_guild_levels(guild_id):
     })
 
 
-@app.route("/api/commands")
-def api_commands():
-    """Public endpoint — returns public bot commands from the startup registry."""
+def _public_commands():
+    """The public command records the website shows, from the startup registry."""
     raw_commands = load_json("data/commands.json", [])
     valid_types = {"slash", "prefix", "hybrid", "context"}
     internal_names = _live_internal_command_names()
@@ -258,10 +259,91 @@ def api_commands():
         if command.get("context_type") in {"user", "message"}:
             normalized["context_type"] = command["context_type"]
         cmds.append(normalized)
+    return cmds
+
+
+@app.route("/api/commands")
+def api_commands():
+    """Public endpoint — returns public bot commands from the startup registry."""
+    cmds = _public_commands()
     category = request.args.get("category", "").strip().lower()
     if category:
         cmds = [c for c in cmds if c.get("category") == category]
     return jsonify(cmds)
+
+
+_COMMAND_TYPE_LABELS = {
+    "slash": "slash command",
+    "prefix": "prefix command",
+    "hybrid": "hybrid command",
+    "context": "context menu",
+}
+
+
+def _english_text(value) -> str:
+    """A registry value as English text, whether it arrived as a string or a locale map."""
+    if isinstance(value, dict):
+        for key in ("en", "en-US", "en-GB"):
+            text = value.get(key)
+            if text:
+                return str(text).strip()
+        for text in value.values():
+            if text:
+                return str(text).strip()
+        return ""
+    return str(value or "").strip()
+
+
+def _command_invocation(command) -> str:
+    """How a member actually opens the command."""
+    name = command["name"]
+    kind = command.get("type", "slash")
+    if kind == "prefix":
+        return f".{name}"
+    if kind == "hybrid":
+        return f"/{name} or .{name}"
+    if kind == "context":
+        target = "user" if command.get("context_type") == "user" else "message"
+        return f"Right-click a {target} → {name}"
+    return f"/{name}"
+
+
+@app.route("/commands.md")
+def commands_markdown():
+    """The command reference as Markdown, from the same registry the page reads."""
+    cmds = _public_commands()
+    lines = [
+        "# Niko commands",
+        "",
+        "> Every public slash, prefix, hybrid and context command in Niko's live bot registry, grouped by category.",
+        "",
+        "This file is generated from the running bot's registry, so it matches the interactive reference at https://nikobot.cc/commands. Usage, aliases, permissions, parameters and subcommands appear where the registry records them.",
+        "",
+    ]
+    if not cmds:
+        lines += ["The command registry is not available on this deployment right now.", ""]
+    for category in sorted({str(command.get("category") or "utility") for command in cmds}):
+        lines += [f"## {category.replace('-', ' ').title()}", ""]
+        grouped = [command for command in cmds if str(command.get("category") or "utility") == category]
+        for command in sorted(grouped, key=lambda item: item["name"]):
+            lines += [f"### {_command_invocation(command)}", ""]
+            lines += [_english_text(command.get("description")) or "A Niko command for your server.", ""]
+            lines += [f"- Type: {_COMMAND_TYPE_LABELS.get(command.get('type', 'slash'), 'slash command')}"]
+            if command.get("usage"):
+                lines += [f"- Usage: `{command['usage']}`"]
+            if command.get("aliases"):
+                lines += [f"- Aliases: {', '.join(f'`.{alias}`' for alias in command['aliases'])}"]
+            if command.get("permissions"):
+                lines += [f"- Permissions: {', '.join(command['permissions'])}"]
+            for parameter in command.get("parameters") or []:
+                requirement = "required" if parameter.get("required") else "optional"
+                description = _english_text(parameter.get("description"))
+                suffix = f" — {description}" if description else ""
+                lines += [f"- Parameter `{parameter.get('name')}` ({requirement}, {parameter.get('type')}){suffix}"]
+            if command.get("subcommands"):
+                lines += [f"- Subcommands: {', '.join(f'`{name}`' for name in command['subcommands'])}"]
+            lines += [""]
+    return Response("\n".join(lines), mimetype="text/markdown")
 
 @app.route("/api/health")
 def api_health():

@@ -1,6 +1,6 @@
 """Flask routes for site."""
 
-from flask import Response
+from flask import Response, abort
 
 from utils import logging
 
@@ -68,6 +68,23 @@ def docs_markdown(slug):
 @app.route("/changelog/<slug>.md")
 def changelog_markdown(slug):
     return send_from_directory(WEB_DIST_DIR, f"changelog/{slug}.md", mimetype="text/markdown")
+
+
+#: The public documents the site build also writes as Markdown, each served at
+#: its own page URL with ``.md`` appended.
+LEGAL_MARKDOWN_PAGES = frozenset({"privacy", "terms", "community", "data-removal"})
+
+
+@app.route("/<page>.md")
+def legal_markdown(page):
+    if page not in LEGAL_MARKDOWN_PAGES:
+        abort(404)
+    return send_from_directory(WEB_DIST_DIR, f"legal/{page}.md", mimetype="text/markdown")
+
+
+@app.route("/llms-full.txt")
+def llms_full():
+    return send_from_directory(WEB_DIST_DIR, "llms-full.txt", mimetype="text/plain")
 
 def _support_invite(bot) -> str | None:
     """The one public support-server invite, shared by everybody."""

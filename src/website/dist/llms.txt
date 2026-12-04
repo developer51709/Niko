@@ -8,7 +8,7 @@ The project ships as one deployment: a supervisor process that owns the public p
 
 Niko is free for every server. Niko Premium is an optional paid per-server subscription that adds AI image moderation for every image posted in the server; moderation, economy, leveling, tickets, giveaways, music, social features and the dashboard stay free. Niko also has a documented developer platform at https://nikobot.cc/developers, where integrations read and write server data through scoped API keys and signed webhooks.
 
-Every documentation page and changelog entry linked below is also served as plain Markdown by appending .md to its URL, so an assistant can read the full text without scraping rendered pages.
+Every documentation page, legal page and changelog entry linked below is also served as plain Markdown by appending .md to its URL, so an assistant can read the full text without scraping rendered pages. A single file containing all of it is at https://nikobot.cc/llms-full.txt, and the command reference is generated from the live bot registry at https://nikobot.cc/commands.md.
 
 ## Features
 
@@ -45,7 +45,7 @@ Niko answers slash commands, prefix commands, hybrids and context menus. The gro
 - [Quick start guide](https://nikobot.cc/docs/tips-getting-started.md) — Invite Niko, verify permissions, and enable the features a server needs.
 - [Setup and permissions](https://nikobot.cc/docs/setup-and-permissions.md) — Grant only the permissions the enabled features use, and check role hierarchy first.
 - [Using the web dashboard](https://nikobot.cc/docs/dashboard.md) — Sign in with Discord, pick a server you can manage, and configure it from the web.
-- [Command reference](https://nikobot.cc/commands) — Every slash, prefix, hybrid and context command in the running build.
+- [Command reference](https://nikobot.cc/commands.md) — Every slash, prefix, hybrid and context command in the live registry, as Markdown.
 - [Developer documentation](https://nikobot.cc/developers) — The API v1 reference: access requests, scoped keys, endpoints, webhooks and policies.
 - [Support server](https://nikobot.cc/discord) — Ask for help, report bugs, and follow Niko's updates.
 
@@ -194,7 +194,7 @@ Every release, newest first. The same notes are browsable at https://nikobot.cc/
 - [Server leaderboard](https://nikobot.cc/levels) — Live leveling standings for a single Discord server.
 - [Support](https://nikobot.cc/support) — Answers, documentation and the community help routes.
 - [Partnerships](https://nikobot.cc/discord/partnership) — What partner servers and their members get, and how to apply.
-- [Privacy policy](https://nikobot.cc/privacy) — What Niko stores and how it is used.
-- [Terms of service](https://nikobot.cc/terms) — The terms that apply when a server uses Niko.
-- [Data removal](https://nikobot.cc/data-removal) — Request deletion of account data or a server, and the policy that protects moderation records.
-- [Community policy](https://nikobot.cc/community) — The expectations for every server using Niko.
+- [Privacy policy](https://nikobot.cc/privacy.md) — What Niko stores and how it is used.
+- [Terms of service](https://nikobot.cc/terms.md) — The terms that apply when a server uses Niko.
+- [Data removal](https://nikobot.cc/data-removal.md) — Request deletion of account data or a server, and the policy that protects moderation records.
+- [Community policy](https://nikobot.cc/community.md) — The expectations for every server using Niko.
