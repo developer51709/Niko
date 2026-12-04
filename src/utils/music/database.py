@@ -16,6 +16,7 @@ SQL ↔ MongoDB translation layer is reused as-is.
 
 import asyncio
 import os
+from datetime import datetime, timezone
 
 import aiosqlite
 
@@ -350,21 +351,21 @@ class MusicDatabase:
     async def scrobble_enabled(self, user_id: int) -> bool:
         if not await self.ensure():
             return False
-        value = await self.pool.fetchval(
-            "SELECT enabled FROM music_scrobble_optins WHERE user_id = $1",
-            int(user_id),
+        document = await self.pool.documents("music_scrobble_optins").read_one(
+            {"user_id": int(user_id)}
         )
-        return bool(value)
+        return bool(document and document.get("enabled"))
 
     async def set_scrobble_enabled(self, user_id: int, enabled: bool) -> None:
         if not await self.ensure():
             raise RuntimeError("The music database is not available.")
-        await self.pool.execute(
-            "INSERT OR REPLACE INTO music_scrobble_optins (user_id, enabled) "
-            "VALUES ($1, $2)",
-            int(user_id),
-            1 if enabled else 0,
-        )
+        await self.pool.documents("music_scrobble_optins").write({
+            "user_id": int(user_id),
+            "enabled": 1 if enabled else 0,
+            # The table's default is SQLite's datetime('now'); the document
+            # write replaces the whole row, so it has to carry the stamp.
+            "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        })
 
     # ────────────────────────────────────────────── collaborative playlists ──
     @staticmethod

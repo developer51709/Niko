@@ -152,12 +152,13 @@ async def touch_account(pool, user_id: int, checked_at: float | None = None) -> 
 
 async def user_index(pool, guild_id: int, user_id: int) -> dict[str, int]:
     """This member's indexed playcounts in one guild, keyed by artist key."""
-    rows = await pool.fetch(
-        "SELECT artist_key, playcount FROM lastfm_artist_index "
-        "WHERE guild_id = $1 AND user_id = $2 LIMIT $3",
-        int(guild_id), int(user_id), 2000,
+    documents = await pool.documents("lastfm_artist_index").read(
+        {"guild_id": int(guild_id), "user_id": int(user_id)}, limit=2000
     )
-    return {str(row["artist_key"]): int(row["playcount"] or 0) for row in rows or []}
+    return {
+        str(document.get("artist_key")): int(document.get("playcount") or 0)
+        for document in documents
+    }
 
 
 async def index_artists(
@@ -195,14 +196,10 @@ async def index_artists(
             continue
         if merge and existing.get(key, -1) >= playcount:
             continue
-        await pool.execute(
-            "INSERT INTO lastfm_artist_index "
-            "(guild_id, user_id, artist_key, artist_name, playcount, updated_at) "
-            "VALUES ($1, $2, $3, $4, $5, $6) "
-            "ON CONFLICT (guild_id, user_id, artist_key) "
-            "DO UPDATE SET artist_name = $7, playcount = $8, updated_at = $9",
-            int(guild_id), int(user_id), key, name, playcount, stamp,
-            name, playcount, stamp,
+        await pool.documents("lastfm_artist_index").update(
+            {"guild_id": int(guild_id), "user_id": int(user_id), "artist_key": key},
+            {"$set": {"artist_name": name, "playcount": playcount, "updated_at": stamp}},
+            upsert=True,
         )
         written += 1
     return written
@@ -210,42 +207,35 @@ async def index_artists(
 
 async def artist_listeners(pool, guild_id: int, name: str, *, limit: int = 10) -> list[dict]:
     """The guild's ranked listeners of one artist, strongest first."""
-    rows = await pool.fetch(
-        "SELECT user_id, artist_name, playcount, updated_at FROM lastfm_artist_index "
-        "WHERE guild_id = $1 AND artist_key = $2 "
-        "ORDER BY playcount DESC LIMIT $3",
-        int(guild_id), artist_key(name), int(limit),
+    return await pool.documents("lastfm_artist_index").read(
+        {"guild_id": int(guild_id), "artist_key": artist_key(name)},
+        sort=[("playcount", -1)],
+        limit=int(limit),
     )
-    return [dict(row) for row in rows or []]
 
 
 async def user_artist_row(pool, guild_id: int, user_id: int, name: str) -> dict | None:
     """This member's indexed playcount for one artist, if the index has it."""
-    row = await pool.fetchrow(
-        "SELECT playcount, updated_at FROM lastfm_artist_index "
-        "WHERE guild_id = $1 AND user_id = $2 AND artist_key = $3",
-        int(guild_id), int(user_id), artist_key(name),
-    )
-    return dict(row) if row else None
+    return await pool.documents("lastfm_artist_index").read_one({
+        "guild_id": int(guild_id),
+        "user_id": int(user_id),
+        "artist_key": artist_key(name),
+    })
 
 
 async def guild_index(pool, guild_id: int, *, limit: int = 4000) -> list[dict]:
     """Every indexed row for a guild, capped so one huge server cannot stall a card."""
-    rows = await pool.fetch(
-        "SELECT user_id, artist_key, artist_name, playcount, updated_at "
-        "FROM lastfm_artist_index WHERE guild_id = $1 LIMIT $2",
-        int(guild_id), int(limit),
+    return await pool.documents("lastfm_artist_index").read(
+        {"guild_id": int(guild_id)}, limit=int(limit)
     )
-    return [dict(row) for row in rows or []]
 
 
 async def indexed_user_ids(pool, guild_id: int) -> set[int]:
     """Members with at least one indexed row in this guild."""
-    rows = await pool.fetch(
-        "SELECT user_id FROM lastfm_artist_index WHERE guild_id = $1 LIMIT $2",
-        int(guild_id), 4000,
+    documents = await pool.documents("lastfm_artist_index").read(
+        {"guild_id": int(guild_id)}, projection={"user_id": 1}, limit=4000
     )
-    return {int(row["user_id"]) for row in rows or []}
+    return {int(document["user_id"]) for document in documents}
 
 
 def crowns(rows: Sequence[dict], *, min_plays: int = 1) -> dict[int, list[dict]]:

@@ -289,6 +289,61 @@ def test_an_expired_approval_is_reported_as_such():
 
 # ── The guild index ────────────────────────────────────────────────────────
 
+class _IndexDocuments:
+    """The guild artist index as documents, kept in memory for the tests."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    @staticmethod
+    def _matches(row, filter_doc):
+        return all(row.get(key) == value for key, value in (filter_doc or {}).items())
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        rows = [
+            dict(row)
+            for row in self.pool.index.values()
+            if self._matches(row, filter_doc)
+        ]
+        for column, direction in reversed(list(sort or [])):
+            rows.sort(key=lambda row: row.get(column) or 0, reverse=int(direction) < 0)
+        if skip:
+            rows = rows[int(skip):]
+        if limit is not None:
+            rows = rows[: int(limit)]
+        return rows
+
+    async def read_one(self, filter_doc, projection=None):
+        rows = await self.read(filter_doc, projection=projection, limit=1)
+        return rows[0] if rows else None
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        self.pool.written.append((dict(filter_doc), update, upsert))
+        for row in self.pool.index.values():
+            if self._matches(row, filter_doc):
+                row.update(update.get("$set") or {})
+                return
+        if upsert:
+            row = dict(filter_doc)
+            row.update(update.get("$set") or {})
+            self.pool.index[
+                (filter_doc["guild_id"], filter_doc["user_id"], filter_doc["artist_key"])
+            ] = row
+
+    async def count(self, filter_doc=None):
+        return len(await self.read(filter_doc))
+
+    def seed(self, guild_id, user_id, artist_key, artist_name, playcount):
+        self.pool.index[(int(guild_id), int(user_id), artist_key)] = {
+            "guild_id": int(guild_id),
+            "user_id": int(user_id),
+            "artist_key": artist_key,
+            "artist_name": artist_name,
+            "playcount": int(playcount),
+            "updated_at": 0.0,
+        }
+
+
 class _Pool:
     """A pool that records statements and answers the one read the index needs."""
 
@@ -297,6 +352,12 @@ class _Pool:
         self.row = row
         self.executed = []
         self.fetched = []
+        self.index = {}
+        self.written = []
+
+    def documents(self, name):
+        assert name == "lastfm_artist_index", name
+        return _IndexDocuments(self)
 
     async def fetch(self, query, *args):
         self.fetched.append((query, args))
@@ -317,7 +378,8 @@ def test_artist_keys_fold_case_and_whitespace():
 
 
 def test_indexing_never_lowers_a_stored_playcount():
-    pool = _Pool(rows=[{"artist_key": "radiohead", "playcount": 500}])
+    pool = _Pool()
+    pool.documents("lastfm_artist_index").seed(1, 2, "radiohead", "Radiohead", 500)
     written = asyncio.run(
         _store.index_artists(
             pool, 1, 2, [("Radiohead", 20), ("Björk", 30)]
@@ -326,15 +388,18 @@ def test_indexing_never_lowers_a_stored_playcount():
 
     # A "last 7 days" overview must not overwrite an all-time number.
     assert written == 1
-    assert len(pool.executed) == 1
-    assert "Björk" in pool.executed[0][1]
+    assert len(pool.written) == 1
+    assert pool.written[0][1]["$set"]["artist_name"] == "Björk"
+    assert pool.written[0][1]["$set"]["playcount"] == 30
 
 
 def test_indexing_raises_a_count_when_the_member_listened_more():
-    pool = _Pool(rows=[{"artist_key": "radiohead", "playcount": 500}])
+    pool = _Pool()
+    pool.documents("lastfm_artist_index").seed(1, 2, "radiohead", "Radiohead", 500)
     asyncio.run(_store.index_artists(pool, 1, 2, [("Radiohead", 900)]))
-    assert len(pool.executed) == 1
-    assert 900 in pool.executed[0][1]
+    assert len(pool.written) == 1
+    assert pool.written[0][1]["$set"]["playcount"] == 900
+    assert pool.index[(1, 2, "radiohead")]["playcount"] == 900
 
 
 def test_an_approval_stores_the_session_key_and_a_typed_link_keeps_it():
@@ -671,9 +736,9 @@ def test_the_overview_renders_a_card_and_indexes_what_it_saw(monkeypatch):
     assert len(select_row.children) == 1
 
     # The artists the member just paid for are now queryable in their server.
-    indexed = [args for query, args in pool.executed if "lastfm_artist_index" in query]
+    indexed = [update["$set"] for _filter, update, _upsert in pool.written]
     assert indexed, "the overview should index the member's top artists"
-    assert any("Radiohead" in args for args in indexed)
+    assert any(entry.get("artist_name") == "Radiohead" for entry in indexed)
 
 
 def test_a_period_switch_re_renders_the_card(monkeypatch):
@@ -1294,10 +1359,8 @@ def test_update_answers_at_once_and_edits_that_same_message():
 
 def test_update_says_the_index_is_already_current():
     """A repeat run writes nothing; \"Updated 0 artists\" would read as a failure."""
-    pool = _Pool(
-        row={"username": "soren", "checked_at": 1},
-        rows=[{"artist_key": "radiohead", "playcount": 900}],
-    )
+    pool = _Pool(row={"username": "soren", "checked_at": 1})
+    pool.documents("lastfm_artist_index").seed(7, 1, "radiohead", "Radiohead", 900)
     cog = _cog(pool, {})
     cog.client = _update_client({1: [("Radiohead", 900)]})
     ctx = _Ctx(_Member())
