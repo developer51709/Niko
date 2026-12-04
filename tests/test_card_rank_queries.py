@@ -30,6 +30,23 @@ class CountingPool:
         self.value = value
         self.fail = fail
         self.queries: list[tuple[str, str, tuple]] = []
+        self.counts: list[dict] = []
+
+    def documents(self, name):
+        assert name == "levels"
+        pool = self
+
+        class _Documents:
+            async def count(self, filter_doc=None, **_kwargs):
+                pool.counts.append(dict(filter_doc or {}))
+                if pool.fail:
+                    raise RuntimeError("database unavailable")
+                return pool.higher
+
+            async def read(self, *_args, **_kwargs):  # pragma: no cover
+                raise AssertionError("rank card read the guild's level rows")
+
+        return _Documents()
 
     async def fetchval(self, query: str, *args):
         self.queries.append(("fetchval", " ".join(query.split()), args))
@@ -78,13 +95,52 @@ def test_guild_level_rank_is_a_single_count():
     rank = asyncio.run(Leveling._get_user_rank(_leveling(pool), 99, 12, 340))
 
     assert rank == 7
-    assert [kind for kind, _, _ in pool.queries] == ["fetchval"]
-    query, args = pool.queries[0][1:]
-    assert "COUNT(*)" in query and "level >" in query
-    assert args == (99, 12, 340)
+    assert pool.queries == []
+    assert pool.counts == [{
+        "guild_id": 99,
+        "$or": [
+            {"level": {"$gt": 12}},
+            {"level": 12, "xp": {"$gt": 340}},
+        ],
+    }]
 
 
 def test_guild_level_rank_falls_back_to_first():
     pool = CountingPool(fail=True)
 
     assert asyncio.run(Leveling._get_user_rank(_leveling(pool), 99, 0, 0)) == 1
+
+
+def test_guild_level_rank_counts_the_same_on_sqlite():
+    """The counting filter has to work on the SQLite backend too."""
+    import aiosqlite
+
+    from database import SQLitePool
+
+    async def scenario():
+        connection = await aiosqlite.connect(":memory:")
+        try:
+            pool = SQLitePool(connection)
+            await pool.execute(
+                "CREATE TABLE levels ("
+                "guild_id INTEGER, user_id INTEGER, xp INTEGER, level INTEGER, "
+                "PRIMARY KEY (guild_id, user_id))"
+            )
+            for row in (
+                (99, 1, 10, 1),
+                (99, 2, 400, 3),   # one level ahead
+                (99, 3, 340, 2),   # the member being ranked
+                (99, 4, 900, 2),   # same level, more XP
+                (5, 9, 9000, 9),   # another guild
+            ):
+                await pool.execute(
+                    "INSERT INTO levels (guild_id, user_id, xp, level) "
+                    "VALUES ($1, $2, $3, $4)",
+                    *row,
+                )
+            leveling = SimpleNamespace(bot=SimpleNamespace(cxn=pool))
+            return await Leveling._get_user_rank(leveling, 99, 2, 340)
+        finally:
+            await connection.close()
+
+    assert asyncio.run(scenario()) == 3

@@ -32,6 +32,10 @@ VC_XP_MAX = 10
 # PNG that replaces it.
 LEVELING_LOADING_CARD_TYPES = frozenset({"rank"})
 
+#: The stores: one document per member per guild, one per guild's settings.
+LEVELS = "levels"
+LEVEL_CONFIG = "level_config"
+
 
 def _loading_cards_base() -> str:
     """Origin that serves the generated leveling loading cards.
@@ -274,24 +278,24 @@ class Leveling(commands.Cog):
     async def _guild_cfg(self, guild_id) -> dict:
         """Return the level config dict for a guild, falling back to defaults."""
         gid = int(guild_id)
-        row = await self.bot.cxn.fetchrow(
-            "SELECT * FROM level_config WHERE guild_id = $1", gid
+        document = await self.bot.cxn.documents(LEVEL_CONFIG).read_one(
+            {"guild_id": gid}
         )
         cfg = dict(DEFAULT_GUILD_LEVEL_CONFIG)
-        if row:
-            cfg["xp_enabled"]       = bool(row["xp_enabled"])
-            cfg["xp_multiplier"]    = row["xp_multiplier"]
-            cfg["xp_cooldown"]      = row["xp_cooldown"]
-            cfg["level_up_channel"] = row["level_up_channel"]
-            cfg["level_up_message"] = row["level_up_message"]
-            cfg["level_up_image"] = row.get("level_up_image")
-            cfg["level_roles"] = _json_mapping(row["level_roles"])
-            cfg["xp_excluded_channels"] = _channel_id_list(row.get("xp_excluded_channels"))
-            cfg["xp_vc_enabled"]        = bool(row.get("xp_vc_enabled", 0))
+        if document:
+            cfg["xp_enabled"]       = bool(document.get("xp_enabled"))
+            cfg["xp_multiplier"]    = document.get("xp_multiplier")
+            cfg["xp_cooldown"]      = document.get("xp_cooldown")
+            cfg["level_up_channel"] = document.get("level_up_channel")
+            cfg["level_up_message"] = document.get("level_up_message")
+            cfg["level_up_image"] = document.get("level_up_image")
+            cfg["level_roles"] = _json_mapping(document.get("level_roles"))
+            cfg["xp_excluded_channels"] = _channel_id_list(document.get("xp_excluded_channels"))
+            cfg["xp_vc_enabled"]        = bool(document.get("xp_vc_enabled", 0))
             # Card customization
             for key, col in [("card_accent", "card_accent"), ("card_bg_top", "card_bg_top"), ("card_bg_bottom", "card_bg_bottom")]:
                 try:
-                    val = row[col]
+                    val = document.get(col)
                     cfg[key] = json.loads(val) if val else None
                 except Exception:
                     cfg[key] = None
@@ -299,37 +303,34 @@ class Leveling(commands.Cog):
 
     async def _save_guild_cfg(self, guild_id, cfg: dict):
         gid = int(guild_id)
-        await self.bot.cxn.execute(
-            "INSERT OR REPLACE INTO level_config "
-            "(guild_id, xp_enabled, xp_multiplier, xp_cooldown, "
-            " level_up_channel, level_up_message, level_roles, "
-            " xp_excluded_channels, xp_vc_enabled, "
-            " card_accent, card_bg_top, card_bg_bottom, level_up_image) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
-            gid,
-            int(cfg.get("xp_enabled", True)),
-            cfg.get("xp_multiplier", 1.0),
-            cfg.get("xp_cooldown", 0),
-            cfg.get("level_up_channel"),
-            cfg.get("level_up_message"),
-            json.dumps(cfg.get("level_roles", {})),
-            json.dumps(_channel_id_list(cfg.get("xp_excluded_channels"))),
-            int(bool(cfg.get("xp_vc_enabled", False))),
-            json.dumps(cfg.get("card_accent"))    if cfg.get("card_accent")    else None,
-            json.dumps(cfg.get("card_bg_top"))    if cfg.get("card_bg_top")    else None,
-            json.dumps(cfg.get("card_bg_bottom")) if cfg.get("card_bg_bottom") else None,
-            cfg.get("level_up_image"),
-        )
+        # level_roles and xp_excluded_channels are declared JSON columns, so the
+        # API stores them natively. The card colours are plain text columns on
+        # both backends and stay JSON-encoded here.
+        await self.bot.cxn.documents(LEVEL_CONFIG).write({
+            "guild_id": gid,
+            "xp_enabled": int(cfg.get("xp_enabled", True)),
+            "xp_multiplier": cfg.get("xp_multiplier", 1.0),
+            "xp_cooldown": cfg.get("xp_cooldown", 0),
+            "level_up_channel": cfg.get("level_up_channel"),
+            "level_up_message": cfg.get("level_up_message"),
+            "level_roles": cfg.get("level_roles", {}),
+            "xp_excluded_channels": _channel_id_list(cfg.get("xp_excluded_channels")),
+            "xp_vc_enabled": int(bool(cfg.get("xp_vc_enabled", False))),
+            "card_accent": json.dumps(cfg.get("card_accent"))    if cfg.get("card_accent")    else None,
+            "card_bg_top": json.dumps(cfg.get("card_bg_top"))    if cfg.get("card_bg_top")    else None,
+            "card_bg_bottom": json.dumps(cfg.get("card_bg_bottom")) if cfg.get("card_bg_bottom") else None,
+            "level_up_image": cfg.get("level_up_image"),
+        })
 
     async def _has_guild_cfg(self, guild_id) -> bool:
         """Whether this guild already has a saved leveling row."""
         try:
-            row = await self.bot.cxn.fetchrow(
-                "SELECT * FROM level_config WHERE guild_id = $1", int(guild_id)
+            document = await self.bot.cxn.documents(LEVEL_CONFIG).read_one(
+                {"guild_id": int(guild_id)}
             )
         except Exception:
             return False
-        return row is not None
+        return document is not None
 
     @commands.Cog.listener()
     async def on_guild_join(self, guild: discord.Guild):
@@ -385,8 +386,8 @@ class Leveling(commands.Cog):
 
         levels = {}
         try:
-            rows = await self.bot.cxn.fetch(
-                "SELECT * FROM levels WHERE guild_id = $1", int(guild.id)
+            rows = await self.bot.cxn.documents(LEVELS).read(
+                {"guild_id": int(guild.id)}
             )
         except Exception:
             rows = []
@@ -451,17 +452,29 @@ class Leveling(commands.Cog):
         )
 
     async def _get_user_data(self, guild_id, user_id) -> dict:
-        row = await self.bot.cxn.fetchrow(
-            "SELECT xp, level FROM levels WHERE guild_id = $1 AND user_id = $2",
-            int(guild_id), int(user_id)
+        document = await self.bot.cxn.documents(LEVELS).read_one(
+            {"guild_id": int(guild_id), "user_id": int(user_id)}
         )
-        return {"xp": row["xp"], "level": row["level"]} if row else {"xp": 0, "level": 0}
+        if not document:
+            return {"xp": 0, "level": 0}
+        return {
+            "xp": document.get("xp", 0),
+            "level": document.get("level", 0),
+        }
+
+    async def _has_user_data(self, guild_id, user_id) -> bool:
+        document = await self.bot.cxn.documents(LEVELS).read_one(
+            {"guild_id": int(guild_id), "user_id": int(user_id)}
+        )
+        return document is not None
 
     async def _save_user_data(self, guild_id, user_id, xp: int, level: int):
-        await self.bot.cxn.execute(
-            "INSERT OR REPLACE INTO levels (guild_id, user_id, xp, level) VALUES ($1, $2, $3, $4)",
-            int(guild_id), int(user_id), xp, level
-        )
+        await self.bot.cxn.documents(LEVELS).write({
+            "guild_id": int(guild_id),
+            "user_id": int(user_id),
+            "xp": xp,
+            "level": level,
+        })
 
     async def _get_user_rank(self, guild_id, level: int, xp: int) -> int:
         """The member's rank in this guild, counted by the database.
@@ -472,11 +485,13 @@ class Leveling(commands.Cog):
         same question without moving the table.
         """
         try:
-            ahead = await self.bot.cxn.fetchval(
-                "SELECT COUNT(*) FROM levels WHERE guild_id = $1 "
-                "AND (level > $2 OR (level = $2 AND xp > $3))",
-                int(guild_id), int(level), int(xp)
-            )
+            ahead = await self.bot.cxn.documents(LEVELS).count({
+                "guild_id": int(guild_id),
+                "$or": [
+                    {"level": {"$gt": int(level)}},
+                    {"level": int(level), "xp": {"$gt": int(xp)}},
+                ],
+            })
         except Exception:
             return 1
         return int(ahead or 0) + 1
@@ -514,11 +529,7 @@ class Leveling(commands.Cog):
             count = 0
             for guild_id, users in data.items():
                 for user_id, ud in users.items():
-                    existing = await self.bot.cxn.fetchval(
-                        "SELECT 1 FROM levels WHERE guild_id = $1 AND user_id = $2",
-                        int(guild_id), int(user_id)
-                    )
-                    if not existing:
+                    if not await self._has_user_data(guild_id, user_id):
                         await self._save_user_data(guild_id, user_id,
                                                    ud.get("xp", 0), ud.get("level", 0))
                         count += 1
@@ -537,10 +548,10 @@ class Leveling(commands.Cog):
                 configs = json.load(f)
             count = 0
             for guild_id, cfg in configs.items():
-                existing = await self.bot.cxn.fetchval(
-                    "SELECT 1 FROM level_config WHERE guild_id = $1", int(guild_id)
+                existing = await self.bot.cxn.documents(LEVEL_CONFIG).read_one(
+                    {"guild_id": int(guild_id)}
                 )
-                if not existing:
+                if existing is None:
                     await self._save_guild_cfg(guild_id, cfg)
                     count += 1
             if count:
@@ -819,11 +830,7 @@ class Leveling(commands.Cog):
 
         user_data = await self._get_user_data(guild_id, user_id)
         if user_data["xp"] == 0 and user_data["level"] == 0:
-            existing = await self.bot.cxn.fetchval(
-                "SELECT 1 FROM levels WHERE guild_id = $1 AND user_id = $2",
-                int(guild_id), int(user_id)
-            )
-            if not existing:
+            if not await self._has_user_data(guild_id, user_id):
                 return await ctx.send(msg(ctx, "no_xp", name=member.display_name))
 
         current_level = user_data["level"]
@@ -1168,8 +1175,9 @@ class Leveling(commands.Cog):
         rewards = _level_role_map(cfg.get("level_roles") or {})
 
         try:
-            tracked = int(await self.bot.cxn.fetchval(
-                "SELECT COUNT(*) FROM levels WHERE guild_id = $1", guild_id) or 0)
+            tracked = int(
+                await self.bot.cxn.documents(LEVELS).count({"guild_id": guild_id}) or 0
+            )
         except Exception:
             tracked = 0
 
@@ -1202,8 +1210,9 @@ class Leveling(commands.Cog):
         await show(msg(ctx, "reset_working"))
 
         try:
-            await self.bot.cxn.execute(
-                "DELETE FROM levels WHERE guild_id = $1", guild_id)
+            await self.bot.cxn.documents(LEVELS).delete(
+                {"guild_id": guild_id}, many=True
+            )
         except Exception as error:  # noqa: BLE001 - reported to the admin below
             log.warning("Leveling", f"Could not clear leveling data for {guild_id}: {error}")
             return await show(msg(ctx, "reset_failed"))

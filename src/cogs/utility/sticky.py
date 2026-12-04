@@ -15,6 +15,7 @@ sticky reposts are ignored to prevent repost loops.
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timezone
 from typing import Optional
 
 import discord
@@ -29,6 +30,9 @@ from utils.locales import load_locales
 CMDS = command_texts(__package__)
 MESSAGES = load_locales(__package__, "misc")
 msg = make_flat_msg(MESSAGES)
+
+#: The guild settings collection; ``channel_id`` is its key.
+COLLECTION = "sticky_messages"
 
 MAX_CONTENT_LEN = 1000
 MAX_STICKIES_PER_GUILD = 50
@@ -68,20 +72,25 @@ class StickyCog(commands.Cog, name="Sticky"):
 
     async def _get(self, guild_id: int, channel_id: int) -> Optional[dict]:
         """Fetch a sticky entry from the database."""
-        row = await self.bot.cxn.fetchrow(
-            "SELECT * FROM sticky_messages WHERE channel_id = $1",
-            channel_id,
+        return await self.bot.cxn.documents(COLLECTION).read_one(
+            {"channel_id": channel_id}
         )
-        if row is None:
-            return None
-        return dict(row)
 
     async def _get_count(self, guild_id: int) -> int:
         """Count sticky messages in a guild."""
-        return await self.bot.cxn.fetchval(
-            "SELECT COUNT(*) FROM sticky_messages WHERE guild_id = $1",
-            guild_id,
-        ) or 0
+        return await self.bot.cxn.documents(COLLECTION).count({"guild_id": guild_id})
+
+    async def _save(self, document: dict) -> None:
+        """Create or replace the sticky for the document's channel."""
+        await self.bot.cxn.documents(COLLECTION).write(document)
+
+    async def _remove(self, channel_id: int) -> None:
+        await self.bot.cxn.documents(COLLECTION).delete({"channel_id": channel_id})
+
+    async def _set_message_id(self, channel_id: int, message_id: int) -> None:
+        await self.bot.cxn.documents(COLLECTION).update(
+            {"channel_id": channel_id}, {"$set": {"message_id": message_id}}
+        )
 
     # ── commands ─────────────────────────────────────────────────────────
 
@@ -159,17 +168,18 @@ class StickyCog(commands.Cog, name="Sticky"):
                 ephemeral=ephemeral,
             )
 
-        if existing:
-            await self.bot.cxn.execute(
-                "UPDATE sticky_messages SET content = $1, message_id = $2 WHERE channel_id = $3",
-                message, posted.id, ctx.channel.id,
-            )
-        else:
-            await self.bot.cxn.execute(
-                "INSERT INTO sticky_messages (channel_id, guild_id, content, color, message_id, created_by) "
-                "VALUES ($1, $2, $3, $4, $5, $6)",
-                ctx.channel.id, ctx.guild.id, message, color, posted.id, ctx.author.id,
-            )
+        # One write for both cases: the replace keeps the row's creator and
+        # creation time, which the old UPDATE left alone.
+        await self._save({
+            "channel_id": ctx.channel.id,
+            "guild_id": ctx.guild.id,
+            "content": message,
+            "color": color,
+            "message_id": posted.id,
+            "created_by": (existing or {}).get("created_by", ctx.author.id),
+            "created_at": (existing or {}).get("created_at")
+            or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+        })
 
         await ctx.send(
             view=_feedback(
@@ -195,10 +205,7 @@ class StickyCog(commands.Cog, name="Sticky"):
                 ephemeral=ephemeral,
             )
 
-        await self.bot.cxn.execute(
-            "DELETE FROM sticky_messages WHERE channel_id = $1",
-            ctx.channel.id,
-        )
+        await self._remove(ctx.channel.id)
 
         if entry.get("message_id"):
             self._own_sticky_ids.discard(int(entry["message_id"]))
@@ -219,10 +226,7 @@ class StickyCog(commands.Cog, name="Sticky"):
     @commands.guild_only()
     async def sticky_list(self, ctx: commands.Context):
         ephemeral = bool(ctx.interaction)
-        rows = await self.bot.cxn.fetch(
-            "SELECT channel_id, content FROM sticky_messages WHERE guild_id = $1",
-            ctx.guild.id,
-        )
+        rows = await self.bot.cxn.documents(COLLECTION).read({"guild_id": ctx.guild.id})
         if not rows:
             return await ctx.send(
                 view=_feedback(msg(ctx, "sticky_none_yet"), ok=False),
@@ -252,10 +256,12 @@ class StickyCog(commands.Cog, name="Sticky"):
                 "SELECT channel_id FROM starboard_config WHERE guild_id = $1",
                 guild_id,
             ),
-            await self.bot.cxn.fetchval(
-                "SELECT level_up_channel FROM level_config WHERE guild_id = $1",
-                guild_id,
-            ),
+            (
+                await self.bot.cxn.documents("level_config").read_one(
+                    {"guild_id": guild_id}
+                )
+                or {}
+            ).get("level_up_channel"),
             await self.bot.cxn.fetchval(
                 "SELECT channel_id FROM suggestion_config WHERE guild_id = $1",
                 guild_id,
@@ -346,10 +352,7 @@ class StickyCog(commands.Cog, name="Sticky"):
             except (discord.Forbidden, discord.HTTPException):
                 return
 
-            await self.bot.cxn.execute(
-                "UPDATE sticky_messages SET message_id = $1 WHERE channel_id = $2",
-                posted.id, channel_id,
-            )
+            await self._set_message_id(channel_id, posted.id)
         except Exception:
             # Never let a background repost task crash the event loop silently.
             pass

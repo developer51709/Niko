@@ -729,10 +729,8 @@ def api_v1_user_economy(user_id):
 def _read_level(guild_id: str, user_id: str) -> dict | None:
     if _discord_bot is not None and getattr(_discord_bot, "cxn", None) is not None:
         async def read():
-            return await _discord_bot.cxn.fetchrow(
-                "SELECT xp, level FROM levels WHERE guild_id = $1 AND user_id = $2",
-                int(guild_id),
-                int(user_id),
+            return await _discord_bot.cxn.documents("levels").read_one(
+                {"guild_id": int(guild_id), "user_id": int(user_id)}
             )
 
         try:
@@ -806,13 +804,12 @@ def api_v1_write_member_level(guild_id, user_id):
             run_on_bot_loop(leveling._save_user_data(guild_id, user_id, xp, level))
         elif _discord_bot is not None and getattr(_discord_bot, "cxn", None) is not None:
             async def write():
-                await _discord_bot.cxn.execute(
-                    "INSERT OR REPLACE INTO levels (guild_id, user_id, xp, level) VALUES ($1, $2, $3, $4)",
-                    int(guild_id),
-                    int(user_id),
-                    xp,
-                    level,
-                )
+                await _discord_bot.cxn.documents("levels").write({
+                    "guild_id": int(guild_id),
+                    "user_id": int(user_id),
+                    "xp": xp,
+                    "level": level,
+                })
 
             run_on_bot_loop(write())
         else:

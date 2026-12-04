@@ -11,7 +11,9 @@ from types import SimpleNamespace
 SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 sys.path.insert(0, str(SRC_DIR))
 
-from database import MongoPool
+from database import MongoPool, Row
+from database.documents import MongoDocuments
+from mongo_fake import Collection
 
 
 class FakeCursor:
@@ -32,6 +34,11 @@ class FakeCollection:
     def find(self, filter_dict, projection=None):
         self.find_filters.append(filter_dict)
         return FakeCursor()
+
+    async def find_one(self, filter_dict, projection=None):
+        self.find_filters.append(filter_dict)
+        doc = self.documents.get(filter_dict.get("_id"))
+        return dict(doc) if doc else None
 
     async def delete_many(self, filter_dict):
         self.deleted_filters.append(filter_dict)
@@ -74,13 +81,21 @@ class SeededCollection(FakeCollection):
 
 
 class SingleRowCxn:
-    """Stand-in for the bot pool that always returns one prepared config row."""
+    """Stand-in for the bot pool that serves one prepared config document."""
 
     def __init__(self, row):
         self.row = row
 
-    async def fetchrow(self, _query, *_args):
-        return self.row
+    def documents(self, name):
+        assert name == "level_config"
+        row = {key: value for key, value in self.row.items() if key != "_id"}
+
+        class _Documents:
+            async def read_one(self, filter_doc):
+                assert filter_doc == {"guild_id": 555}
+                return dict(row)
+
+        return _Documents()
 
 
 def level_config_row(level_roles):
@@ -99,7 +114,7 @@ def level_config_row(level_roles):
 
 
 def read_leveling_cfg(row):
-    """Run the cog's own config read against a prepared row."""
+    """Run the cog's own config read against a prepared document."""
     from cogs.leveling.cog import Leveling
 
     cog = object.__new__(Leveling)
@@ -108,82 +123,77 @@ def read_leveling_cfg(row):
 
 
 class MongoLevelingTests(unittest.TestCase):
-    def test_compound_level_lookup_filters_by_guild_and_user(self):
-        pool, _ = make_pool()
-
-        # Exercise actual SELECT translation rather than removed internal
-        # helpers, asserting the resulting native query uses the compound key.
-        collection = pool.collection("levels")
-        asyncio.run(pool.fetch("SELECT * FROM levels WHERE guild_id = $1 AND user_id = $2", 123, 456))
-        self.assertEqual(collection.find_filters, [{"_id": "123_456"}])
-
-    def test_level_save_uses_guild_and_user_composite_document_id(self):
+    def test_a_level_write_uses_the_guild_and_user_composite_id(self):
         pool, database = make_pool()
 
-        asyncio.run(pool.execute(
-            "INSERT OR REPLACE INTO levels "
-            "(guild_id, user_id, xp, level) VALUES ($1, $2, $3, $4)",
-            123, 456, 0, 7,
-        ))
+        asyncio.run(pool.documents("levels").write({
+            "guild_id": 123,
+            "user_id": 456,
+            "xp": 0,
+            "level": 7,
+        }))
 
         self.assertEqual(database["levels"].replacements, [(
             {"_id": "123_456"},
-            {
-                "guild_id": 123,
-                "user_id": 456,
-                "xp": 0,
-                "level": 7,
-                "_id": "123_456",
-            },
+            {"guild_id": 123, "user_id": 456, "xp": 0, "level": 7},
             True,
         )])
 
-    def test_legacy_user_only_key_is_not_deleted_by_current_scoped_write(self):
+    def test_a_level_lookup_filters_on_the_composite_id(self):
         pool, database = make_pool()
-        collection = database["levels"]
-        collection.documents = {"456": {"_id": "456", "guild_id": 999, "user_id": 456}}
-        asyncio.run(pool.execute(
-            "INSERT OR REPLACE INTO levels "
-            "(guild_id, user_id, xp, level) VALUES ($1, $2, $3, $4)",
-            123, 456, 0, 7,
+
+        asyncio.run(pool.documents("levels").read_one(
+            {"guild_id": 123, "user_id": 456}
         ))
-        self.assertIn("456", collection.documents)
-        self.assertEqual(collection.documents["456"]["guild_id"], 999)
+
+        self.assertEqual(database["levels"].find_filters, [{"_id": "123_456"}])
+
+    def test_a_legacy_user_only_document_is_not_replaced(self):
+        pool, database = make_pool()
+        collection = SeededCollection(
+            [{"_id": 456, "guild_id": 999, "user_id": 456}]
+        )
+        database["levels"] = collection
+
+        asyncio.run(pool.documents("levels").write({
+            "guild_id": 123,
+            "user_id": 456,
+            "xp": 0,
+            "level": 7,
+        }))
+
+        self.assertIn(456, collection.documents)
+        self.assertEqual(collection.documents[456]["guild_id"], 999)
 
 
 class MongoLevelConfigReadTests(unittest.TestCase):
     """A saved reward must survive the read that follows it.
 
-    MongoDB decodes the JSON columns on read while SQLite hands them over as
-    text. The cog called ``json.loads`` unconditionally, so on MongoDB the
+    The document API decodes the JSON columns while SQLite hands them over as
+    text. The cog used to call ``json.loads`` unconditionally, so on MongoDB the
     parsed dict raised, the ``except`` branch set the mapping to ``{}``, and a
     reward added in the dashboard disappeared on the next page load (and never
     granted its role).
     """
 
-    def test_mongo_decodes_the_level_roles_column(self):
-        client = FakeClient()
-        stored = json.dumps({"5": 123456789012345678})
-        client.database["level_config"] = SeededCollection([level_config_row(stored)])
-        pool = MongoPool(client, "test")
+    def stored(self, level_roles):
+        collection = Collection({555: {**level_config_row(level_roles), "_id": 555}})
+        return asyncio.run(
+            MongoDocuments("level_config", collection).read_one({"guild_id": 555})
+        )
 
-        row = asyncio.run(pool.fetchrow(
-            "SELECT * FROM level_config WHERE guild_id = $1", 555
-        ))
+    def test_the_document_api_decodes_the_level_roles_column(self):
+        document = self.stored(json.dumps({"5": 123456789012345678}))
 
-        self.assertIsInstance(row["level_roles"], dict)
+        self.assertIsInstance(document["level_roles"], dict)
 
     def test_mongo_backed_level_roles_are_read_back(self):
-        client = FakeClient()
-        client.database["level_config"] = SeededCollection([level_config_row(
-            json.dumps({"5": 123456789012345678, "10": 987654321098765432})
-        )])
-        pool = MongoPool(client, "test")
-        row = asyncio.run(pool.fetchrow(
-            "SELECT * FROM level_config WHERE guild_id = $1", 555
-        ))
+        document = self.stored(json.dumps({
+            "5": 123456789012345678,
+            "10": 987654321098765432,
+        }))
 
-        cfg = read_leveling_cfg(row)
+        cfg = read_leveling_cfg(document)
 
         self.assertEqual(cfg["level_roles"], {
             "5": 123456789012345678,
@@ -191,8 +201,6 @@ class MongoLevelConfigReadTests(unittest.TestCase):
         })
 
     def test_sqlite_text_level_roles_are_still_parsed(self):
-        from database import Row
-
         row = Row(level_config_row(json.dumps({"7": 123456789012345678})))
 
         cfg = read_leveling_cfg(row)

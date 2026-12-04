@@ -21,6 +21,8 @@ import discord  # noqa: E402
 from cogs.leveling import panel as leveling_panel  # noqa: E402
 from cogs.leveling.cog import Leveling  # noqa: E402
 from cogs.setup import cog as setup_cog  # noqa: E402
+from database.documents import MongoDocuments  # noqa: E402
+from mongo_fake import Collection  # noqa: E402
 
 
 # ──────────────────────────────────────────────────
@@ -69,17 +71,17 @@ class _Guild:
 
 
 class _Pool:
-    """A pool that answers the one query the new-guild default needs."""
+    """The ``level_config`` collection the new-guild default needs."""
 
     def __init__(self, existing=None):
-        self.existing = existing
-        self.executed = []
+        self.collection = Collection()
+        if existing is not None:
+            guild_id = existing["guild_id"]
+            self.collection.documents[guild_id] = {"_id": guild_id, **existing}
 
-    async def fetchrow(self, query, *args):
-        return self.existing
-
-    async def execute(self, query, *args):
-        self.executed.append((query, args))
+    def documents(self, name):
+        assert name == "level_config"
+        return MongoDocuments(name, self.collection)
 
 
 class _Cog:
@@ -423,13 +425,12 @@ def test_joining_writes_the_disabled_default_row():
 
     asyncio.run(cog.on_guild_join(guild))
 
-    inserted = pool.executed
-    assert inserted, "on_guild_join did not save a leveling row"
-    query, args = inserted[0]
-    assert "level_config" in query
-    # guild_id, xp_enabled, multiplier, cooldown, ...
-    assert args[0] == guild.id
-    assert args[1] == 0
+    stored = pool.collection.documents
+    assert stored, "on_guild_join did not save a leveling document"
+    document = stored[guild.id]
+    assert document["guild_id"] == guild.id
+    # xp_enabled is the disabled default for a newly invited server.
+    assert document["xp_enabled"] == 0
 
 
 def test_rejoining_never_resets_a_configured_server():
@@ -437,7 +438,7 @@ def test_rejoining_never_resets_a_configured_server():
 
     asyncio.run(cog.on_guild_join(_Guild()))
 
-    assert cog.bot.cxn.executed == []
+    assert cog.bot.cxn.collection.writes == []
 
 
 def test_the_wizard_imports_the_command_text_it_declares():

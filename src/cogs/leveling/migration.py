@@ -483,8 +483,8 @@ class LevelMigration(commands.Cog):
             raise RuntimeError("the leveling cog is not loaded")
 
         existing = {}
-        stored = await self.bot.cxn.fetch(
-            "SELECT * FROM levels WHERE guild_id = $1", int(guild_id))
+        stored = await self.bot.cxn.documents("levels").read(
+            {"guild_id": int(guild_id)})
         for row in stored or []:
             try:
                 existing[int(row["user_id"])] = (int(row["level"]), int(row["xp"]))

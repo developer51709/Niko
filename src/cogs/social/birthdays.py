@@ -29,6 +29,11 @@ from utils.command_locales import command_texts
 
 CMDS = command_texts(__package__)
 
+#: The stores: one document per member, per server, and the daily-run state.
+USERS = "birthday_users"
+GUILDS = "birthday_guilds"
+STATE = "birthday_state"
+
 DATE_RE = re.compile(r"^\s*(\d{1,2})[-/](\d{1,2})\s*$")
 
 
@@ -77,59 +82,43 @@ class Birthdays(commands.Cog):
     # ───── database helpers ──────────────────────
 
     async def _db_get_user_birthday(self, user_id: int) -> Optional[str]:
-        row = await self.bot.cxn.fetchrow(
-            "SELECT birth_date FROM birthday_users WHERE user_id = $1",
-            user_id,
-        )
-        return row["birth_date"] if row else None
+        document = await self.bot.cxn.documents(USERS).read_one({"user_id": user_id})
+        return document["birth_date"] if document else None
 
     async def _db_set_user_birthday(self, user_id: int, birth_date: str):
-        await self.bot.cxn.execute(
-            "INSERT INTO birthday_users (user_id, birth_date) VALUES ($1, $2) "
-            "ON CONFLICT (user_id) DO UPDATE SET birth_date = $3",
-            user_id, birth_date, birth_date,
+        await self.bot.cxn.documents(USERS).write(
+            {"user_id": int(user_id), "birth_date": birth_date}
         )
 
     async def _db_remove_user_birthday(self, user_id: int):
-        await self.bot.cxn.execute(
-            "DELETE FROM birthday_users WHERE user_id = $1",
-            user_id,
-        )
+        await self.bot.cxn.documents(USERS).delete({"user_id": int(user_id)})
 
     async def _db_get_all_birthdays(self) -> list:
-        return await self.bot.cxn.fetch("SELECT user_id, birth_date FROM birthday_users")
+        return await self.bot.cxn.documents(USERS).read()
 
     async def _db_get_guild_config(self, guild_id: int) -> dict:
-        row = await self.bot.cxn.fetchrow(
-            "SELECT channel_id, role_id FROM birthday_guilds WHERE guild_id = $1",
-            guild_id,
-        )
-        if row:
-            return {"channel_id": row.get("channel_id"), "role_id": row.get("role_id")}
+        document = await self.bot.cxn.documents(GUILDS).read_one({"guild_id": guild_id})
+        if document:
+            return {
+                "channel_id": document.get("channel_id"),
+                "role_id": document.get("role_id"),
+            }
         return {}
 
     async def _db_set_guild_config(self, guild_id: int, **kwargs):
         existing = await self._db_get_guild_config(guild_id)
         channel_id = kwargs.get("channel_id", existing.get("channel_id"))
         role_id = kwargs.get("role_id", existing.get("role_id"))
-        await self.bot.cxn.execute(
-            "INSERT INTO birthday_guilds (guild_id, channel_id, role_id) VALUES ($1, $2, $3) "
-            "ON CONFLICT (guild_id) DO UPDATE SET channel_id = $4, role_id = $5",
-            guild_id, channel_id, role_id, channel_id, role_id,
+        await self.bot.cxn.documents(GUILDS).write(
+            {"guild_id": int(guild_id), "channel_id": channel_id, "role_id": role_id}
         )
 
     async def _db_get_last_run(self) -> Optional[str]:
-        row = await self.bot.cxn.fetchrow(
-            "SELECT value FROM birthday_state WHERE key = 'last_run'",
-        )
-        return row["value"] if row else None
+        document = await self.bot.cxn.documents(STATE).read_one({"key": "last_run"})
+        return document["value"] if document else None
 
     async def _db_set_last_run(self, value: str):
-        await self.bot.cxn.execute(
-            "INSERT INTO birthday_state (key, value) VALUES ('last_run', $1) "
-            "ON CONFLICT (key) DO UPDATE SET value = $2",
-            value, value,
-        )
+        await self.bot.cxn.documents(STATE).write({"key": "last_run", "value": value})
 
     # ───── group ────────────────────────────────
 

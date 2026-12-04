@@ -60,15 +60,24 @@ class FakeGuild:
 
 
 class FakePool:
-    def __init__(self, levels):
-        self.levels = dict(levels)
+    """The ``levels`` collection, one stored document per member."""
 
-    async def fetch(self, _query, guild_id):
-        assert int(guild_id) == 42
-        return [
-            {"user_id": user_id, "level": level}
-            for user_id, level in self.levels.items()
+    def __init__(self, levels):
+        self.rows = [
+            {"guild_id": 42, "user_id": user_id, "level": level}
+            for user_id, level in levels.items()
         ]
+
+    def documents(self, name):
+        assert name == "levels"
+        pool = self
+
+        class _Documents:
+            async def read(self, filter_doc=None, **_kwargs):
+                assert filter_doc == {"guild_id": 42}
+                return [dict(row) for row in pool.rows]
+
+        return _Documents()
 
 
 class CountingLimiter:

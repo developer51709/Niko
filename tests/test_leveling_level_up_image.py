@@ -11,6 +11,8 @@ from unittest import mock
 import discord
 
 from cogs.leveling.cog import Leveling
+from database.documents import MongoDocuments
+from mongo_fake import Collection
 
 
 def _cog(cfg):
@@ -136,17 +138,16 @@ def test_a_rejected_message_without_an_image_is_not_retried(monkeypatch):
 # ── The dashboard's read and write paths ──────────────────────────────────
 
 class _Cxn:
-    """The half of the database pool the config helpers use."""
+    """The ``level_config`` collection the config helpers use."""
 
     def __init__(self, row=None):
-        self.row = row
-        self.executed = []
+        self.collection = Collection()
+        if row is not None:
+            self.collection.documents[111] = {"_id": 111, "guild_id": 111, **row}
 
-    async def fetchrow(self, _query, *_args):
-        return self.row
-
-    async def execute(self, query, *args):
-        self.executed.append((query, args))
+    def documents(self, name):
+        assert name == "level_config"
+        return MongoDocuments(name, self.collection)
 
 
 def _saved_row(**overrides):
@@ -175,9 +176,9 @@ def test_saving_the_config_writes_the_image_column():
 
     asyncio.run(cog._save_guild_cfg(111, cfg))
 
-    query, args = cog.bot.cxn.executed[0]
-    assert "level_up_image" in query
-    assert "https://cdn.example/banner.png" in args
+    stored = cog.bot.cxn.collection.documents[111]
+    assert stored["level_up_image"] == "https://cdn.example/banner.png"
+    assert stored["guild_id"] == 111
 
 
 def test_the_config_read_returns_the_saved_image():

@@ -179,6 +179,7 @@ PRIMARY_KEYS: dict = {
     "birthday_users": "user_id",
     "birthday_guilds": "guild_id",
     "birthday_state": "key",
+    "birthday_state": "key",
     "sync_state": "key",
     "panel_settings": "key",
     "maintenance_targets": "target",

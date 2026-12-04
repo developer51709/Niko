@@ -21,6 +21,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from config import environment  # noqa: E402
 from cogs.leveling.cog import Leveling  # noqa: E402
+from database.documents import MongoDocuments  # noqa: E402
+from mongo_fake import Collection  # noqa: E402
 from cogs.system.server_stats import ServerStats  # noqa: E402
 
 
@@ -37,6 +39,8 @@ class RecordingCxn:
 
     def __init__(self):
         self.executed = []
+        self.written = []
+        self.collection = Collection()
 
     async def fetchrow(self, *args, **kwargs):
         return None
@@ -49,6 +53,16 @@ class RecordingCxn:
 
     async def execute(self, sql, *args):
         self.executed.append((sql, args))
+
+    def documents(self, name):
+        pool = self
+
+        class _Documents(MongoDocuments):
+            async def write(self, document, **kwargs):
+                pool.written.append((name, dict(document)))
+                return await super().write(document, **kwargs)
+
+        return _Documents(name, pool.collection)
 
 
 def message():
@@ -89,10 +103,10 @@ class DevelopmentProgressTests(unittest.TestCase):
         cog = make_leveling(SimpleNamespace(cxn=cxn))
         with patch("config.environment.DEVELOPMENT", False):
             asyncio.run(Leveling.on_message(cog, message()))
-        self.assertTrue(
-            any("INSERT OR REPLACE INTO levels" in sql for sql, _ in cxn.executed),
-            cxn.executed,
-        )
+        levels = [document for name, document in cxn.written if name == "levels"]
+        self.assertTrue(levels, cxn.written)
+        self.assertEqual(levels[-1]["guild_id"], 1)
+        self.assertEqual(levels[-1]["user_id"], 7)
 
     def test_development_message_records_no_activity(self):
         cog = make_stats(ExplodingBot())

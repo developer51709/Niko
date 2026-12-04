@@ -2287,6 +2287,7 @@ async def _migrate_sticky_data(bot):
             return
 
         migrated = 0
+        documents = bot.cxn.documents("sticky_messages")
         for gid_str, channels in data.items():
             if not isinstance(channels, dict):
                 continue
@@ -2301,24 +2302,17 @@ async def _migrate_sticky_data(bot):
                     channel_id = int(cid_str)
                 except (TypeError, ValueError):
                     continue
-                # Skip if already migrated
-                existing = await bot.cxn.fetchval(
-                    "SELECT channel_id FROM sticky_messages WHERE channel_id = $1",
-                    channel_id,
-                )
-                if existing:
+                # INSERT OR IGNORE: a channel the bot already stores is kept.
+                if await documents.read_one({"channel_id": channel_id}) is not None:
                     continue
-                await bot.cxn.execute(
-                    "INSERT OR IGNORE INTO sticky_messages "
-                    "(channel_id, guild_id, content, color, message_id, created_by) "
-                    "VALUES ($1, $2, $3, $4, $5, $6)",
-                    channel_id,
-                    guild_id,
-                    entry.get("content", ""),
-                    entry.get("color", 5865922),
-                    entry.get("message_id"),
-                    entry.get("created_by"),
-                )
+                await documents.write({
+                    "channel_id": channel_id,
+                    "guild_id": guild_id,
+                    "content": entry.get("content", ""),
+                    "color": entry.get("color", 5865922),
+                    "message_id": entry.get("message_id"),
+                    "created_by": entry.get("created_by"),
+                })
                 migrated += 1
 
         os.rename(path, path + ".migrated")
@@ -2347,6 +2341,8 @@ async def _migrate_birthday_data(bot):
 
         migrated_users = 0
         migrated_guilds = 0
+        user_documents = bot.cxn.documents("birthday_users")
+        guild_documents = bot.cxn.documents("birthday_guilds")
 
         # Migrate user birthdays
         for uid_str, birth_date in users.items():
@@ -2356,18 +2352,10 @@ async def _migrate_birthday_data(bot):
                 user_id = int(uid_str)
             except (TypeError, ValueError):
                 continue
-            # Skip if already exists
-            existing = await bot.cxn.fetchval(
-                "SELECT user_id FROM birthday_users WHERE user_id = $1",
-                user_id,
-            )
-            if existing:
+            # INSERT OR IGNORE: a member who has set a birthday since is kept.
+            if await user_documents.read_one({"user_id": user_id}) is not None:
                 continue
-            await bot.cxn.execute(
-                "INSERT OR IGNORE INTO birthday_users (user_id, birth_date) VALUES ($1, $2)",
-                user_id,
-                birth_date,
-            )
+            await user_documents.write({"user_id": user_id, "birth_date": birth_date})
             migrated_users += 1
 
         # Migrate guild configs
@@ -2380,30 +2368,18 @@ async def _migrate_birthday_data(bot):
                 continue
             channel_id = gcfg.get("channel_id")
             role_id = gcfg.get("role_id")
-            existing = await bot.cxn.fetchval(
-                "SELECT guild_id FROM birthday_guilds WHERE guild_id = $1",
-                guild_id,
-            )
-            if existing:
+            if await guild_documents.read_one({"guild_id": guild_id}) is not None:
                 continue
-            await bot.cxn.execute(
-                "INSERT OR IGNORE INTO birthday_guilds (guild_id, channel_id, role_id) VALUES ($1, $2, $3)",
-                guild_id,
-                channel_id,
-                role_id,
+            await guild_documents.write(
+                {"guild_id": guild_id, "channel_id": channel_id, "role_id": role_id}
             )
             migrated_guilds += 1
 
         # Migrate last_run state
         if last_run:
-            existing = await bot.cxn.fetchval(
-                "SELECT key FROM birthday_state WHERE key = 'last_run'"
-            )
-            if not existing:
-                await bot.cxn.execute(
-                    "INSERT OR IGNORE INTO birthday_state (key, value) VALUES ('last_run', $1)",
-                    last_run,
-                )
+            state_documents = bot.cxn.documents("birthday_state")
+            if await state_documents.read_one({"key": "last_run"}) is None:
+                await state_documents.write({"key": "last_run", "value": last_run})
 
         os.rename(path, path + ".migrated")
         logging.success(

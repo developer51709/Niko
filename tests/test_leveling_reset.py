@@ -72,26 +72,41 @@ class FakeGuild:
 
 
 class FakePool:
-    """Just enough of the database for the reset and the reward sync."""
+    """The ``levels`` collection for the reset and the reward sync."""
 
     def __init__(self, levels):
-        self.rows = dict(levels)
-        self.executed = []
+        self.rows = {
+            user_id: {"guild_id": GUILD_ID, "user_id": user_id, "level": level}
+            for user_id, level in levels.items()
+        }
+        self.deleted = []
 
-    async def fetchval(self, query, *args):
-        assert "COUNT(*)" in query
-        return len(self.rows)
+    @property
+    def levels(self):
+        return {user_id: row["level"] for user_id, row in self.rows.items()}
 
-    async def fetch(self, _query, _guild_id):
-        return [
-            {"user_id": user_id, "level": level}
-            for user_id, level in self.rows.items()
-        ]
+    def documents(self, name):
+        assert name == "levels"
+        pool = self
 
-    async def execute(self, query, *args):
-        self.executed.append((query, args))
-        if query.startswith("DELETE FROM levels"):
-            self.rows.clear()
+        class _Documents:
+            async def count(self, filter_doc=None, **_kwargs):
+                assert filter_doc == {"guild_id": GUILD_ID}
+                return len(pool.rows)
+
+            async def read(self, filter_doc=None, **_kwargs):
+                assert filter_doc == {"guild_id": GUILD_ID}
+                return [dict(row) for row in pool.rows.values()]
+
+            async def delete(self, filter_doc, *, many=False):
+                assert many is True
+                assert filter_doc == {"guild_id": GUILD_ID}
+                pool.deleted.append(dict(filter_doc))
+                removed = len(pool.rows)
+                pool.rows.clear()
+                return removed
+
+        return _Documents()
 
 
 class CountingLimiter:
@@ -204,13 +219,8 @@ def _run(monkeypatch, *, confirm=True, failing_ids=()):
 def test_the_wipe_deletes_every_level_row_for_the_guild(monkeypatch):
     result = _run(monkeypatch)
 
-    deletes = [
-        (query, args) for query, args in result.pool.executed
-        if query.startswith("DELETE FROM levels")
-    ]
-    assert deletes, "the reset never deleted the level rows"
-    assert deletes[0][1] == (GUILD_ID,)
-    assert result.pool.rows == {}
+    assert result.pool.deleted == [{"guild_id": GUILD_ID}]
+    assert result.pool.levels == {}
 
     # The message is edited before the removal starts, then again with counts.
     progress = "\n".join(_texts(result.ctx.status.views[-2]))
@@ -263,10 +273,8 @@ def test_only_administrators_can_run_it():
 def test_cancelling_leaves_the_data_and_the_roles_alone(monkeypatch):
     result = _run(monkeypatch, confirm=False)
 
-    assert not [
-        query for query, _ in result.pool.executed if query.startswith("DELETE")
-    ]
-    assert result.pool.rows == {11: 12, 12: 6}
+    assert result.pool.deleted == []
+    assert result.pool.levels == {11: 12, 12: 6}
     assert result.queued == []
     assert result.member.removed == []
     assert result.other.removed == []

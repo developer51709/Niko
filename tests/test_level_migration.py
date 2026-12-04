@@ -224,8 +224,19 @@ class FetchTests(unittest.TestCase):
 class ApplyImportTests(unittest.TestCase):
     def make_cog(self, stored):
         class Cxn:
-            async def fetch(self, _query, _guild_id):
-                return [{"user_id": uid, "level": lvl, "xp": xp} for uid, (lvl, xp) in stored.items()]
+            def documents(self, name):
+                assert name == "levels"
+                rows = [
+                    {"guild_id": 42, "user_id": uid, "level": lvl, "xp": xp}
+                    for uid, (lvl, xp) in stored.items()
+                ]
+
+                class _Documents:
+                    async def read(self, filter_doc=None, **_kwargs):
+                        assert filter_doc == {"guild_id": 42}
+                        return [dict(row) for row in rows]
+
+                return _Documents()
 
         class FakeLeveling:
             get_xp_for_level = staticmethod(xp_for_level)
@@ -258,7 +269,7 @@ class ApplyImportTests(unittest.TestCase):
     def test_missing_leveling_cog_is_an_error(self):
         cog = object.__new__(migration.LevelMigration)
         cog.bot = SimpleNamespace(
-            cxn=SimpleNamespace(fetch=None), get_cog=lambda name: None)
+            cxn=SimpleNamespace(documents=None), get_cog=lambda name: None)
         with self.assertRaises(RuntimeError):
             asyncio.run(cog._apply_import(42, [], cumulative=False))
 
@@ -418,11 +429,18 @@ class MigrateFlowTests(unittest.TestCase):
         saved = []
 
         class Cxn:
-            async def fetch(self, _query, _guild_id):
-                return [
-                    {"user_id": uid, "level": lvl, "xp": xp}
+            def documents(self, name):
+                assert name == "levels"
+                rows = [
+                    {"guild_id": 42, "user_id": uid, "level": lvl, "xp": xp}
                     for uid, (lvl, xp) in (stored or {}).items()
                 ]
+
+                class _Documents:
+                    async def read(self, filter_doc=None, **_kwargs):
+                        return [dict(row) for row in rows]
+
+                return _Documents()
 
         class FakeLeveling:
             get_xp_for_level = staticmethod(xp_for_level)

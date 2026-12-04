@@ -278,46 +278,14 @@ def get_runtime_guild_level_page(guild_id: str, offset: int, limit: int) -> tupl
     pool = getattr(runtime._discord_bot, "cxn", None) if runtime._discord_bot is not None else None
     if pool is not None:
         async def read_page():
-            if getattr(pool, "db_type", None) == "mongodb" and hasattr(pool, "collection"):
-                # Older Mongo records may hold the guild id as text, and the
-                # composite ``guild_user`` document id can be the only place the
-                # guild is recorded, so both spellings are read before sorting.
-                documents = await pool.collection("levels").find({
-                    "$or": [
-                        {"guild_id": numeric_guild_id},
-                        {"guild_id": str(numeric_guild_id)},
-                        {"_id": {"$regex": rf"^{numeric_guild_id}_"}},
-                    ]
-                }).to_list(length=None)
-                rows = []
-                for document in documents:
-                    row = dict(document)
-                    stored_guild_id = row.get("guild_id")
-                    document_id = row.get("_id")
-                    if isinstance(document_id, str) and "_" in document_id:
-                        composite_guild_id, composite_user_id = document_id.split("_", 1)
-                        if stored_guild_id is None:
-                            stored_guild_id = composite_guild_id
-                        if row.get("user_id") is None:
-                            row["user_id"] = composite_user_id
-                    if str(stored_guild_id) != str(numeric_guild_id):
-                        continue
-                    rows.append(row)
-                rows.sort(
-                    key=lambda row: (as_int(row.get("level")), as_int(row.get("xp"))),
-                    reverse=True,
-                )
-                return rows[offset:offset + limit], len(rows)
-
-            page = await pool.fetch(
-                "SELECT user_id, xp, level FROM levels "
-                "WHERE guild_id = $1 ORDER BY level DESC, xp DESC LIMIT $2 OFFSET $3",
-                numeric_guild_id, limit, offset,
+            levels = pool.documents("levels")
+            page = await levels.read(
+                {"guild_id": numeric_guild_id},
+                sort=[("level", -1), ("xp", -1)],
+                limit=limit,
+                skip=offset,
             )
-            total = await pool.fetchval(
-                "SELECT COUNT(*) FROM levels WHERE guild_id = $1", numeric_guild_id,
-            )
-            return page, int(total or 0)
+            return page, await levels.count({"guild_id": numeric_guild_id})
 
         try:
             rows, total = runtime.run_on_bot_loop(read_page())
@@ -514,52 +482,11 @@ def _get_levels(guild_id: str) -> list:
             pool = runtime._discord_bot.cxn
             numeric_guild_id = int(guild_id)
 
-            if getattr(pool, "db_type", None) == "mongodb" and hasattr(pool, "collection"):
-                # Older Mongo records may have received the guild ID as text.
-                # Read both representations, then sort after coercion so mixed
-                # BSON numeric/string values cannot hide real level data.
-                documents = await pool.collection("levels").find({
-                    "$or": [
-                        {"guild_id": numeric_guild_id},
-                        {"guild_id": str(numeric_guild_id)},
-                        {"_id": {"$regex": rf"^{numeric_guild_id}_"}},
-                    ]
-                }).to_list(length=None)
-                rows = []
-                for document in documents:
-                    row = dict(document)
-                    stored_guild_id = row.get("guild_id")
-                    document_id = row.get("_id")
-                    if isinstance(document_id, str) and "_" in document_id:
-                        composite_guild_id, composite_user_id = document_id.split("_", 1)
-                        if stored_guild_id is None:
-                            stored_guild_id = composite_guild_id
-                        if row.get("user_id") is None:
-                            row["user_id"] = composite_user_id
-                    if str(stored_guild_id) != str(numeric_guild_id):
-                        continue
-                    rows.append(row)
-
-                def as_int(value) -> int:
-                    try:
-                        return int(value or 0)
-                    except (TypeError, ValueError):
-                        try:
-                            return int(float(value))
-                        except (TypeError, ValueError):
-                            return 0
-
-                rows.sort(
-                    key=lambda row: (as_int(row.get("level")), as_int(row.get("xp"))),
-                    reverse=True,
-                )
-                rows = rows[:25]
-            else:
-                rows = await pool.fetch(
-                    "SELECT user_id, xp, level FROM levels "
-                    "WHERE guild_id = $1 ORDER BY level DESC, xp DESC LIMIT 25",
-                    numeric_guild_id,
-                )
+            rows = await pool.documents("levels").read(
+                {"guild_id": numeric_guild_id},
+                sort=[("level", -1), ("xp", -1)],
+                limit=25,
+            )
 
             def as_int(value) -> int:
                 try:
