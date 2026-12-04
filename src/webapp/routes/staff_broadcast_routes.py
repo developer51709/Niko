@@ -171,8 +171,8 @@ def _serialise(row, media) -> dict:
 
 
 async def _read_payload(cxn, broadcast_id: str) -> dict | None:
-    row = await cxn.fetchrow(
-        "SELECT * FROM staff_broadcasts WHERE broadcast_id = $1", broadcast_id,
+    row = await cxn.documents("staff_broadcasts").read_one(
+        {"broadcast_id": broadcast_id}
     )
     if row is None:
         return None
@@ -234,10 +234,14 @@ def _start_sync(broadcast_id: str) -> bool:
         ) or 0)
         if count == 0:
             return 0
-        await cxn.execute(
-            "UPDATE staff_broadcasts SET status = 'syncing', edited_count = 0, "
-            "last_error = NULL, updated_at = $1 WHERE broadcast_id = $2",
-            time.time(), broadcast_id,
+        await cxn.documents("staff_broadcasts").update(
+            {"broadcast_id": broadcast_id},
+            {"$set": {
+                "status": "syncing",
+                "edited_count": 0,
+                "last_error": None,
+                "updated_at": time.time(),
+            }},
         )
         return count
 
@@ -266,8 +270,8 @@ def api_staff_broadcasts():
     cxn = _discord_bot.cxn
 
     async def load():
-        rows = await cxn.fetch(
-            "SELECT * FROM staff_broadcasts ORDER BY updated_at DESC LIMIT 50"
+        rows = await cxn.documents("staff_broadcasts").read(
+            sort=[("updated_at", -1)], limit=50
         )
         payloads = []
         for row in rows:
@@ -305,14 +309,19 @@ def api_create_staff_broadcast():
     cxn = _discord_bot.cxn
 
     async def create():
-        await cxn.execute(
-            "INSERT INTO staff_broadcasts (broadcast_id, title, body, accent, footer, "
-            "spoiler, allowed_mentions, status, created_by, created_at, updated_at) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', $8, $9, $10)",
-            broadcast_id, fields["title"], fields["body"], fields["accent"],
-            fields["footer"], int(fields["spoiler"]), fields["allowed_mentions"],
-            author_id, now, now,
-        )
+        await cxn.documents("staff_broadcasts").write({
+            "broadcast_id": broadcast_id,
+            "title": fields["title"],
+            "body": fields["body"],
+            "accent": fields["accent"],
+            "footer": fields["footer"],
+            "spoiler": int(fields["spoiler"]),
+            "allowed_mentions": fields["allowed_mentions"],
+            "status": "draft",
+            "created_by": author_id,
+            "created_at": now,
+            "updated_at": now,
+        })
         return await _read_payload(cxn, broadcast_id)
 
     try:
@@ -350,8 +359,8 @@ def api_update_staff_broadcast(broadcast_id):
     cxn = _discord_bot.cxn
 
     async def update():
-        row = await cxn.fetchrow(
-            "SELECT * FROM staff_broadcasts WHERE broadcast_id = $1", broadcast_id,
+        row = await cxn.documents("staff_broadcasts").read_one(
+            {"broadcast_id": broadcast_id}
         )
         if row is None:
             return None, "That broadcast no longer exists."
@@ -370,13 +379,17 @@ def api_update_staff_broadcast(broadcast_id):
         delivered = str(row["status"]) == "sent" or int(row.get("sent_count") or 0) > 0
         if delivered and (not fields["title"] or not fields["body"]):
             return None, "A delivered broadcast still needs a title and a message."
-        await cxn.execute(
-            "UPDATE staff_broadcasts SET title = $1, body = $2, accent = $3, "
-            "footer = $4, spoiler = $5, allowed_mentions = $6, updated_at = $7 "
-            "WHERE broadcast_id = $8",
-            fields["title"], fields["body"], fields["accent"], fields["footer"],
-            int(fields["spoiler"]), fields["allowed_mentions"],
-            time.time(), broadcast_id,
+        await cxn.documents("staff_broadcasts").update(
+            {"broadcast_id": broadcast_id},
+            {"$set": {
+                "title": fields["title"],
+                "body": fields["body"],
+                "accent": fields["accent"],
+                "footer": fields["footer"],
+                "spoiler": int(fields["spoiler"]),
+                "allowed_mentions": fields["allowed_mentions"],
+                "updated_at": time.time(),
+            }},
         )
         return await _read_payload(cxn, broadcast_id), None
 
@@ -401,9 +414,10 @@ def api_delete_staff_broadcast(broadcast_id):
     cxn = _discord_bot.cxn
 
     async def remove():
-        row = await cxn.fetchrow(
-            "SELECT status, sent_count FROM staff_broadcasts WHERE broadcast_id = $1",
-            broadcast_id,
+        store = cxn.documents("staff_broadcasts")
+        row = await store.read_one(
+            {"broadcast_id": broadcast_id},
+            projection={"status": 1, "sent_count": 1},
         )
         if row is None:
             return "That broadcast no longer exists."
@@ -413,7 +427,7 @@ def api_delete_staff_broadcast(broadcast_id):
             return "Wait for the current delivery to finish before deleting."
         await cxn.execute("DELETE FROM staff_broadcast_media WHERE broadcast_id = $1", broadcast_id)
         await cxn.execute("DELETE FROM staff_broadcast_targets WHERE broadcast_id = $1", broadcast_id)
-        await cxn.execute("DELETE FROM staff_broadcasts WHERE broadcast_id = $1", broadcast_id)
+        await store.delete({"broadcast_id": broadcast_id})
         return None
 
     try:
@@ -452,8 +466,8 @@ def api_upload_staff_broadcast_media(broadcast_id):
     cxn = _discord_bot.cxn
 
     async def store():
-        row = await cxn.fetchrow(
-            "SELECT status FROM staff_broadcasts WHERE broadcast_id = $1", broadcast_id,
+        row = await cxn.documents("staff_broadcasts").read_one(
+            {"broadcast_id": broadcast_id}, projection={"status": 1}
         )
         if row is None:
             return None, "That broadcast no longer exists."
@@ -507,8 +521,8 @@ def api_delete_staff_broadcast_media(broadcast_id, media_id):
     cxn = _discord_bot.cxn
 
     async def remove():
-        row = await cxn.fetchrow(
-            "SELECT status FROM staff_broadcasts WHERE broadcast_id = $1", broadcast_id,
+        row = await cxn.documents("staff_broadcasts").read_one(
+            {"broadcast_id": broadcast_id}, projection={"status": 1}
         )
         if row is None:
             return None, "That broadcast no longer exists."
@@ -558,8 +572,8 @@ def api_update_staff_broadcast_media(broadcast_id, media_id):
     cxn = _discord_bot.cxn
 
     async def update():
-        row = await cxn.fetchrow(
-            "SELECT status FROM staff_broadcasts WHERE broadcast_id = $1", broadcast_id,
+        row = await cxn.documents("staff_broadcasts").read_one(
+            {"broadcast_id": broadcast_id}, projection={"status": 1}
         )
         if row is None:
             return None, "That broadcast no longer exists."
@@ -646,9 +660,9 @@ def api_send_staff_broadcast(broadcast_id):
     cxn = _discord_bot.cxn
 
     async def prepare():
-        row = await cxn.fetchrow(
-            "SELECT title, body, status FROM staff_broadcasts WHERE broadcast_id = $1",
-            broadcast_id,
+        row = await cxn.documents("staff_broadcasts").read_one(
+            {"broadcast_id": broadcast_id},
+            projection={"title": 1, "body": 1, "status": 1},
         )
         if row is None:
             return None, "That broadcast no longer exists."
@@ -681,11 +695,13 @@ def api_send_staff_broadcast(broadcast_id):
     except RuntimeError:
         # Leave nothing stuck in "sending" when the bot loop is unavailable.
         async def reset():
-            await cxn.execute(
-                "UPDATE staff_broadcasts SET status = 'failed', "
-                "last_error = 'The Discord bot is not running.', updated_at = $1 "
-                "WHERE broadcast_id = $2",
-                time.time(), broadcast_id,
+            await cxn.documents("staff_broadcasts").update(
+                {"broadcast_id": broadcast_id},
+                {"$set": {
+                    "status": "failed",
+                    "last_error": "The Discord bot is not running.",
+                    "updated_at": time.time(),
+                }},
             )
 
         try:

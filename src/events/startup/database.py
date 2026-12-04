@@ -357,20 +357,31 @@ async def _create_tables(bot):
     # edit, so the leftover is marked failed for the owner to retry.
     try:
         stale_before = time.time() - 300
-        await bot.cxn.execute(
-            "UPDATE staff_broadcasts SET status = 'failed', "
-            "last_error = 'The bot restarted before this broadcast finished.', "
-            "updated_at = $1 WHERE status = 'sending' AND updated_at < $2",
-            time.time(), stale_before,
-        )
+        broadcast_store = bot.cxn.documents("staff_broadcasts")
+        for document in await broadcast_store.read(
+            {"status": "sending", "updated_at": {"$lt": stale_before}}
+        ):
+            await broadcast_store.update(
+                {"broadcast_id": document["broadcast_id"]},
+                {"$set": {
+                    "status": "failed",
+                    "last_error": "The bot restarted before this broadcast finished.",
+                    "updated_at": time.time(),
+                }},
+            )
         # A copy update that was interrupted still has every delivered message
         # on Discord, so the broadcast returns to a normal "sent" state.
-        await bot.cxn.execute(
-            "UPDATE staff_broadcasts SET status = 'sent', "
-            "last_error = 'The bot restarted before every delivered copy was updated.', "
-            "updated_at = $1 WHERE status = 'syncing' AND updated_at < $2",
-            time.time(), stale_before,
-        )
+        for document in await broadcast_store.read(
+            {"status": "syncing", "updated_at": {"$lt": stale_before}}
+        ):
+            await broadcast_store.update(
+                {"broadcast_id": document["broadcast_id"]},
+                {"$set": {
+                    "status": "sent",
+                    "last_error": "The bot restarted before every delivered copy was updated.",
+                    "updated_at": time.time(),
+                }},
+            )
     except Exception:
         pass
 

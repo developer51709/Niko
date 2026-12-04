@@ -110,9 +110,17 @@ def test_broadcast_row_without_mongo_defaults_still_serialises():
 def test_unsent_broadcast_without_a_counter_column_can_be_sent():
     """A draft read back from MongoDB has no ``sent_count`` to compare."""
 
+    class Store:
+        async def read_one(self, filter_doc, projection=None):
+            return {"broadcast_id": "abc123", "status": "draft"}
+
+        async def update(self, filter_doc, update, *, upsert=False):
+            return {"matched_count": 1, "modified_count": 1, "upserted_id": None}
+
     class Pool:
-        async def fetchrow(self, query, *args):
-            return database.Row({"status": "draft"})
+        def documents(self, name):
+            assert name == "staff_broadcasts", name
+            return Store()
 
         async def execute(self, query, *args):
             return None
@@ -136,13 +144,15 @@ def test_delivery_uses_real_file_attachments_and_paced_sends():
 
 def test_progress_and_edits_are_persisted():
     source = (ROOT / "src/utils/broadcast.py").read_text(encoding="utf-8")
-    assert "sent_count = $1" in source
-    assert "target_count = $1" in source
+    assert '"sent_count": int(sent)' in source
+    assert '"target_count": len(eligible)' in source
+    assert '"updated_at": time.time()' in source
+    assert 'documents("staff_broadcasts")' in source
     assert "async def sync_broadcast" in source
     # Editing must only touch messages that were actually recorded.
     assert "message_id IS NOT NULL" in source
     assert "await message.edit(" in source
-    assert "edited_count" in source
+    assert '"edited_count": edited' in source
 
 
 def test_blacklisted_servers_are_skipped_at_snapshot_time():
@@ -266,6 +276,41 @@ def _not_found():
     return discord.NotFound(SimpleNamespace(status=404, reason="Not Found"), "Unknown Channel")
 
 
+class _BroadcastDocuments:
+    """The broadcast row as one document, over the fake pool's dict."""
+
+    def __init__(self, cxn):
+        self.cxn = cxn
+
+    def _matches(self, filter_doc):
+        return all(
+            self.cxn.broadcast.get(key) == value
+            for key, value in (filter_doc or {}).items()
+        )
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        if not self._matches(filter_doc):
+            return []
+        rows = [dict(self.cxn.broadcast)]
+        return rows[: int(limit)] if limit is not None else rows
+
+    async def read_one(self, filter_doc, projection=None):
+        rows = await self.read(filter_doc, limit=1)
+        return rows[0] if rows else None
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        if self._matches(filter_doc):
+            self.cxn.broadcast.update(update.get("$set") or {})
+        return {"matched_count": 1, "modified_count": 1, "upserted_id": None}
+
+    async def delete(self, filter_doc, *, many=False):
+        return 1 if self._matches(filter_doc) else 0
+
+    async def write(self, document, *, key=None):
+        self.cxn.broadcast.update(document)
+        return {"id": document.get("broadcast_id"), "created": True}
+
+
 class _Cxn:
     """Just enough of the pool API for one delivery run."""
 
@@ -279,9 +324,9 @@ class _Cxn:
             "skipped_count": 0, "edited_count": 0, "last_error": None,
         }
 
-    async def fetchrow(self, query, *args):
-        assert "FROM staff_broadcasts" in query, query
-        return dict(self.broadcast)
+    def documents(self, name):
+        assert name == "staff_broadcasts", name
+        return _BroadcastDocuments(self)
 
     async def fetch(self, query, *args):
         text = " ".join(query.split())
@@ -472,7 +517,7 @@ def test_the_image_spoiler_route_is_owner_only_and_csrf_guarded():
     assert '"/api/staff/broadcasts/<broadcast_id>/media/<media_id>", methods=["PATCH"]' in routes
     assert "UPDATE staff_broadcast_media SET filename = $1, spoiler = $2" in routes
     assert "def api_update_staff_broadcast_media" in routes
-    assert "allowed_mentions = $6" in routes
+    assert '"allowed_mentions": fields["allowed_mentions"]' in routes
 
 
 def test_renaming_an_image_keeps_its_real_extension():

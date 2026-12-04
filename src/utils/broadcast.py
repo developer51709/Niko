@@ -327,10 +327,14 @@ async def _send_copy(
 
 
 async def _write_progress(cxn, broadcast_id: str, sent: int, failed: int, skipped: int) -> None:
-    await cxn.execute(
-        "UPDATE staff_broadcasts SET sent_count = $1, failed_count = $2, "
-        "skipped_count = $3, updated_at = $4 WHERE broadcast_id = $5",
-        int(sent), int(failed), int(skipped), time.time(), broadcast_id,
+    await cxn.documents("staff_broadcasts").update(
+        {"broadcast_id": broadcast_id},
+        {"$set": {
+            "sent_count": int(sent),
+            "failed_count": int(failed),
+            "skipped_count": int(skipped),
+            "updated_at": time.time(),
+        }},
     )
 
 
@@ -344,10 +348,8 @@ async def begin_delivery(bot, broadcast_id: str) -> str | None:
     if cxn is None:
         return "The Discord bot is not connected to its database."
     async with _delivery_lock:
-        row = await cxn.fetchrow(
-            "SELECT status, sent_count FROM staff_broadcasts WHERE broadcast_id = $1",
-            broadcast_id,
-        )
+        store = cxn.documents("staff_broadcasts")
+        row = await store.read_one({"broadcast_id": broadcast_id})
         if row is None:
             return "That broadcast no longer exists."
         if str(row["status"]) in ACTIVE_STATUSES:
@@ -361,11 +363,18 @@ async def begin_delivery(bot, broadcast_id: str) -> str | None:
         await cxn.execute(
             "DELETE FROM staff_broadcast_targets WHERE broadcast_id = $1", broadcast_id,
         )
-        await cxn.execute(
-            "UPDATE staff_broadcasts SET status = 'sending', target_count = 0, "
-            "sent_count = 0, failed_count = 0, skipped_count = 0, edited_count = 0, "
-            "last_error = NULL, updated_at = $1 WHERE broadcast_id = $2",
-            time.time(), broadcast_id,
+        await store.update(
+            {"broadcast_id": broadcast_id},
+            {"$set": {
+                "status": "sending",
+                "target_count": 0,
+                "sent_count": 0,
+                "failed_count": 0,
+                "skipped_count": 0,
+                "edited_count": 0,
+                "last_error": None,
+                "updated_at": time.time(),
+            }},
         )
         return None
 
@@ -377,9 +386,7 @@ async def deliver_broadcast(bot, broadcast_id: str) -> None:
         return
     sent = failed = skipped = 0
     try:
-        row = await cxn.fetchrow(
-            "SELECT * FROM staff_broadcasts WHERE broadcast_id = $1", broadcast_id,
-        )
+        row = await cxn.documents("staff_broadcasts").read_one({"broadcast_id": broadcast_id})
         if row is None:
             return
         media = await _load_media(cxn, broadcast_id)
@@ -411,10 +418,13 @@ async def deliver_broadcast(bot, broadcast_id: str) -> None:
                 "(broadcast_id, guild_id, channel_id, status) VALUES ($1, $2, $3, 'pending')",
                 broadcast_id, target["guild_id"], target["channel_id"],
             )
-        await cxn.execute(
-            "UPDATE staff_broadcasts SET target_count = $1, skipped_count = $2, "
-            "updated_at = $3 WHERE broadcast_id = $4",
-            len(eligible), skipped, time.time(), broadcast_id,
+        await cxn.documents("staff_broadcasts").update(
+            {"broadcast_id": broadcast_id},
+            {"$set": {
+                "target_count": len(eligible),
+                "skipped_count": skipped,
+                "updated_at": time.time(),
+            }},
         )
 
         pending = await cxn.fetch(
@@ -445,10 +455,9 @@ async def deliver_broadcast(bot, broadcast_id: str) -> None:
             )
             await _write_progress(cxn, broadcast_id, sent, failed, skipped)
 
-        await cxn.execute(
-            "UPDATE staff_broadcasts SET status = 'sent', updated_at = $1 "
-            "WHERE broadcast_id = $2",
-            time.time(), broadcast_id,
+        await cxn.documents("staff_broadcasts").update(
+            {"broadcast_id": broadcast_id},
+            {"$set": {"status": "sent", "updated_at": time.time()}},
         )
     except asyncio.CancelledError:
         await _finish_failed(cxn, broadcast_id, sent, failed, skipped, "Delivery was interrupted.")
@@ -459,11 +468,16 @@ async def deliver_broadcast(bot, broadcast_id: str) -> None:
 
 async def _finish_failed(cxn, broadcast_id: str, sent: int, failed: int, skipped: int, error: str) -> None:
     try:
-        await cxn.execute(
-            "UPDATE staff_broadcasts SET status = 'failed', sent_count = $1, "
-            "failed_count = $2, skipped_count = $3, last_error = $4, updated_at = $5 "
-            "WHERE broadcast_id = $6",
-            int(sent), int(failed), int(skipped), error, time.time(), broadcast_id,
+        await cxn.documents("staff_broadcasts").update(
+            {"broadcast_id": broadcast_id},
+            {"$set": {
+                "status": "failed",
+                "sent_count": int(sent),
+                "failed_count": int(failed),
+                "skipped_count": int(skipped),
+                "last_error": error,
+                "updated_at": time.time(),
+            }},
         )
     except Exception:
         pass
@@ -476,16 +490,18 @@ async def sync_broadcast(bot, broadcast_id: str) -> None:
         return
     edited = 0
     try:
-        row = await cxn.fetchrow(
-            "SELECT * FROM staff_broadcasts WHERE broadcast_id = $1", broadcast_id,
-        )
+        row = await cxn.documents("staff_broadcasts").read_one({"broadcast_id": broadcast_id})
         if row is None:
             return
         media = await _load_media(cxn, broadcast_id)
-        await cxn.execute(
-            "UPDATE staff_broadcasts SET status = 'syncing', edited_count = 0, "
-            "last_error = NULL, updated_at = $1 WHERE broadcast_id = $2",
-            time.time(), broadcast_id,
+        await cxn.documents("staff_broadcasts").update(
+            {"broadcast_id": broadcast_id},
+            {"$set": {
+                "status": "syncing",
+                "edited_count": 0,
+                "last_error": None,
+                "updated_at": time.time(),
+            }},
         )
         targets = await cxn.fetch(
             "SELECT guild_id, channel_id, message_id FROM staff_broadcast_targets "
@@ -548,25 +564,26 @@ async def sync_broadcast(bot, broadcast_id: str) -> None:
             if not updated:
                 continue
             edited += 1
-            await cxn.execute(
-                "UPDATE staff_broadcasts SET edited_count = $1, updated_at = $2 "
-                "WHERE broadcast_id = $3",
-                edited, time.time(), broadcast_id,
+            await cxn.documents("staff_broadcasts").update(
+                {"broadcast_id": broadcast_id},
+                {"$set": {"edited_count": edited, "updated_at": time.time()}},
             )
-        await cxn.execute(
-            "UPDATE staff_broadcasts SET status = 'sent', updated_at = $1 "
-            "WHERE broadcast_id = $2",
-            time.time(), broadcast_id,
+        await cxn.documents("staff_broadcasts").update(
+            {"broadcast_id": broadcast_id},
+            {"$set": {"status": "sent", "updated_at": time.time()}},
         )
     except asyncio.CancelledError:
         await _finish_sync(cxn, broadcast_id, edited)
         raise
     except Exception as exc:
         try:
-            await cxn.execute(
-                "UPDATE staff_broadcasts SET status = 'sent', last_error = $1, "
-                "updated_at = $2 WHERE broadcast_id = $3",
-                str(exc)[:500], time.time(), broadcast_id,
+            await cxn.documents("staff_broadcasts").update(
+                {"broadcast_id": broadcast_id},
+                {"$set": {
+                    "status": "sent",
+                    "last_error": str(exc)[:500],
+                    "updated_at": time.time(),
+                }},
             )
         except Exception:
             pass
@@ -574,10 +591,13 @@ async def sync_broadcast(bot, broadcast_id: str) -> None:
 
 async def _finish_sync(cxn, broadcast_id: str, edited: int) -> None:
     try:
-        await cxn.execute(
-            "UPDATE staff_broadcasts SET status = 'sent', edited_count = $1, "
-            "updated_at = $2 WHERE broadcast_id = $3",
-            int(edited), time.time(), broadcast_id,
+        await cxn.documents("staff_broadcasts").update(
+            {"broadcast_id": broadcast_id},
+            {"$set": {
+                "status": "sent",
+                "edited_count": int(edited),
+                "updated_at": time.time(),
+            }},
         )
     except Exception:
         pass
