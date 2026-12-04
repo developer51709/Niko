@@ -95,14 +95,19 @@ def test_the_setting_defaults_to_off_and_round_trips_through_storage():
 
 def test_the_config_save_writes_the_setting(monkeypatch):
     import database
+    from database.documents import MongoDocuments
+    from mongo_fake import Collection
     from utils.tickets import utils as ticket_utils
 
     class _Pool:
-        def __init__(self):
-            self.calls = []
+        db_type = "mongodb"
 
-        async def execute(self, sql, *args):
-            self.calls.append((sql, args))
+        def __init__(self):
+            self.collection = Collection()
+
+        def documents(self, name):
+            assert name == "ticket_config"
+            return MongoDocuments(name, self.collection)
 
     pool = _Pool()
     monkeypatch.setattr(database, "_shared_pool", pool)
@@ -111,11 +116,11 @@ def test_the_config_save_writes_the_setting(monkeypatch):
         ticket_utils._save_config_to_db(111, _cfg(auto_transcript=True))
     ) is True
 
-    sql, args = pool.calls[0]
-    assert "auto_transcript" in sql
-    # 11 inserted values plus the 10 values of the update clause.
-    assert len(args) == 21
-    assert args[10] is True and args[20] is True
+    stored = pool.collection.documents[111]
+    assert stored["guild_id"] == 111
+    assert stored["auto_transcript"] is True
+    assert stored["panel_categories"] == []
+    assert stored["open_tickets"] == []
 
 
 def test_the_first_close_stores_a_transcript_and_reports_its_id():

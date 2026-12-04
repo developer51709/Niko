@@ -2137,32 +2137,33 @@ async def _migrate_ticket_data(bot):
                 data = json.load(f)
             if isinstance(data, dict) and data:
                 migrated = 0
+                config_store = bot.cxn.documents("ticket_config")
+                known_configs = {
+                    doc.get("guild_id") for doc in await config_store.read()
+                }
                 for gid, cfg in data.items():
                     try:
                         guild_id = int(gid)
                     except (TypeError, ValueError):
                         continue
-                    # Build a row compatible with the ticket_config table
-                    panel_categories = json.dumps(cfg.get("panel_categories", []))
-                    support_roles = json.dumps(cfg.get("support_roles", []))
-                    open_tickets = json.dumps(cfg.get("open_tickets", []))
-                    await bot.cxn.execute(
-                        "INSERT OR IGNORE INTO ticket_config "
-                        "(guild_id, panel_title, panel_description, panel_color, "
-                        "panel_image, panel_categories, panel_channel_id, "
-                        "panel_message_id, support_roles, open_tickets) "
-                        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-                        guild_id,
-                        cfg.get("panel_title"),
-                        cfg.get("panel_description"),
-                        cfg.get("panel_color"),
-                        cfg.get("panel_image"),
-                        panel_categories,
-                        cfg.get("panel_channel_id"),
-                        cfg.get("panel_message_id"),
-                        support_roles,
-                        open_tickets,
-                    )
+                    # A guild that already has a config keeps it, as INSERT OR
+                    # IGNORE did.
+                    if guild_id in known_configs:
+                        continue
+                    await config_store.write({
+                        "guild_id": guild_id,
+                        "panel_title": cfg.get("panel_title"),
+                        "panel_description": cfg.get("panel_description"),
+                        "panel_color": cfg.get("panel_color"),
+                        "panel_image": cfg.get("panel_image"),
+                        "panel_categories": cfg.get("panel_categories", []),
+                        "panel_channel_id": cfg.get("panel_channel_id"),
+                        "panel_message_id": cfg.get("panel_message_id"),
+                        "support_roles": cfg.get("support_roles", []),
+                        "open_tickets": cfg.get("open_tickets", []),
+                        "auto_transcript": False,
+                    })
+                    known_configs.add(guild_id)
                     migrated += 1
                 os.rename(config_path, config_path + ".migrated")
                 logging.success("DB", f"Migrated {migrated} ticket configs from JSON to database")
@@ -2179,6 +2180,10 @@ async def _migrate_ticket_data(bot):
                 data = json.load(f)
             if isinstance(data, dict) and data:
                 migrated = 0
+                from utils.tickets.config import TicketConfig
+                from utils.tickets.utils import _config_to_doc
+
+                ticket_store = bot.cxn.documents("ticket_config")
                 for gid, tickets in data.items():
                     try:
                         guild_id = int(gid)
@@ -2186,11 +2191,8 @@ async def _migrate_ticket_data(bot):
                         continue
                     if not isinstance(tickets, list):
                         continue
-                    # Merge into the existing ticket_config row's open_tickets
-                    existing = await bot.cxn.fetchrow(
-                        "SELECT open_tickets FROM ticket_config WHERE guild_id = $1",
-                        guild_id,
-                    )
+                    # Merge into the existing config's open_tickets list.
+                    existing = await ticket_store.read_one({"guild_id": guild_id})
                     existing_tickets = []
                     if existing and existing.get("open_tickets"):
                         raw = existing["open_tickets"]
@@ -2206,15 +2208,16 @@ async def _migrate_ticket_data(bot):
                     for t in tickets:
                         if t.get("channel_id") not in existing_ids:
                             existing_tickets.append(t)
-                    tickets_json = json.dumps(existing_tickets)
-                    await bot.cxn.execute(
-                        "INSERT INTO ticket_config (guild_id, open_tickets) "
-                        "VALUES ($1, $2) "
-                        "ON CONFLICT (guild_id) DO UPDATE SET open_tickets = $3",
-                        guild_id,
-                        tickets_json,
-                        tickets_json,
-                    )
+                    if existing:
+                        # Only the ticket list changes; the panel settings stay.
+                        await ticket_store.update(
+                            {"guild_id": guild_id},
+                            {"$set": {"open_tickets": existing_tickets}},
+                        )
+                    else:
+                        await ticket_store.write(_config_to_doc(
+                            TicketConfig(guild_id=guild_id, open_tickets=existing_tickets)
+                        ))
                     migrated += 1
                 os.rename(tickets_path, tickets_path + ".migrated")
                 logging.success("DB", f"Migrated {migrated} guild ticket lists from JSON to database")
