@@ -965,7 +965,10 @@ class SupportServerStructureTests(unittest.TestCase):
                 fetch_members=fetch_members,
                 get_role=lambda role_id: {77: owner_role, 78: base_role, 79: staff_role}.get(role_id),
             )
-            pool = SimpleNamespace(fetch=AsyncMock(return_value=[]))
+            pool = SimpleNamespace(
+                fetch=AsyncMock(return_value=[]),
+                documents=lambda _name: SimpleNamespace(read=AsyncMock(return_value=[])),
+            )
             bot = SimpleNamespace(cxn=pool, user=SimpleNamespace(id=999))
             with patch("utils.donations.is_supporter", new=AsyncMock(return_value=False)):
                 await assign_support_roles(bot, guild, {"owner": 77, "member": 78, "staff": 79})
