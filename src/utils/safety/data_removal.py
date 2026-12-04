@@ -192,7 +192,11 @@ async def _delete_music_data(user_id: int, errors: list[str]) -> None:
         if pool is None:
             return
         for table in ("music_playlist_tracks", "music_playlists", "music_liked_songs"):
-            await _run_delete(pool, table, "user_id", user_id, errors)
+            try:
+                await pool.documents(table).delete({"user_id": int(user_id)}, many=True)
+            except Exception as exc:  # pragma: no cover - backend-specific wording
+                if not _MISSING_TABLE.search(str(exc)):
+                    errors.append(f"{table}: {exc}")
     except Exception as exc:  # pragma: no cover - music is optional
         errors.append(f"music database: {exc}")
 
