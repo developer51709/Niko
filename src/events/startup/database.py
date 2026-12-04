@@ -2304,29 +2304,21 @@ async def _migrate_ticket_data(bot):
                         tdata = json.load(f)
                     tid = tdata.get("transcript_id") or fname[:-5]
                     # Check if already in database
-                    existing = await bot.cxn.fetchrow(
-                        "SELECT transcript_id FROM transcripts WHERE transcript_id = $1",
-                        tid,
-                    )
-                    if existing:
+                    transcript_store = bot.cxn.documents("transcripts")
+                    if await transcript_store.read_one({"transcript_id": tid}):
                         continue
-                    await bot.cxn.execute(
-                        "INSERT OR IGNORE INTO transcripts "
-                        "(transcript_id, guild_id, channel_id, channel_name, "
-                        "opener_id, category, claimed_by, message_count, "
-                        "messages, created_at) "
-                        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-                        tid,
-                        tdata.get("guild_id", 0),
-                        tdata.get("channel_id", 0),
-                        tdata.get("channel_name", "unknown"),
-                        tdata.get("opener_id", 0),
-                        tdata.get("category", "General"),
-                        tdata.get("claimed_by"),
-                        tdata.get("message_count", 0),
-                        json.dumps(tdata.get("messages", [])),
-                        tdata.get("created_at", ""),
-                    )
+                    await transcript_store.write({
+                        "transcript_id": tid,
+                        "guild_id": tdata.get("guild_id", 0),
+                        "channel_id": tdata.get("channel_id", 0),
+                        "channel_name": tdata.get("channel_name", "unknown"),
+                        "opener_id": tdata.get("opener_id", 0),
+                        "category": tdata.get("category", "General"),
+                        "claimed_by": tdata.get("claimed_by"),
+                        "message_count": tdata.get("message_count", 0),
+                        "messages": json.dumps(tdata.get("messages", [])),
+                        "created_at": tdata.get("created_at", ""),
+                    })
                     migrated += 1
                 except Exception as e:
                     logging.warning("DB", f"Could not migrate transcript {fname}: {e}")

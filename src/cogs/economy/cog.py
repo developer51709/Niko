@@ -397,9 +397,8 @@ class EconomyCog(
         if pool is None:
             return None
         try:
-            row = await pool.fetchrow(
-                "SELECT channel_ids FROM support_server_config WHERE guild_id = $1",
-                SUPPORT_GUILD,
+            row = await pool.documents("support_server_config").read_one(
+                {"guild_id": int(SUPPORT_GUILD)}
             )
         except Exception as exc:
             log.error("Economy", f"Could not read the support server channels: {exc}")

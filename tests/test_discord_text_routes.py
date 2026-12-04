@@ -128,8 +128,8 @@ def test_transcript_endpoint_resolves_message_author_profiles(monkeypatch):
         {"timestamp": "2026-10-15 15:04:00 UTC", "author": "Soren", "author_id": 101, "content": "again"},
     ]
 
-    class FakeCxn:
-        async def fetchrow(self, *_args):
+    class FakeTranscripts:
+        async def read_one(self, *_args, **_kwargs):
             return {
                 "transcript_id": "test",
                 "guild_id": 1,
@@ -142,6 +142,14 @@ def test_transcript_endpoint_resolves_message_author_profiles(monkeypatch):
                 "messages": messages,
                 "created_at": "2026-10-15 15:00:00 UTC",
             }
+
+    class FakeCxn:
+        def documents(self, name):
+            assert name == "transcripts", name
+            return FakeTranscripts()
+
+        async def fetchrow(self, *_args):
+            return None
 
     monkeypatch.setattr(transcript_routes, "_discord_bot", SimpleNamespace(cxn=FakeCxn()))
     monkeypatch.setattr(transcript_routes, "run_on_bot_loop", _run_on_loop)

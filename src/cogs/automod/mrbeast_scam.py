@@ -61,10 +61,8 @@ async def set_review_channel(bot, channel_id: int) -> None:
     channel_id = int(channel_id)
     if not channel_id:
         raise ValueError("Scam-review channel ID must be non-zero.")
-    current = await bot.cxn.fetchrow(
-        "SELECT role_ids, channel_ids, invite_url FROM support_server_config WHERE guild_id = $1",
-        SCAM_REVIEW_GUILD,
-    )
+    store = bot.cxn.documents("support_server_config")
+    current = await store.read_one({"guild_id": int(SCAM_REVIEW_GUILD)})
     role_ids = current.get("role_ids") if current else "{}"
     channel_ids = current.get("channel_ids") if current else "{}"
     if not isinstance(role_ids, str):
@@ -76,13 +74,15 @@ async def set_review_channel(bot, channel_id: int) -> None:
     except (TypeError, ValueError):
         channel_map = {}
     channel_map["scam_review"] = channel_id
-    await bot.cxn.execute(
-        "INSERT INTO support_server_config (guild_id, role_ids, channel_ids, invite_url, updated_at) "
-        "VALUES ($1, $2, $3, $4, datetime('now')) "
-        "ON CONFLICT (guild_id) DO UPDATE SET channel_ids = $5, updated_at = datetime('now')",
-        SCAM_REVIEW_GUILD, role_ids, json.dumps(channel_map), current.get("invite_url") if current else None,
-        json.dumps(channel_map),
-    )
+    document = dict(current or {})
+    document.update({
+        "guild_id": int(SCAM_REVIEW_GUILD),
+        "role_ids": role_ids,
+        "channel_ids": json.dumps(channel_map),
+        "invite_url": current.get("invite_url") if current else None,
+        "updated_at": _utcnow(),
+    })
+    await store.write(document)
     SCAM_REVIEW_CHANNEL = channel_id
 
 # ── Constants ─────────────────────────────────────────────────────────────────
@@ -250,9 +250,8 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
         pool = getattr(self.bot, "cxn", None)
         if pool is None:
             return
-        row = await pool.fetchrow(
-            "SELECT channel_ids FROM support_server_config WHERE guild_id = $1",
-            SCAM_REVIEW_GUILD,
+        row = await pool.documents("support_server_config").read_one(
+            {"guild_id": int(SCAM_REVIEW_GUILD)}
         )
         if not row:
             return

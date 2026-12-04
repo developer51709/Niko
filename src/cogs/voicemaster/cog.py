@@ -1,4 +1,5 @@
 import asyncio
+from datetime import datetime, timezone
 from typing import Union
 
 import discord
@@ -559,10 +560,10 @@ class VoiceMaster(commands.Cog):
 
     async def is_channel_owner(self, user_id: int, channel_id: int) -> bool:
         try:
-            owner = await self.bot.cxn.fetchval(
-                "SELECT owner_id FROM voicemaster_channels WHERE channel_id = $1", channel_id
+            row = await self.bot.cxn.documents("voicemaster_channels").read_one(
+                {"channel_id": int(channel_id)}
             )
-            return owner == user_id
+            return row is not None and row.get("owner_id") == user_id
         except Exception:
             return False
 
@@ -613,12 +614,15 @@ class VoiceMaster(commands.Cog):
                 overwrites=overwrites
             )
 
-            # DB insert first so the channel is tracked even if move_to fails.
-            await self.bot.cxn.execute(
-                "INSERT INTO voicemaster_channels (channel_id, owner_id, guild_id, created_at) "
-                "VALUES ($1, $2, $3, datetime('now'))",
-                channel.id, member.id, member.guild.id
-            )
+            # The record is written first so the channel is tracked even if
+            # move_to fails. ``created_at`` keeps the SQL ``datetime('now')``
+            # shape that existing rows already have.
+            await self.bot.cxn.documents("voicemaster_channels").write({
+                "channel_id": int(channel.id),
+                "owner_id": int(member.id),
+                "guild_id": int(member.guild.id),
+                "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+            })
             try:
                 await member.move_to(channel)
             except Exception:
@@ -630,14 +634,11 @@ class VoiceMaster(commands.Cog):
 
     async def _cleanup_empty_channel(self, channel: discord.VoiceChannel):
         try:
-            owner_id = await self.bot.cxn.fetchval(
-                "SELECT owner_id FROM voicemaster_channels WHERE channel_id = $1", channel.id
-            )
-            if owner_id:
-                # Delete from DB first so stale records don't linger if channel.delete fails.
-                await self.bot.cxn.execute(
-                    "DELETE FROM voicemaster_channels WHERE channel_id = $1", channel.id
-                )
+            store = self.bot.cxn.documents("voicemaster_channels")
+            row = await store.read_one({"channel_id": int(channel.id)})
+            if row and row.get("owner_id"):
+                # Delete the record first so stale rows don't linger if channel.delete fails.
+                await store.delete({"channel_id": int(channel.id)})
                 try:
                     await channel.delete(reason="VoiceMaster: Empty temporary channel")
                 except Exception:
@@ -659,16 +660,16 @@ class VoiceMaster(commands.Cog):
 
     async def claim_channel(self, channel: discord.VoiceChannel, member: discord.Member) -> bool:
         try:
-            current_owner_id = await self.bot.cxn.fetchval(
-                "SELECT owner_id FROM voicemaster_channels WHERE channel_id = $1", channel.id
-            )
+            store = self.bot.cxn.documents("voicemaster_channels")
+            row = await store.read_one({"channel_id": int(channel.id)})
+            current_owner_id = row.get("owner_id") if row else None
             if not current_owner_id:
                 return False
             current_owner = channel.guild.get_member(current_owner_id)
             if current_owner and current_owner.voice and current_owner.voice.channel == channel:
                 return False
-            await self.bot.cxn.execute(
-                "UPDATE voicemaster_channels SET owner_id = $1 WHERE channel_id = $2", member.id, channel.id
+            await store.update(
+                {"channel_id": int(channel.id)}, {"$set": {"owner_id": int(member.id)}}
             )
             if current_owner:
                 await channel.set_permissions(current_owner, overwrite=None)
@@ -692,9 +693,10 @@ class VoiceMaster(commands.Cog):
     async def get_channel_info(self, channel: discord.VoiceChannel,
                                context=None) -> ui.LayoutView:
         """The channel card, in the language of whoever asked for it."""
-        owner_id = await self.bot.cxn.fetchval(
-            "SELECT owner_id FROM voicemaster_channels WHERE channel_id = $1", channel.id
+        row = await self.bot.cxn.documents("voicemaster_channels").read_one(
+            {"channel_id": int(channel.id)}
         )
+        owner_id = row.get("owner_id") if row else None
         owner = channel.guild.get_member(owner_id) if owner_id else None
 
         perms = channel.overwrites_for(channel.guild.default_role)
@@ -794,8 +796,8 @@ class VoiceMaster(commands.Cog):
     async def reset(self, ctx):
         try:
             settings   = await self.get_guild_settings(ctx.guild.id)
-            channel_ids = await self.bot.cxn.fetch(
-                "SELECT channel_id FROM voicemaster_channels WHERE guild_id = $1", ctx.guild.id
+            channel_ids = await self.bot.cxn.documents("voicemaster_channels").read(
+                {"guild_id": int(ctx.guild.id)}
             )
 
             for record in channel_ids:
@@ -815,7 +817,9 @@ class VoiceMaster(commands.Cog):
                     if cat and len(cat.channels) == 0:
                         await cat.delete(reason="VoiceMaster reset")
 
-            await self.bot.cxn.execute("DELETE FROM voicemaster_channels WHERE guild_id = $1", ctx.guild.id)
+            await self.bot.cxn.documents("voicemaster_channels").delete(
+                {"guild_id": int(ctx.guild.id)}, many=True
+            )
             await self.bot.cxn.documents("voicemaster_settings").delete({"guild_id": int(ctx.guild.id)})
             self._bust_cache(ctx.guild.id)
 
@@ -1184,8 +1188,8 @@ class VoiceMaster(commands.Cog):
             await fail(ctx, msg(ctx, "not_owner"))
             return
         try:
-            await self.bot.cxn.execute(
-                "UPDATE voicemaster_channels SET owner_id = $1 WHERE channel_id = $2", member.id, channel.id
+            await self.bot.cxn.documents("voicemaster_channels").update(
+                {"channel_id": int(channel.id)}, {"$set": {"owner_id": int(member.id)}}
             )
             await channel.set_permissions(ctx.author, overwrite=None)
             await channel.set_permissions(

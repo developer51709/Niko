@@ -13,7 +13,12 @@ import discord
 from config.links import WEBSITE
 from cogs.staff.panels.rules import _build_rules_panel
 from cogs.staff.panels.status import _build_status_panel, _collect_status
-from cogs.staff.support_server import SupportGuidePanel, SUPPORT_ROLE_MENUS, support_rules_text
+from cogs.staff.support_server import (
+    SupportGuidePanel,
+    SUPPORT_ROLE_MENUS,
+    _updated_at,
+    support_rules_text,
+)
 from utils import logging
 from utils.i18n import get_lang
 
@@ -26,13 +31,14 @@ async def bot_member_preflight(guild):
 
 
 async def _save_support_panel_record(pool, guild_id: int, panel_key: str, channel_id: int, message_id: int) -> None:
-    """Upsert a panel registry row using adapter-compatible conflict arguments."""
-    await pool.execute(
-        "INSERT INTO support_server_panels (guild_id, panel_key, channel_id, message_id, updated_at) "
-        "VALUES ($1, $2, $3, $4, datetime('now')) "
-        "ON CONFLICT (guild_id, panel_key) DO UPDATE SET channel_id = $5, message_id = $6, updated_at = datetime('now')",
-        guild_id, panel_key, channel_id, message_id, channel_id, message_id,
-    )
+    """Write the registry document for one posted panel."""
+    await pool.documents("support_server_panels").write({
+        "guild_id": int(guild_id),
+        "panel_key": panel_key,
+        "channel_id": int(channel_id),
+        "message_id": int(message_id),
+        "updated_at": _updated_at(),
+    })
 
 
 async def _save_voice_master_settings(pool, guild_id: int, channel_id: int, category_id: int) -> None:
@@ -191,10 +197,8 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
 
     async def remove_panel(key):
         """Remove an obsolete setup panel and its registry row, if present."""
-        old = await pool.fetchrow(
-            "SELECT channel_id, message_id FROM support_server_panels WHERE guild_id = $1 AND panel_key = $2",
-            guild.id, key,
-        )
+        store = pool.documents("support_server_panels")
+        old = await store.read_one({"guild_id": int(guild.id), "panel_key": key})
         if old:
             channel = guild.get_channel(int(old["channel_id"]))
             if channel is not None:
@@ -202,17 +206,16 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
                     await channel.get_partial_message(int(old["message_id"])).delete()
                 except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                     pass
-            await pool.execute(
-                "DELETE FROM support_server_panels WHERE guild_id = $1 AND panel_key = $2",
-                guild.id, key,
-            )
+            await store.delete({"guild_id": int(guild.id), "panel_key": key})
 
     async def post(key, view, *, unique_table=None, channel_key=None):
         channel_key = _panel_channel_key(key, channel_key)
         channel = guild.get_channel(int(channels[channel_key]))
         if channel is None:
             raise RuntimeError(f"Configured channel `{channel_key}` disappeared before panel post.")
-        old = await pool.fetchrow("SELECT message_id FROM support_server_panels WHERE guild_id = $1 AND panel_key = $2", guild.id, key)
+        old = await pool.documents("support_server_panels").read_one(
+            {"guild_id": int(guild.id), "panel_key": key}
+        )
         if old:
             try:
                 await channel.get_partial_message(int(old["message_id"])).delete()
@@ -346,7 +349,9 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
     forum = guild.get_channel(int(channels["help"]))
     if not isinstance(forum, discord.ForumChannel):
         raise RuntimeError("The configured public help channel is not a forum.")
-    old_guidelines = await pool.fetchrow("SELECT message_id FROM support_server_panels WHERE guild_id = $1 AND panel_key = 'forum-guidelines'", guild.id)
+    old_guidelines = await pool.documents("support_server_panels").read_one(
+        {"guild_id": int(guild.id), "panel_key": "forum-guidelines"}
+    )
     if old_guidelines:
         old_thread = guild.get_thread(int(old_guidelines["message_id"]))
         if old_thread is None:

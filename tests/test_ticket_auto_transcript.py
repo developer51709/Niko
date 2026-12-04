@@ -9,6 +9,7 @@ second copy. A failing transcript must never block the close itself.
 from __future__ import annotations
 
 import asyncio
+import json
 import sys
 import time
 from datetime import datetime, timezone
@@ -55,21 +56,66 @@ class _Channel:
         return _iterate()
 
 
+class _TranscriptDocuments:
+    """The transcript collection as documents over the pool's stored rows."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    def _selected(self, filter_doc):
+        return [
+            row for row in self.pool.rows.values()
+            if all(row.get(column) == value for column, value in (filter_doc or {}).items())
+        ]
+
+    async def count(self, filter_doc=None):
+        return len(self._selected(filter_doc))
+
+    async def read_one(self, filter_doc, projection=None):
+        rows = self._selected(filter_doc)
+        return dict(rows[0]) if rows else None
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        rows = [dict(row) for row in self._selected(filter_doc)]
+        for column, direction in reversed(list(sort or [])):
+            rows.sort(key=lambda row: row.get(column) or 0, reverse=int(direction) < 0)
+        if skip:
+            rows = rows[int(skip):]
+        return rows[: int(limit)] if limit is not None else rows
+
+    async def write(self, document, *, key=None):
+        self.pool.rows[document["transcript_id"]] = dict(document)
+        return {"id": document["transcript_id"], "created": True}
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        matched = 0
+        for row in self._selected(filter_doc):
+            row.update(update.get("$set") or {})
+            matched += 1
+        return {"matched_count": matched, "modified_count": matched}
+
+
 class _Cxn:
     """The bits of the bot's database pool the transcript helpers touch."""
 
     def __init__(self, existing: str | None = None, fail: bool = False):
         self.existing = existing
         self.fail = fail
+        self.rows: dict[str, dict] = {}
+        if existing is not None:
+            self.rows[existing] = {
+                "transcript_id": existing,
+                "guild_id": 111,
+                "message_count": 0,
+                "messages": "[]",
+            }
         self.executed: list[tuple[str, tuple]] = []
 
-    async def execute(self, sql, *args):
+    def documents(self, name):
+        assert name == "transcripts", name
         if self.fail:
             raise RuntimeError("database unavailable")
-        self.executed.append((sql, args))
-
-    async def fetchval(self, sql, *args):
-        return self.existing
+        return _TranscriptDocuments(self)
 
     @property
     def sql(self) -> list[str]:
@@ -134,14 +180,14 @@ def test_the_first_close_stores_a_transcript_and_reports_its_id():
     )
 
     assert transcript_id
-    assert any(statement.startswith("INSERT INTO transcripts") for statement in cxn.sql)
-    insert = next(args for statement, args in cxn.executed if statement.startswith("INSERT"))
-    assert insert[1] == 111
-    assert insert[2] == 99
-    assert insert[3] == "ticket-0099"
-    assert insert[4] == 7
-    assert insert[5] == "Billing"
-    assert insert[7] == 1
+    stored = cxn.rows[transcript_id]
+    assert stored["guild_id"] == 111
+    assert stored["channel_id"] == 99
+    assert stored["channel_name"] == "ticket-0099"
+    assert stored["opener_id"] == 7
+    assert stored["category"] == "Billing"
+    assert stored["message_count"] == 1
+    assert json.loads(stored["messages"])[0]["content"]
 
 
 def test_a_reopened_ticket_updates_the_same_transcript_instead_of_copying_it():
@@ -155,10 +201,8 @@ def test_a_reopened_ticket_updates_the_same_transcript_instead_of_copying_it():
     )
 
     assert transcript_id == "abc123"
-    assert cxn.executed and all(statement.startswith("UPDATE transcripts") for statement in cxn.sql)
-    update = cxn.executed[0][1]
-    assert update[0] == "abc123"
-    assert update[4] == 1
+    assert list(cxn.rows) == ["abc123"]
+    assert cxn.rows["abc123"]["message_count"] == 1
 
 
 def test_a_stale_transcript_id_falls_back_to_a_new_transcript():
@@ -172,7 +216,7 @@ def test_a_stale_transcript_id_falls_back_to_a_new_transcript():
     )
 
     assert transcript_id != "deleted"
-    assert any(statement.startswith("INSERT INTO transcripts") for statement in cxn.sql)
+    assert list(cxn.rows) == [transcript_id]
 
 
 def test_the_auto_helper_does_nothing_when_the_setting_is_off():
@@ -185,7 +229,7 @@ def test_the_auto_helper_does_nothing_when_the_setting_is_off():
         )
     )
 
-    assert cxn.executed == []
+    assert cxn.rows == {}
     assert "transcript_id" not in ticket
 
 
@@ -200,7 +244,7 @@ def test_the_auto_helper_records_the_transcript_on_the_ticket():
     )
 
     assert ticket["transcript_id"]
-    assert any(statement.startswith("INSERT INTO transcripts") for statement in cxn.sql)
+    assert ticket["transcript_id"] in cxn.rows
 
 
 def test_a_failed_transcript_never_escapes_the_close_path():

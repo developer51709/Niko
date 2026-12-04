@@ -64,31 +64,24 @@ async def save_transcript(
         User ID of the support member who claimed the ticket, if any.
     """
     now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    await cxn.execute(
-        "INSERT INTO transcripts "
-        "(transcript_id, guild_id, channel_id, channel_name, opener_id, "
-        "category, claimed_by, message_count, messages, created_at) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-        transcript_id,
-        guild_id,
-        channel_id,
-        channel_name,
-        opener_id,
-        category,
-        claimed_by,
-        len(messages),
-        json.dumps(messages),
-        now,
-    )
+    await cxn.documents("transcripts").write({
+        "transcript_id": transcript_id,
+        "guild_id": guild_id,
+        "channel_id": channel_id,
+        "channel_name": channel_name,
+        "opener_id": opener_id,
+        "category": category,
+        "claimed_by": claimed_by,
+        "message_count": len(messages),
+        "messages": json.dumps(messages),
+        "created_at": now,
+    })
     return transcript_id
 
 
 async def get_transcript(cxn, transcript_id: str) -> Optional[dict]:
     """Fetch a transcript by its short ID."""
-    row = await cxn.fetchrow(
-        "SELECT * FROM transcripts WHERE transcript_id = $1",
-        transcript_id,
-    )
+    row = await cxn.documents("transcripts").read_one({"transcript_id": transcript_id})
     if row is None:
         return None
     result = dict(row)
@@ -106,12 +99,21 @@ async def get_guild_transcripts(
     cxn, guild_id: int, limit: int = 50, offset: int = 0
 ) -> List[dict]:
     """Fetch recent transcripts for a guild."""
-    rows = await cxn.fetch(
-        "SELECT transcript_id, guild_id, channel_name, opener_id, "
-        "category, claimed_by, message_count, created_at "
-        "FROM transcripts WHERE guild_id = $1 "
-        "ORDER BY created_at DESC LIMIT $2 OFFSET $3",
-        guild_id, limit, offset,
+    rows = await cxn.documents("transcripts").read(
+        {"guild_id": guild_id},
+        projection={
+            "transcript_id": True,
+            "guild_id": True,
+            "channel_name": True,
+            "opener_id": True,
+            "category": True,
+            "claimed_by": True,
+            "message_count": True,
+            "created_at": True,
+        },
+        sort=[("created_at", -1)],
+        limit=limit,
+        skip=offset,
     )
     return [dict(row) for row in rows]
 
@@ -124,11 +126,8 @@ def generate_transcript_id(guild_id: int, channel_id: int, timestamp: float) -> 
 
 async def transcript_exists(cxn, transcript_id: str) -> bool:
     """Whether a transcript row with this ID is already stored."""
-    row = await cxn.fetchval(
-        "SELECT transcript_id FROM transcripts WHERE transcript_id = $1",
-        transcript_id,
-    )
-    return row is not None
+    row = await cxn.documents("transcripts").count({"transcript_id": transcript_id})
+    return row > 0
 
 
 async def update_transcript(
@@ -141,15 +140,15 @@ async def update_transcript(
     messages: List[Dict[str, Any]],
 ) -> None:
     """Rewrite a stored transcript's messages, keeping its ID and first-close time."""
-    await cxn.execute(
-        "UPDATE transcripts SET channel_name = $2, category = $3, claimed_by = $4, "
-        "message_count = $5, messages = $6 WHERE transcript_id = $1",
-        transcript_id,
-        channel_name,
-        category,
-        claimed_by,
-        len(messages),
-        json.dumps(messages),
+    await cxn.documents("transcripts").update(
+        {"transcript_id": transcript_id},
+        {"$set": {
+            "channel_name": channel_name,
+            "category": category,
+            "claimed_by": claimed_by,
+            "message_count": len(messages),
+            "messages": json.dumps(messages),
+        }},
     )
 
 

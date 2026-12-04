@@ -48,9 +48,8 @@ def api_get_transcript(transcript_id):
     if _discord_bot is None or not getattr(_discord_bot, "cxn", None):
         return jsonify({"error": "Database unavailable."}), 503
     try:
-        row = run_on_bot_loop(_discord_bot.cxn.fetchrow(
-            "SELECT * FROM transcripts WHERE transcript_id = $1",
-            transcript_id,
+        row = run_on_bot_loop(_discord_bot.cxn.documents("transcripts").read_one(
+            {"transcript_id": transcript_id}
         ))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
@@ -89,9 +88,8 @@ def api_download_transcript(transcript_id):
     if _discord_bot is None or not getattr(_discord_bot, "cxn", None):
         return jsonify({"error": "Database unavailable."}), 503
     try:
-        row = run_on_bot_loop(_discord_bot.cxn.fetchrow(
-            "SELECT * FROM transcripts WHERE transcript_id = $1",
-            transcript_id,
+        row = run_on_bot_loop(_discord_bot.cxn.documents("transcripts").read_one(
+            {"transcript_id": transcript_id}
         ))
     except Exception as e:
         return jsonify({"error": str(e)}), 500

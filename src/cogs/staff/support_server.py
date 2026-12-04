@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from datetime import datetime, timezone
 
 import discord
 from discord.http import Route
@@ -352,11 +353,18 @@ def _json_object(value) -> dict:
         return {}
 
 
+def _updated_at() -> str:
+    """The timestamp column's format, kept identical to the SQL default."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
 async def get_support_ids(bot) -> dict:
     pool = getattr(bot, "cxn", None)
     if pool is None:
         return {"roles": {}, "channels": {}}
-    row = await pool.fetchrow("SELECT role_ids, channel_ids FROM support_server_config WHERE guild_id = $1", SUPPORT_GUILD)
+    row = await pool.documents("support_server_config").read_one(
+        {"guild_id": int(SUPPORT_GUILD)}
+    )
     if row is None:
         return {"roles": {}, "channels": {}}
     return {"roles": _json_object(row.get("role_ids")), "channels": _json_object(row.get("channel_ids"))}
@@ -375,11 +383,16 @@ async def persist_support_ids(bot, guild: discord.Guild, roles: dict, channels: 
     pool = getattr(bot, "cxn", None)
     if pool is None:
         raise RuntimeError("The database is not ready; support structure was not saved.")
-    await pool.execute(
-        "INSERT INTO support_server_config (guild_id, role_ids, channel_ids, updated_at) VALUES ($1, $2, $3, datetime('now')) "
-        "ON CONFLICT (guild_id) DO UPDATE SET role_ids = $4, channel_ids = $5, updated_at = datetime('now')",
-        guild.id, json.dumps(roles), json.dumps(channels), json.dumps(roles), json.dumps(channels),
-    )
+    store = pool.documents("support_server_config")
+    # A rebuild repoints the ids but must not drop the saved invite.
+    document = dict(await store.read_one({"guild_id": int(guild.id)}) or {})
+    document.update({
+        "guild_id": int(guild.id),
+        "role_ids": json.dumps(roles),
+        "channel_ids": json.dumps(channels),
+        "updated_at": _updated_at(),
+    })
+    await store.write(document)
 
 
 def _role_icon_bytes(key: str) -> bytes | None:
@@ -831,19 +844,26 @@ async def create_support_invite(bot, guild: discord.Guild, channels: dict) -> st
     pool = getattr(bot, "cxn", None)
     if pool is None:
         raise RuntimeError("The database is not ready; support invite was not saved.")
-    row = await pool.fetchrow(
-        "SELECT role_ids, channel_ids FROM support_server_config WHERE guild_id = $1",
-        guild.id,
-    )
+    store = pool.documents("support_server_config")
+    row = await store.read_one({"guild_id": int(guild.id)})
     role_ids = _json_object(row.get("role_ids")) if row else {}
     channel_ids = _json_object(row.get("channel_ids")) if row else {}
     channel_ids["welcome"] = int(channels["welcome"])
     channel_ids["general"] = int(channels["general"])
-    await pool.execute(
-        "INSERT INTO support_server_config (guild_id, role_ids, channel_ids, invite_url, updated_at) "
-        "VALUES ($1, $2, $3, $4, datetime('now')) ON CONFLICT (guild_id) DO UPDATE SET invite_url = $5, updated_at = datetime('now')",
-        guild.id, json.dumps(role_ids), json.dumps(channel_ids), invite.url, invite.url,
-    )
+    document = dict(row or {})
+    if not row:
+        document.update({
+            "role_ids": json.dumps(role_ids),
+            "channel_ids": json.dumps(channel_ids),
+        })
+    # An existing row only takes the new invite, exactly as the conflict
+    # clause did: the stored ids stay whoever configured them.
+    document.update({
+        "guild_id": int(guild.id),
+        "invite_url": invite.url,
+        "updated_at": _updated_at(),
+    })
+    await store.write(document)
     return invite.url
 
 
@@ -851,7 +871,9 @@ async def get_support_invite(bot) -> str | None:
     pool = getattr(bot, "cxn", None)
     if pool is None:
         return None
-    row = await pool.fetchrow("SELECT invite_url FROM support_server_config WHERE guild_id = $1", SUPPORT_GUILD)
+    row = await pool.documents("support_server_config").read_one(
+        {"guild_id": int(SUPPORT_GUILD)}
+    )
     invite = row.get("invite_url") if row else None
     return str(invite) if invite else None
 

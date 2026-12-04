@@ -22,6 +22,21 @@ from webapp.routes import team_recruitment_routes
 from cogs.staff.support_server import AGE_GROUP_ROLE_KEYS, CHANNEL_RENAMES, CHANNEL_SPECS, CHANNEL_TOPICS, HELP_FORUM_TAGS, LOG_CHANNEL_KEYS, LOG_ROLE_KEYS, PARTNERSHIP_CHANNEL_KEYS, PRONOUN_ROLE_KEYS, READ_ONLY_POSTER_KEYS, ROLE_ICON_ASSETS, ROLE_PERMISSIONS, ROLE_SPECS, SUPPORT_GUILD_DESCRIPTION, SUPPORT_GUILD_NAME, SUPPORT_GUILD_TAGS, SUPPORT_ROLE_MENUS, SupportGuidePanel, _adopt_renamed_channel, _everyone_channel_overwrite, _move_channel_to_category_top, _reorder_support_category_channels, _reorder_support_categories, _reorder_support_roles, _staff_channel_overwrites, apply_role_icons, apply_support_guild_branding, assign_join_roles, assign_support_roles, create_support_invite, get_support_invite, persist_support_ids, role_icons_available, support_role_menus
 from cogs.automod import mrbeast_scam
 from database import MongoPool, SQLitePool
+from database.documents import MongoDocuments
+from mongo_fake import Collection
+
+
+class DocumentStores:
+    """In-memory collections behind the document API for these fakes."""
+
+    def __init__(self):
+        self.collections = {}
+
+    def documents(self, name):
+        return MongoDocuments(name, self.collections.setdefault(name, Collection()))
+
+    def stored(self, name):
+        return list(self.collections.get(name, Collection()).documents.values())
 
 
 class SupportServerStructureTests(unittest.TestCase):
@@ -732,17 +747,41 @@ class SupportServerStructureTests(unittest.TestCase):
 
     def test_invite_refresh_persists_url_and_preserves_existing_ids(self):
         async def check():
-            pool = SimpleNamespace(fetchrow=AsyncMock(return_value={"role_ids": '{"staff":12}', "channel_ids": '{"polls":44}'}), execute=AsyncMock())
+            stores = DocumentStores()
+            pool = SimpleNamespace(documents=stores.documents)
+            await stores.documents("support_server_config").write({
+                "guild_id": SUPPORT_GUILD,
+                "role_ids": '{"staff":12}',
+                "channel_ids": '{"polls":44}',
+            })
             channel = SimpleNamespace(id=11, create_invite=AsyncMock(return_value=SimpleNamespace(url="https://discord.gg/current")))
 
             guild = SimpleNamespace(id=SUPPORT_GUILD, get_channel=lambda _: channel)
             url = await create_support_invite(SimpleNamespace(cxn=pool), guild, {"welcome": 11, "general": 22})
             self.assertEqual(url, "https://discord.gg/current")
-            args = pool.execute.await_args.args
-            self.assertEqual(json.loads(args[2]), {"staff": 12})
-            self.assertEqual(json.loads(args[3]), {"polls": 44, "welcome": 11, "general": 22})
-            self.assertEqual(args[4], url)
-            pool.execute.assert_awaited_once()
+            [document] = stores.stored("support_server_config")
+            self.assertEqual(json.loads(document["role_ids"]), {"staff": 12})
+            # The conflict branch only ever replaced the invite, so the stored
+            # ids stay the ones whoever configured the server wrote.
+            self.assertEqual(json.loads(document["channel_ids"]), {"polls": 44})
+            self.assertEqual(document["invite_url"], url)
+            self.assertIn("updated_at", document)
+        asyncio.run(check())
+
+    def test_a_first_support_invite_writes_new_ids_with_it(self):
+        async def check():
+            stores = DocumentStores()
+            channel = SimpleNamespace(id=11, create_invite=AsyncMock(return_value=SimpleNamespace(url="https://discord.gg/new")))
+            guild = SimpleNamespace(id=SUPPORT_GUILD, get_channel=lambda _: channel)
+
+            await create_support_invite(SimpleNamespace(cxn=SimpleNamespace(documents=stores.documents)), guild, {"welcome": 11, "general": 22})
+
+            [document] = stores.stored("support_server_config")
+            self.assertEqual(document["guild_id"], SUPPORT_GUILD)
+            self.assertEqual(
+                json.loads(document["channel_ids"]), {"welcome": 11, "general": 22}
+            )
+            self.assertEqual(document["invite_url"], "https://discord.gg/new")
         asyncio.run(check())
 
     def test_persist_support_ids_updates_existing_sqlite_record(self):
@@ -807,6 +846,7 @@ class SupportServerStructureTests(unittest.TestCase):
             voice = await pool.fetchrow("SELECT join_channel_id, category_id FROM voicemaster_settings WHERE guild_id = $1", guild_id)
             self.assertEqual(json.loads(config["role_ids"]), {"staff": 12})
             self.assertEqual(json.loads(config["channel_ids"]), {"welcome": 21, "scam_review": 41})
+            self.assertNotIn("general", json.loads(config["channel_ids"]))
             self.assertEqual(config["invite_url"], invite)
             self.assertEqual((panel["channel_id"], panel["message_id"]), (32, 52))
             self.assertEqual((voice["join_channel_id"], voice["category_id"]), (63, 64))
@@ -833,7 +873,12 @@ class SupportServerStructureTests(unittest.TestCase):
                 def __init__(self, lang="en"):
                     self.lang = lang
             channels = {key: index for index, key in enumerate(("status", "rules", "staff_rules", "staff_announcements", "partnership_ad", "partnership_info", "welcome", "roles", "tickets", "support_guide", "voice_panel", "help", "announcements"), 100)}
-            pool = SimpleNamespace(fetchrow=AsyncMock(return_value=None), execute=AsyncMock())
+            stores = DocumentStores()
+            pool = SimpleNamespace(
+                fetchrow=AsyncMock(return_value=None),
+                execute=AsyncMock(),
+                documents=stores.documents,
+            )
             panel_calls = []
             sent_views = {}
             onboarding_cfg = SimpleNamespace(
@@ -909,8 +954,8 @@ class SupportServerStructureTests(unittest.TestCase):
                 [message.id] * len(SUPPORT_ROLE_MENUS),
             )
             registered_panel_keys = {
-                call.args[2] for call in pool.execute.await_args_list
-                if call.args and "INSERT INTO support_server_panels" in call.args[0]
+                document["panel_key"]
+                for document in stores.stored("support_server_panels")
             }
             self.assertFalse(registered_panel_keys & {"notification_roles", "pronoun_roles", "age_roles"})
             # The ad is a link partners paste into their own server now, not a
@@ -936,12 +981,17 @@ class SupportServerStructureTests(unittest.TestCase):
                 [button.url for button in ad_buttons],
                 ["https://nikobot.cc/discord/partnership", "https://nikobot.cc/discord"],
             )
-            panel_registry_calls = [
-                call for call in pool.execute.await_args_list
-                if call.args and "INSERT INTO support_server_panels" in call.args[0]
-            ]
-            self.assertTrue(any(call.args[2] == "support_guide" and call.args[3] == channels["support_guide"] for call in panel_registry_calls))
-            self.assertTrue(any(call.args[2] == "partnership_ad" and call.args[3] == channels["partnership_ad"] for call in panel_registry_calls))
+            panel_documents = stores.stored("support_server_panels")
+            self.assertTrue(any(
+                document["panel_key"] == "support_guide"
+                and document["channel_id"] == channels["support_guide"]
+                for document in panel_documents
+            ))
+            self.assertTrue(any(
+                document["panel_key"] == "partnership_ad"
+                and document["channel_id"] == channels["partnership_ad"]
+                for document in panel_documents
+            ))
             self.assertTrue(any(isinstance(call.args[0], SupportGuidePanel) for call in bot.add_view.call_args_list))
 
         asyncio.run(check())
@@ -995,11 +1045,7 @@ class SupportServerStructureTests(unittest.TestCase):
             self.assertTrue({owner_role.id, member_role.id} <= assigned_ids)
         asyncio.run(check())
 
-    def test_mongodb_support_config_upserts_accept_conflict_assignments(self):
-        class Collection:
-            def __init__(self):
-                self.update_one = AsyncMock(return_value=SimpleNamespace(upserted_id=None))
-
+    def test_mongodb_support_config_and_panels_are_written_as_documents(self):
         class Database:
             def __init__(self):
                 self.collections = {}
@@ -1018,34 +1064,34 @@ class SupportServerStructureTests(unittest.TestCase):
             client = Client()
             pool = MongoPool(client, "test")
             guild_id = SUPPORT_GUILD
-            await pool.execute(
-                "INSERT INTO support_server_config (guild_id, role_ids, channel_ids, updated_at) VALUES ($1, $2, $3, datetime('now')) "
-                "ON CONFLICT (guild_id) DO UPDATE SET role_ids = $4, channel_ids = $5, updated_at = datetime('now')",
-                guild_id, '{"staff":1}', '{"welcome":2}', '{"staff":3}', '{"welcome":4}',
-            )
-            config_calls = client.database["support_server_config"].update_one.await_args_list
-            self.assertEqual(config_calls[0].args[0], {"_id": guild_id})
-            self.assertEqual(config_calls[1].args[1]["$set"]["role_ids"], '{"staff":3}')
-            self.assertEqual(config_calls[1].args[1]["$set"]["channel_ids"], '{"welcome":4}')
-            self.assertIn("updated_at", config_calls[1].args[1]["$set"])
+            guild = SimpleNamespace(id=guild_id)
 
-            await pool.execute(
-                "INSERT INTO support_server_panels (guild_id, panel_key, channel_id, message_id, updated_at) VALUES ($1, $2, $3, $4, datetime('now')) "
-                "ON CONFLICT (guild_id, panel_key) DO UPDATE SET channel_id = $5, message_id = $6, updated_at = datetime('now')",
-                guild_id, "welcome", 31, 51, 32, 52,
-            )
-            panel_calls = client.database["support_server_panels"].update_one.await_args_list
-            self.assertEqual(panel_calls[0].args[0], {"_id": f"{guild_id}_welcome"})
-            self.assertEqual(panel_calls[1].args[1]["$set"]["channel_id"], 32)
-            self.assertEqual(panel_calls[1].args[1]["$set"]["message_id"], 52)
-            self.assertIn("updated_at", panel_calls[1].args[1]["$set"])
+            await persist_support_ids(SimpleNamespace(cxn=pool), guild, {"staff": 12}, {"welcome": 21})
+            await _save_support_panel_record(pool, guild_id, "welcome", 31, 51)
+
+            config = client.database["support_server_config"].documents[guild_id]
+            panel = client.database["support_server_panels"].documents[f"{guild_id}_welcome"]
+
+            self.assertEqual(config["guild_id"], guild_id)
+            self.assertEqual(json.loads(config["role_ids"]), {"staff": 12})
+            self.assertEqual(json.loads(config["channel_ids"]), {"welcome": 21})
+            self.assertIn("updated_at", config)
+            self.assertEqual(panel["panel_key"], "welcome")
+            self.assertEqual((panel["channel_id"], panel["message_id"]), (31, 51))
+            self.assertIn("updated_at", panel)
 
         asyncio.run(check())
 
     def test_invite_reader_uses_saved_database_url(self):
         async def check():
-            pool = SimpleNamespace(fetchrow=AsyncMock(return_value={"invite_url": "https://discord.gg/saved"}))
+            stores = DocumentStores()
+            await stores.documents("support_server_config").write({
+                "guild_id": SUPPORT_GUILD,
+                "invite_url": "https://discord.gg/saved",
+            })
+            pool = SimpleNamespace(documents=stores.documents)
             self.assertEqual(await get_support_invite(SimpleNamespace(cxn=pool)), "https://discord.gg/saved")
+            self.assertIsNone(await get_support_invite(SimpleNamespace(cxn=DocumentStores())))
         asyncio.run(check())
 
 

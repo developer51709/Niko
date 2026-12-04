@@ -409,9 +409,11 @@ class VoiceMasterLocalizationTests(unittest.TestCase):
     def test_the_channel_card_labels_follow_the_guild_language(self):
         async def check():
             cog = VoiceMaster.__new__(VoiceMaster)
-            cog.bot = SimpleNamespace(
-                cxn=SimpleNamespace(fetchval=AsyncMock(return_value=None))
-            )
+            cog.bot = SimpleNamespace(cxn=SimpleNamespace(
+                documents=lambda _name: SimpleNamespace(
+                    read_one=AsyncMock(return_value=None)
+                )
+            ))
             channel = SimpleNamespace(
                 id=22,
                 name="Lounge",
