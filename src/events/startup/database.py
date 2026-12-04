@@ -2064,15 +2064,14 @@ async def _migrate_logging_config(bot):
             return
 
         migrated = 0
+        documents = bot.cxn.documents("logging_config")
         for gid, cfg in data.items():
             try:
                 guild_id = int(gid)
             except (TypeError, ValueError):
                 continue
-            await bot.cxn.execute(
-                "INSERT OR REPLACE INTO logging_config (guild_id, data) VALUES ($1, $2)",
-                guild_id, json.dumps(cfg),
-            )
+            # INSERT OR REPLACE: the import wins over an existing document.
+            await documents.write({"guild_id": guild_id, "data": cfg})
             migrated += 1
 
         os.rename(path, path + ".migrated")

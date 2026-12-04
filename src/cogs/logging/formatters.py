@@ -390,20 +390,21 @@ async def _load_log_config(*, raise_on_error: bool = False) -> dict:
             raise LogConfigUnavailable("Database pool is not available.")
         return data
     try:
-        if pool.db_type == "mongodb":
-            async for doc in pool.collection(LOG_COLLECTION).find({}):
-                gid = doc.get("guild_id")
-                if gid is None:
-                    try:
-                        gid = int(str(doc.get("_id")))
-                    except (TypeError, ValueError):
-                        continue
-                cfg = {k: v for k, v in doc.items() if k not in ("_id", "guild_id")}
-                data[str(gid)] = _normalize_cfg(cfg)
-        else:
-            rows = await pool.fetch("SELECT guild_id, data FROM logging_config")
-            for row in rows:
-                data[str(row["guild_id"])] = _normalize_cfg(row["data"])
+        documents = await pool.documents(LOG_COLLECTION).read()
+        for document in documents:
+            gid = document.get("guild_id")
+            if gid is None:
+                continue
+            stored = document.get("data")
+            if stored is None:
+                # Documents written before the store used a document shape kept
+                # the categories flat beside the key columns.
+                stored = {
+                    key: value
+                    for key, value in document.items()
+                    if key not in ("_id", "guild_id", "data")
+                }
+            data[str(gid)] = _normalize_cfg(stored)
     except Exception as e:
         from utils import logging
         logging.warning("logging_cog", f"Failed to load logging configs: {e}")
@@ -413,24 +414,19 @@ async def _load_log_config(*, raise_on_error: bool = False) -> dict:
 
 
 async def _save_guild_log_config(guild_id: int, cfg: dict):
-    """Persist one guild's logging config to the database."""
-    import json as _json
+    """Persist one guild's logging config to the database.
 
+    ``data`` is the collection's JSON column, so both backends store the same
+    document: the API writes it natively on MongoDB and as JSON text in
+    SQLite's single ``data`` column. A guild's existing document is replaced in
+    place, whichever spelling of the key it was created with.
+    """
     pool = _pool()
     if pool is None:
         raise RuntimeError("Database pool is not available.")
-    payload = _json.dumps(_normalize_cfg(cfg))
-    if pool.db_type == "mongodb":
-        await pool.collection(LOG_COLLECTION).replace_one(
-            {"_id": str(guild_id)},
-            {"_id": str(guild_id), "guild_id": int(guild_id), **_normalize_cfg(cfg)},
-            upsert=True,
-        )
-    else:
-        await pool.execute(
-            "INSERT OR REPLACE INTO logging_config (guild_id, data) VALUES ($1, $2)",
-            int(guild_id), payload,
-        )
+    await pool.documents(LOG_COLLECTION).write(
+        {"guild_id": int(guild_id), "data": _normalize_cfg(cfg)}
+    )
 
 
 # ── Quick-action buttons ──────────────────────────

@@ -21,6 +21,7 @@ JSON_COLUMNS = {
     "polls": ("options",),
     "suggestions": ("voters", "verdict"),
     "prefix_config": ("prefixes",),
+    "logging_config": ("data",),
     "staff_applications": ("questions", "eligible_role_ids"),
     "staff_application_submissions": ("answers",),
     "staff_team_openings": ("questions",),
