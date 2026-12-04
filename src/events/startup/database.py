@@ -1371,7 +1371,9 @@ async def _create_tables(bot):
             await bot.cxn.execute(statement)
         except Exception:
             pass  # Existing database already has the column.
-    await bot.cxn.execute("UPDATE blacklist_users SET appealable = 1 WHERE appealable IS NULL")
+    blacklist_users = bot.cxn.documents("blacklist_users")
+    for document in await blacklist_users.read({"appealable": None}):
+        await blacklist_users.update({"id": int(document["id"])}, {"$set": {"appealable": 1}})
     await bot.cxn.execute("""
         CREATE TABLE IF NOT EXISTS blacklist_appeals (
             appeal_id TEXT PRIMARY KEY,
@@ -1400,7 +1402,16 @@ async def _create_tables(bot):
     await bot.cxn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_blacklist_appeals_pending_guild ON blacklist_appeals (guild_id) WHERE status = 'pending' AND guild_id IS NOT NULL")
     await bot.cxn.execute("CREATE INDEX IF NOT EXISTS idx_blacklist_appeals_status ON blacklist_appeals (status, created_at)")
 
-    await bot.cxn.execute("UPDATE blacklist_users SET status = 'active' WHERE status IS NULL OR status = ''")
+    # A row written before the status column existed has no state at all; it
+    # was an active blacklist, so that is what it becomes.
+    for document in await bot.cxn.documents("blacklist_users").read({"status": None}):
+        await bot.cxn.documents("blacklist_users").update(
+            {"id": int(document["id"])}, {"$set": {"status": "active"}}
+        )
+    for document in await bot.cxn.documents("blacklist_users").read({"status": ""}):
+        await bot.cxn.documents("blacklist_users").update(
+            {"id": int(document["id"])}, {"$set": {"status": "active"}}
+        )
 
     await bot.cxn.execute("""
         CREATE TABLE IF NOT EXISTS abuse_strikes (
@@ -1411,7 +1422,9 @@ async def _create_tables(bot):
     """)
 
     try:
-        await bot.cxn.execute("DELETE FROM blacklist_users WHERE expires_at IS NOT NULL AND expires_at <= $1", time.time())
+        await bot.cxn.documents("blacklist_users").delete(
+            {"expires_at": {"$lte": time.time()}}, many=True
+        )
     except Exception as e:
         logging.warning("DB", f"Could not clean expired temporary blacklists: {e}")
 
@@ -2438,6 +2451,8 @@ async def _migrate_blacklist_data(bot):
 
         migrated_users = 0
         migrated_guilds = 0
+        user_store = bot.cxn.documents("blacklist_users")
+        known_users = {int(document["id"]) for document in await user_store.read()}
 
         async def _entries(raw, table):
             nonlocal migrated_users, migrated_guilds
@@ -2454,13 +2469,26 @@ async def _migrate_blacklist_data(bot):
                     }
                 else:
                     continue
-                await bot.cxn.execute(
-                    f"INSERT OR IGNORE INTO {table} (id, reason, timestamp, added_by) VALUES ($1, $2, $3, $4)",
-                    entry["id"],
-                    entry["reason"],
-                    entry["timestamp"],
-                    entry["added_by"],
-                )
+                if table == "blacklist_users":
+                    # The document store has no INSERT OR IGNORE, so an id that
+                    # is already present is skipped explicitly.
+                    if entry["id"] not in known_users:
+                        await user_store.write({
+                            "id": int(entry["id"]),
+                            "reason": entry["reason"],
+                            "timestamp": entry["timestamp"],
+                            "added_by": entry["added_by"],
+                            "status": "active",
+                        })
+                        known_users.add(int(entry["id"]))
+                else:
+                    await bot.cxn.execute(
+                        f"INSERT OR IGNORE INTO {table} (id, reason, timestamp, added_by) VALUES ($1, $2, $3, $4)",
+                        entry["id"],
+                        entry["reason"],
+                        entry["timestamp"],
+                        entry["added_by"],
+                    )
                 count += 1
             if table == "blacklist_users":
                 migrated_users = count

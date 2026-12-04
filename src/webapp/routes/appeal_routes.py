@@ -156,9 +156,8 @@ def _handle_blacklist_appeal(guild_id=None):
                         guild_id,
                     )
                 else:
-                    active = await pool.fetchrow(
-                        "SELECT id FROM blacklist_users WHERE id = $1 AND status = 'active'",
-                        user_id,
+                    active = await pool.documents("blacklist_users").read_one(
+                        {"id": int(user_id), "status": "active"}
                     )
                 if not active:
                     return "no_active_blacklist"
@@ -246,11 +245,14 @@ def api_review_blacklist_appeal(appeal_id):
                         )
                         blacklist_row = await pool.fetchrow("SELECT status FROM blacklist_guilds WHERE id = $1", int(guild_id))
                     else:
-                        await pool.execute(
-                            "UPDATE blacklist_users SET status = 'appealed', appeal_id = $1 WHERE id = $2 AND status = 'active'",
-                            appeal_id, int(appeal["user_id"]),
+                        user_store = pool.documents("blacklist_users")
+                        await user_store.update(
+                            {"id": int(appeal["user_id"]), "status": "active"},
+                            {"$set": {"status": "appealed", "appeal_id": appeal_id}},
                         )
-                        blacklist_row = await pool.fetchrow("SELECT status FROM blacklist_users WHERE id = $1", int(appeal["user_id"]))
+                        blacklist_row = await user_store.read_one(
+                            {"id": int(appeal["user_id"])}
+                        )
                     if blacklist_row and blacklist_row["status"] != "appealed":
                         raise RuntimeError("The active blacklist could not be marked as appealed.")
                 await pool.execute(

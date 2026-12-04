@@ -40,6 +40,58 @@ def _row(user_id, reason="spam"):
     }
 
 
+class _UserDocuments:
+    """The blacklist document store over the fake pool's user rows."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    @staticmethod
+    def _matches(row, filter_doc):
+        for key, value in (filter_doc or {}).items():
+            if isinstance(value, dict):
+                for operator, operand in value.items():
+                    if operator != "$lte":
+                        return False
+                    actual = row.get(key)
+                    if actual is None or actual > operand:
+                        return False
+                continue
+            if row.get(key) != value:
+                return False
+        return True
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        return [dict(row) for row in self.pool.user_rows if self._matches(row, filter_doc)]
+
+    async def read_one(self, filter_doc, projection=None):
+        rows = await self.read(filter_doc)
+        return rows[0] if rows else None
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        self.pool.writes.append(("update", dict(filter_doc), update))
+        for row in self.pool.user_rows:
+            if self._matches(row, filter_doc):
+                row.update(update.get("$set") or {})
+                return
+        if upsert:
+            row = dict(filter_doc)
+            row.update(update.get("$set") or {})
+            self.pool.user_rows.append(row)
+
+    async def write(self, document, *, key=None):
+        self.pool.writes.append(("write", dict(document)))
+        self.pool.user_rows.append(dict(document))
+        return {"id": document.get("id"), "created": True}
+
+    async def delete(self, filter_doc, *, many=False):
+        self.pool.writes.append(("delete", dict(filter_doc)))
+        kept = [row for row in self.pool.user_rows if not self._matches(row, filter_doc)]
+        removed = len(self.pool.user_rows) - len(kept)
+        self.pool.user_rows = kept
+        return removed
+
+
 class _Pool:
     """Records the SQL a fake pool is asked to run."""
 
@@ -47,6 +99,11 @@ class _Pool:
         self.user_rows = list(user_rows)
         self.guild_rows = list(guild_rows)
         self.statements = []
+        self.writes = []
+
+    def documents(self, name):
+        assert name == "blacklist_users", name
+        return _UserDocuments(self)
 
     async def execute(self, sql, *args):
         self.statements.append((" ".join(sql.split()), args))
@@ -101,7 +158,9 @@ class OwnerExemptionTests(unittest.IsolatedAsyncioTestCase):
         manager = BlacklistManager()
 
         self.assertFalse(await manager.add_user(OWNER, reason="test", added_by=OWNER))
-        self.assertEqual(pool.ran("INSERT INTO blacklist_users"), [])
+        self.assertEqual(
+            [write for write in pool.writes if write[1].get("id") == OWNER], []
+        )
         self.assertIsNone(manager.get_user_entry(OWNER))
         self.assertFalse(manager.is_user_blacklisted(OWNER))
 
@@ -113,7 +172,7 @@ class OwnerExemptionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result, {"strikes": 0, "blacklisted": False,
                                   "permanent": False, "expires_at": None})
         self.assertEqual(pool.ran("abuse_strikes"), [])
-        self.assertEqual(pool.ran("INSERT INTO blacklist_users"), [])
+        self.assertEqual(pool.writes, [])
 
     async def test_an_existing_owner_row_is_cleared_when_the_cache_loads(self):
         pool = self._install(_Pool(
@@ -126,8 +185,8 @@ class OwnerExemptionTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertIsNone(manager.get_user_entry(OWNER))
         self.assertIsNotNone(manager.get_user_entry(OTHER))
-        self.assertIn((OWNER,), pool.ran("DELETE FROM blacklist_users"))
-        self.assertNotIn((OTHER,), pool.ran("DELETE FROM blacklist_users"))
+        self.assertIn(("delete", {"id": OWNER}), pool.writes)
+        self.assertNotIn(("delete", {"id": OTHER}), pool.writes)
 
     async def test_existing_owner_strikes_are_cleared_too(self):
         pool = self._install(_Pool())

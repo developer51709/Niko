@@ -108,14 +108,16 @@ class BlacklistManager:
 
         try:
             now = time.time()
-            await pool.execute(
-                "DELETE FROM blacklist_users WHERE status = 'active' AND expires_at IS NOT NULL AND expires_at <= $1",
-                now,
+            user_store = pool.documents("blacklist_users")
+            # Drop rows whose temporary blacklist already ran out. Rows with no
+            # expiry sort as NULL and are left alone, as the SQL did.
+            await user_store.delete(
+                {"status": "active", "expires_at": {"$lte": now}}, many=True
             )
             await pool.execute("CREATE TABLE IF NOT EXISTS abuse_strikes (user_id INTEGER PRIMARY KEY, strikes INTEGER NOT NULL DEFAULT 0, updated_at REAL NOT NULL)")
-            user_rows = await pool.fetch(
-                "SELECT id, reason, timestamp, added_by, expires_at, status, appealable FROM blacklist_users WHERE status = 'active' OR status IS NULL"
-            )
+            # A legacy row has no status at all, so it counts as active.
+            user_rows = await user_store.read({"status": "active"})
+            user_rows += await user_store.read({"status": None})
             guild_rows = await pool.fetch(
                 "SELECT id, reason, timestamp, added_by, status FROM blacklist_guilds WHERE status = 'active' OR status IS NULL"
             )
@@ -151,9 +153,7 @@ class BlacklistManager:
             ]
             for entry in owners:
                 try:
-                    await pool.execute(
-                        "DELETE FROM blacklist_users WHERE id = $1", int(entry["id"])
-                    )
+                    await pool.documents("blacklist_users").delete({"id": int(entry["id"])})
                 except Exception as exc:
                     logging.warning(
                         "blacklist_manager",
@@ -235,14 +235,25 @@ class BlacklistManager:
         if pool is None:
             logging.error("blacklist_manager", "Cannot add user to blacklist without a database pool.")
             return False
+        store = pool.documents("blacklist_users")
         try:
-            await pool.execute(
-                "DELETE FROM blacklist_users WHERE id = $1 AND status = 'active' AND expires_at IS NOT NULL AND expires_at <= $2",
-                int(user_id), time.time(),
+            await store.delete(
+                {"id": int(user_id), "status": "active", "expires_at": {"$lte": time.time()}}
             )
-            await pool.execute(
-                "INSERT INTO blacklist_users (id, reason, timestamp, added_by, expires_at, status, appeal_id, appealable) VALUES ($1, $2, $3, $4, $5, 'active', NULL, $6) ON CONFLICT(id) DO UPDATE SET reason = excluded.reason, timestamp = excluded.timestamp, added_by = excluded.added_by, expires_at = excluded.expires_at, status = 'active', appeal_id = NULL, appealable = excluded.appealable",
-                int(user_id), reason, entry["timestamp"], added_by, expires_at, 1 if appealable else 0,
+            # One upsert: a re-add reactivates the row and clears the appeal it
+            # carried, while a member's other fields are replaced wholesale.
+            await store.update(
+                {"id": int(user_id)},
+                {"$set": {
+                    "reason": reason,
+                    "timestamp": entry["timestamp"],
+                    "added_by": added_by,
+                    "expires_at": expires_at,
+                    "status": "active",
+                    "appeal_id": None,
+                    "appealable": 1 if appealable else 0,
+                }},
+                upsert=True,
             )
         except Exception as e:
             logging.error("blacklist_manager", f"Failed to save blacklisted user {user_id}: {e}")
@@ -364,7 +375,7 @@ class BlacklistManager:
             pool = self._pool()
             if pool is not None:
                 try:
-                    await pool.execute("DELETE FROM blacklist_users WHERE id = $1", int(user_id))
+                    await pool.documents("blacklist_users").delete({"id": int(user_id)})
                 except Exception as e:
                     logging.error("blacklist_manager", f"Failed to remove blacklisted user {user_id}: {e}")
                     return False
@@ -405,18 +416,24 @@ class BlacklistManager:
                 duration_seconds = (60 * 60, 24 * 60 * 60)[strikes - 1] if strikes < 3 else None
                 expires_at = now + duration_seconds if duration_seconds is not None else None
                 blacklist_reason = f"Automated anti-abuse: {reason} (strike {strikes}/3)."
-                await pool.execute(
-                    "DELETE FROM blacklist_users WHERE id = $1 AND status = 'active' AND expires_at IS NOT NULL AND expires_at <= $2",
-                    int(user_id), now,
+                await pool.documents("blacklist_users").delete(
+                    {"id": int(user_id), "status": "active", "expires_at": {"$lte": now}}
                 )
                 existing = self.get_user_entry(user_id)
                 if existing:
                     if existing.get("expires_at") is None:
                         return {"strikes": strikes, "blacklisted": False, "permanent": True, "expires_at": None}
                 if existing:
-                    await pool.execute(
-                        "UPDATE blacklist_users SET reason = $1, timestamp = $2, added_by = NULL, expires_at = $3, status = 'active', appeal_id = NULL WHERE id = $4",
-                        blacklist_reason, now, expires_at, int(user_id),
+                    await pool.documents("blacklist_users").update(
+                        {"id": int(user_id)},
+                        {"$set": {
+                            "reason": blacklist_reason,
+                            "timestamp": now,
+                            "added_by": None,
+                            "expires_at": expires_at,
+                            "status": "active",
+                            "appeal_id": None,
+                        }},
                     )
                     entry = {
                         "id": int(user_id),
@@ -497,11 +514,17 @@ class BlacklistManager:
                     appealable = bool(existing.get("appealable", True)) and appealable
                 else:
                     expires_at = None if permanent else max(old_expires, now + duration_seconds)
-                await pool.execute(
-                    "UPDATE blacklist_users SET reason = $1, timestamp = $2, added_by = NULL, "
-                    "expires_at = $3, status = 'active', appeal_id = NULL, appealable = $4 "
-                    "WHERE id = $5",
-                    reason_text, now, expires_at, 1 if appealable else 0, int(user_id),
+                await pool.documents("blacklist_users").update(
+                    {"id": int(user_id)},
+                    {"$set": {
+                        "reason": reason_text,
+                        "timestamp": now,
+                        "added_by": None,
+                        "expires_at": expires_at,
+                        "status": "active",
+                        "appeal_id": None,
+                        "appealable": 1 if appealable else 0,
+                    }},
                 )
                 existing.update({
                     "reason": reason_text,
@@ -581,10 +604,8 @@ class BlacklistManager:
         pool = self._pool()
         if pool is not None:
             try:
-                await pool.execute(
-                    "UPDATE blacklist_users SET reason = $1 WHERE id = $2",
-                    reason,
-                    int(user_id),
+                await pool.documents("blacklist_users").update(
+                    {"id": int(user_id)}, {"$set": {"reason": reason}}
                 )
             except Exception as e:
                 logging.error("blacklist_manager", f"Failed to update reason for user {user_id}: {e}")
