@@ -37,10 +37,21 @@ async def _save_support_panel_record(pool, guild_id: int, panel_key: str, channe
 
 async def _save_voice_master_settings(pool, guild_id: int, channel_id: int, category_id: int) -> None:
     """Upsert the support guild's voice-master channel configuration."""
-    await pool.execute(
-        "INSERT INTO voicemaster_settings (guild_id, join_channel_id, category_id, default_name, default_limit, default_bitrate) "
-        "VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (guild_id) DO UPDATE SET join_channel_id = $7, category_id = $8",
-        guild_id, channel_id, category_id, "{user}'s Channel", 0, 64000, channel_id, category_id,
+    store = pool.documents("voicemaster_settings")
+    if await store.read_one({"guild_id": int(guild_id)}) is None:
+        await store.write({
+            "guild_id": int(guild_id),
+            "join_channel_id": int(channel_id),
+            "category_id": int(category_id),
+            "default_name": "{user}'s Channel",
+            "default_limit": 0,
+            "default_bitrate": 64000,
+        })
+        return
+    # A rebuild only repoints the hub; the chat settings are left as they were.
+    await store.update(
+        {"guild_id": int(guild_id)},
+        {"$set": {"join_channel_id": int(channel_id), "category_id": int(category_id)}},
     )
 
 

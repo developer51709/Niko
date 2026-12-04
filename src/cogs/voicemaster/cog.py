@@ -538,19 +538,23 @@ class VoiceMaster(commands.Cog):
     async def configure_setup(self, guild: discord.Guild, join_channel: discord.VoiceChannel, category) -> None:
         """Save a hub channel (new or pre-existing) as this guild's VoiceMaster setup."""
         category_id = category.id if category else None
-        await self.bot.cxn.execute(
-            """
-            INSERT INTO voicemaster_settings
-                (guild_id, join_channel_id, category_id, default_name, default_limit, default_bitrate)
-            VALUES ($1, $2, $3, $4, $5, $6)
-            ON CONFLICT (guild_id)
-            DO UPDATE SET
-                join_channel_id = $7,
-                category_id     = $8
-            """,
-            guild.id, join_channel.id, category_id, "{user}'s Channel", 0, 64000,
-            join_channel.id, category_id
-        )
+        store = self.bot.cxn.documents("voicemaster_settings")
+        if await store.read_one({"guild_id": int(guild.id)}) is None:
+            await store.write({
+                "guild_id": int(guild.id),
+                "join_channel_id": int(join_channel.id),
+                "category_id": category_id,
+                "default_name": "{user}'s Channel",
+                "default_limit": 0,
+                "default_bitrate": 64000,
+            })
+        else:
+            # Re-running setup only repoints the hub; the defaults an admin chose
+            # are left alone.
+            await store.update(
+                {"guild_id": int(guild.id)},
+                {"$set": {"join_channel_id": int(join_channel.id), "category_id": category_id}},
+            )
         self._bust_cache(guild.id)
 
     async def is_channel_owner(self, user_id: int, channel_id: int) -> bool:
@@ -566,8 +570,8 @@ class VoiceMaster(commands.Cog):
         if guild_id in self._settings_cache:
             return self._settings_cache[guild_id]
         try:
-            settings = await self.bot.cxn.fetchrow(
-                "SELECT * FROM voicemaster_settings WHERE guild_id = $1", guild_id
+            settings = await self.bot.cxn.documents("voicemaster_settings").read_one(
+                {"guild_id": int(guild_id)}
             )
             self._settings_cache[guild_id] = settings
             asyncio.create_task(self._expire_cache(guild_id, delay=300))
@@ -812,7 +816,7 @@ class VoiceMaster(commands.Cog):
                         await cat.delete(reason="VoiceMaster reset")
 
             await self.bot.cxn.execute("DELETE FROM voicemaster_channels WHERE guild_id = $1", ctx.guild.id)
-            await self.bot.cxn.execute("DELETE FROM voicemaster_settings WHERE guild_id = $1", ctx.guild.id)
+            await self.bot.cxn.documents("voicemaster_settings").delete({"guild_id": int(ctx.guild.id)})
             self._bust_cache(ctx.guild.id)
 
             await success(ctx, f"{get_emoji('refresh')} {msg(ctx, 'reset_success')}")
@@ -831,9 +835,9 @@ class VoiceMaster(commands.Cog):
         ),
     ):
         try:
-            await self.bot.cxn.execute(
-                "UPDATE voicemaster_settings SET category_id = $1 WHERE guild_id = $2",
-                cat.id if cat else None, ctx.guild.id
+            await self.bot.cxn.documents("voicemaster_settings").update(
+                {"guild_id": int(ctx.guild.id)},
+                {"$set": {"category_id": cat.id if cat else None}},
             )
             self._bust_cache(ctx.guild.id)
             line = (
@@ -889,8 +893,8 @@ class VoiceMaster(commands.Cog):
             await fail(ctx, msg(ctx, "default_name_too_long"))
             return
         try:
-            await self.bot.cxn.execute(
-                "UPDATE voicemaster_settings SET default_name = $1 WHERE guild_id = $2", name, ctx.guild.id
+            await self.bot.cxn.documents("voicemaster_settings").update(
+                {"guild_id": int(ctx.guild.id)}, {"$set": {"default_name": name}}
             )
             self._bust_cache(ctx.guild.id)
             await success(
@@ -914,8 +918,8 @@ class VoiceMaster(commands.Cog):
             await fail(ctx, msg(ctx, "default_limit_invalid"))
             return
         try:
-            await self.bot.cxn.execute(
-                "UPDATE voicemaster_settings SET default_limit = $1 WHERE guild_id = $2", limit, ctx.guild.id
+            await self.bot.cxn.documents("voicemaster_settings").update(
+                {"guild_id": int(ctx.guild.id)}, {"$set": {"default_limit": limit}}
             )
             self._bust_cache(ctx.guild.id)
             value = msg(ctx, "no_limit") if limit == 0 else str(limit)
@@ -940,9 +944,8 @@ class VoiceMaster(commands.Cog):
             await fail(ctx, msg(ctx, "default_bitrate_invalid"))
             return
         try:
-            await self.bot.cxn.execute(
-                "UPDATE voicemaster_settings SET default_bitrate = $1 WHERE guild_id = $2",
-                bitrate * 1000, ctx.guild.id
+            await self.bot.cxn.documents("voicemaster_settings").update(
+                {"guild_id": int(ctx.guild.id)}, {"$set": {"default_bitrate": bitrate * 1000}}
             )
             self._bust_cache(ctx.guild.id)
             await success(
@@ -975,9 +978,9 @@ class VoiceMaster(commands.Cog):
             )
             return
         try:
-            await self.bot.cxn.execute(
-                "UPDATE voicemaster_settings SET default_region = $1 WHERE guild_id = $2",
-                region.lower() if region else None, ctx.guild.id
+            await self.bot.cxn.documents("voicemaster_settings").update(
+                {"guild_id": int(ctx.guild.id)},
+                {"$set": {"default_region": region.lower() if region else None}},
             )
             self._bust_cache(ctx.guild.id)
             value = region.title() if region else msg(ctx, "info_automatic")
