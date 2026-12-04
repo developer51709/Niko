@@ -41,9 +41,6 @@ class FakePool:
     def __init__(self, documents):
         self.collection_obj = Collection(documents)
 
-    def collection(self, name):
-        return self.collection_obj
-
     def documents(self, name):
         return MongoDocuments(name, self.collection_obj)
 

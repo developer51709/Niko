@@ -153,12 +153,8 @@ def api_data_removal_overview():
     try:
         targets = run_on_bot_loop(_owned_targets(bot, user_id), timeout=20)
         rows = run_on_bot_loop(
-            bot.cxn.fetch(
-                "SELECT request_id, scope, guild_id, guild_name, reason, status, "
-                "created_at, updated_at, review_note, completed_at, reviewed_by "
-                "FROM data_removal_requests WHERE user_id = $1 "
-                "ORDER BY created_at DESC",
-                user_id,
+            bot.cxn.documents("data_removal_requests").read(
+                {"user_id": user_id}, sort=[("created_at", -1)]
             ),
             timeout=10,
         )
@@ -227,11 +223,12 @@ def api_data_removal_submit():
 
     try:
         rows = run_on_bot_loop(
-            bot.cxn.fetch(
-                "SELECT request_id, scope, guild_id, status FROM data_removal_requests "
-                "WHERE user_id = $1 AND created_at > $2",
-                user_id,
-                time.time() - 86400,
+            bot.cxn.documents("data_removal_requests").read(
+                {
+                    "user_id": user_id,
+                    "created_at": {"$gt": time.time() - 86400},
+                },
+                projection={"request_id": True, "scope": True, "guild_id": True, "status": True},
             ),
             timeout=10,
         )
@@ -248,20 +245,17 @@ def api_data_removal_submit():
     request_id = uuid.uuid4().hex
     try:
         run_on_bot_loop(
-            bot.cxn.execute(
-                "INSERT INTO data_removal_requests "
-                "(request_id, user_id, scope, guild_id, guild_name, reason, status, "
-                "created_at, updated_at) "
-                "VALUES ($1, $2, $3, $4, $5, $6, 'pending', $7, $8)",
-                request_id,
-                user_id,
-                scope,
-                guild_id,
-                guild_name,
-                reason,
-                now,
-                now,
-            ),
+            bot.cxn.documents("data_removal_requests").write({
+                "request_id": request_id,
+                "user_id": user_id,
+                "scope": scope,
+                "guild_id": guild_id,
+                "guild_name": guild_name,
+                "reason": reason,
+                "status": "pending",
+                "created_at": now,
+                "updated_at": now,
+            }),
             timeout=10,
         )
     except Exception as exc:
@@ -295,24 +289,21 @@ def api_data_removal_withdraw(request_id: str):
     if user_id is None or bot is None:
         return jsonify({"error": "Data requests are unavailable while the bot is offline."}), 503
     try:
+        store = bot.cxn.documents("data_removal_requests")
         row = run_on_bot_loop(
-            bot.cxn.fetchrow(
-                "SELECT request_id FROM data_removal_requests "
-                "WHERE request_id = $1 AND user_id = $2 AND status = 'pending'",
-                request_id,
-                user_id,
-            ),
+            store.read_one({
+                "request_id": request_id,
+                "user_id": user_id,
+                "status": "pending",
+            }),
             timeout=10,
         )
         if row is None:
             return jsonify({"error": "That request is not pending."}), 404
         run_on_bot_loop(
-            bot.cxn.execute(
-                "UPDATE data_removal_requests SET status = 'withdrawn', updated_at = $1 "
-                "WHERE request_id = $2 AND user_id = $3",
-                time.time(),
-                request_id,
-                user_id,
+            store.update(
+                {"request_id": request_id, "user_id": user_id},
+                {"$set": {"status": "withdrawn", "updated_at": time.time()}},
             ),
             timeout=10,
         )
@@ -330,10 +321,8 @@ def api_staff_data_removal():
         return jsonify({"error": "The bot database is unavailable."}), 503
     try:
         rows = run_on_bot_loop(
-            bot.cxn.fetch(
-                "SELECT request_id, user_id, scope, guild_id, guild_name, reason, "
-                "status, created_at, updated_at, review_note, completed_at, reviewed_by, result "
-                "FROM data_removal_requests ORDER BY created_at DESC"
+            bot.cxn.documents("data_removal_requests").read(
+                sort=[("created_at", -1)]
             ),
             timeout=20,
         )
@@ -374,10 +363,8 @@ def api_staff_data_removal_review(request_id: str):
 
     try:
         row = run_on_bot_loop(
-            bot.cxn.fetchrow(
-                "SELECT request_id, user_id, scope, guild_id, guild_name, status "
-                "FROM data_removal_requests WHERE request_id = $1",
-                request_id,
+            bot.cxn.documents("data_removal_requests").read_one(
+                {"request_id": request_id}
             ),
             timeout=10,
         )
@@ -428,19 +415,18 @@ def api_staff_data_removal_review(request_id: str):
 
         try:
             run_on_bot_loop(
-                bot.cxn.execute(
-                "UPDATE data_removal_requests SET status = 'completed', "
-                "reviewed_by = $1, reviewed_at = $2, review_note = $3, "
-                "completed_at = $4, updated_at = $5, result = $6 "
-                "WHERE request_id = $7 AND status = 'pending'",
-                reviewer,
-                now,
-                note,
-                now,
-                now,
-                json.dumps(result),
-                request_id,
-            ),
+                bot.cxn.documents("data_removal_requests").update(
+                    {"request_id": request_id, "status": "pending"},
+                    {"$set": {
+                        "status": "completed",
+                        "reviewed_by": reviewer,
+                        "reviewed_at": now,
+                        "review_note": note,
+                        "completed_at": now,
+                        "updated_at": now,
+                        "result": json.dumps(result),
+                    }},
+                ),
                 timeout=10,
             )
         except Exception:
@@ -449,15 +435,15 @@ def api_staff_data_removal_review(request_id: str):
 
     try:
         run_on_bot_loop(
-            bot.cxn.execute(
-                "UPDATE data_removal_requests SET status = 'denied', reviewed_by = $1, "
-                "reviewed_at = $2, review_note = $3, updated_at = $4 "
-                "WHERE request_id = $5 AND status = 'pending'",
-                reviewer,
-                now,
-                note,
-                now,
-                request_id,
+            bot.cxn.documents("data_removal_requests").update(
+                {"request_id": request_id, "status": "pending"},
+                {"$set": {
+                    "status": "denied",
+                    "reviewed_by": reviewer,
+                    "reviewed_at": now,
+                    "review_note": note,
+                    "updated_at": now,
+                }},
             ),
             timeout=10,
         )

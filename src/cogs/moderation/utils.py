@@ -100,43 +100,31 @@ async def _load_all_moderation_configs() -> dict:
     if pool is None:
         return configs
     try:
-        if pool.db_type == "mongodb":
-            async for doc in pool.collection(_MOD_COLLECTION).find({}):
-                gid = doc.get("guild_id")
-                if gid is None:
-                    try:
-                        gid = int(str(doc.get("_id")))
-                    except (TypeError, ValueError):
-                        continue
-                raw = {k: v for k, v in doc.items() if k not in ("_id", "guild_id")}
-                # A config migrated from the SQLite table keeps its settings in
-                # a JSON blob under ``data``; saves since then wrote the keys
-                # flat. Read both, with the flat keys (the live config) winning,
-                # so a guild migrated months ago is not shown as defaults.
-                blob = raw.pop("data", None)
-                if isinstance(blob, str):
-                    try:
-                        blob = json.loads(blob)
-                    except Exception:
-                        blob = None
-                if isinstance(blob, dict):
-                    raw = {**blob, **raw}
-                if isinstance(raw, dict) and raw:
-                    # A guild can still have both documents (the duplicate the
-                    # repair script merges), so their keys are merged here too
-                    # instead of the last one read replacing the other.
-                    configs[str(gid)] = {**configs.get(str(gid), {}), **raw}
-        else:
-            rows = await pool.fetch("SELECT guild_id, data FROM moderation_config")
-            for row in rows:
+        for doc in await pool.documents(_MOD_COLLECTION).read():
+            gid = doc.get("guild_id")
+            if gid is None:
                 try:
-                    raw = row["data"]
-                    if isinstance(raw, str):
-                        raw = json.loads(raw)
-                    if isinstance(raw, dict) and raw:
-                        configs[str(row["guild_id"])] = raw
-                except Exception:
+                    gid = int(str(doc.get("_id")))
+                except (TypeError, ValueError):
                     continue
+            raw = {k: v for k, v in doc.items() if k not in ("_id", "guild_id")}
+            # A config migrated from the SQLite table keeps its settings in a
+            # JSON blob under ``data``; saves since then wrote the keys flat.
+            # Read both, with the flat keys (the live config) winning, so a
+            # guild migrated months ago is not shown as defaults.
+            blob = raw.pop("data", None)
+            if isinstance(blob, str):
+                try:
+                    blob = json.loads(blob)
+                except Exception:
+                    blob = None
+            if isinstance(blob, dict):
+                raw = {**blob, **raw}
+            if isinstance(raw, dict) and raw:
+                # A guild can still have both documents (the duplicate the
+                # repair script merges), so their keys are merged here too
+                # instead of the last one read replacing the other.
+                configs[str(gid)] = {**configs.get(str(gid), {}), **raw}
     except Exception as e:
         from utils import logging
         logging.warning("Moderation", f"Failed to load moderation configs: {e}")
@@ -148,19 +136,16 @@ async def _save_guild_moderation_config(guild_id: int, cfg: dict):
     pool = _pool()
     if pool is None:
         raise RuntimeError("Database pool is not available.")
-    payload = json.dumps(cfg)
+    store = pool.documents(_MOD_COLLECTION)
     if pool.db_type == "mongodb":
         # Through the document API, which replaces the guild's existing document
         # in place. Keying the write on ``str(guild_id)`` used to create a
         # second document beside the one the SQL layer keyed with an int.
-        await pool.documents(_MOD_COLLECTION).write(
-            {"guild_id": int(guild_id), **cfg}
-        )
+        await store.write({"guild_id": int(guild_id), **cfg})
     else:
-        await pool.execute(
-            "INSERT OR REPLACE INTO moderation_config (guild_id, data) VALUES ($1, $2)",
-            int(guild_id), payload,
-        )
+        # The SQLite table has one ``data`` blob column, so the settings go in
+        # it as text; the read path above merges the blob with flat keys.
+        await store.write({"guild_id": int(guild_id), "data": json.dumps(cfg)})
 
 DEFAULT_GUILD_CONFIG = {
     "automod": {

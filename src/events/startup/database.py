@@ -2176,10 +2176,10 @@ async def _migrate_moderation_config(bot):
                     guild_id = int(gid)
                 except (TypeError, ValueError):
                     continue
-                await bot.cxn.execute(
-                    "INSERT OR REPLACE INTO moderation_config (guild_id, data) VALUES ($1, $2)",
-                    guild_id, json.dumps(cfg),
-                )
+                await bot.cxn.documents("moderation_config").write({
+                    "guild_id": guild_id,
+                    "data": json.dumps(cfg),
+                })
                 migrated += 1
 
             os.rename(path, path + ".migrated")
