@@ -108,6 +108,94 @@ def test_applying_a_rekey_moves_the_document_under_its_case_id():
     ]
 
 
+MUSIC_KEY = {
+    "playlist_id": "1552111524573749258:playlist1",
+    "user_id": 1052690741874401360,
+}
+MUSIC_ID = "1552111524573749258:playlist1_1052690741874401360"
+
+
+def test_a_document_stored_under_the_wrong_id_is_rekeyed_to_its_key():
+    """A playlist editor saved before the collection declared its composite key."""
+    documents = [{**MUSIC_KEY, "_id": 1052690741874401360}]
+
+    plans = repair.plan_rekeys_to_key("music_shared_playlist_editors", documents)
+
+    assert len(plans) == 1
+    assert plans[0].old_id == 1052690741874401360
+    assert plans[0].new_id == MUSIC_ID
+    assert plans[0].document == MUSIC_KEY
+    assert plans[0].original == {**MUSIC_KEY, "_id": 1052690741874401360}
+
+
+def test_a_document_already_at_its_key_is_left_alone():
+    documents = [{**MUSIC_KEY, "_id": MUSIC_ID}]
+
+    assert repair.plan_rekeys_to_key("music_shared_playlist_editors", documents) == []
+
+
+def test_a_duplicate_group_is_merged_not_rekeyed():
+    """The merge writes the canonical id; re-keying too would insert over it."""
+    documents = [
+        {**MUSIC_KEY, "_id": 1052690741874401360},
+        {**MUSIC_KEY, "_id": MUSIC_ID},
+    ]
+
+    assert repair.plan_rekeys_to_key("music_shared_playlist_editors", documents) == []
+
+
+def test_the_music_collection_ends_up_addressable(monkeypatch, capsys, tmp_path):
+    collections = {
+        "music_shared_playlist_editors": SyncCollection(
+            {
+                # The duplicate pair: one under the user id, one under the key.
+                1052690741874401360: {**MUSIC_KEY, "_id": 1052690741874401360},
+                MUSIC_ID: {**MUSIC_KEY, "_id": MUSIC_ID},
+                # Two more editors stored under their user ids only.
+                7: {
+                    "_id": 7,
+                    "playlist_id": MUSIC_KEY["playlist_id"],
+                    "user_id": 7,
+                },
+                8: {
+                    "_id": 8,
+                    "playlist_id": MUSIC_KEY["playlist_id"],
+                    "user_id": 8,
+                },
+            }
+        )
+    }
+    monkeypatch.setitem(
+        sys.modules, "pymongo", type("FakePymongo", (), {"MongoClient": lambda *a, **k: Client(collections)})
+    )
+
+    assert (
+        repair.main(
+            [
+                "--url",
+                "mongodb://example",
+                "--database",
+                "discord_bot_music",
+                "--apply",
+                "--backup",
+                str(tmp_path / "music.json"),
+            ]
+        )
+        == 0
+    )
+
+    stored = collections["music_shared_playlist_editors"].documents
+    assert len(stored) == 3
+    assert set(stored) == {MUSIC_ID, f"{MUSIC_KEY['playlist_id']}_7", f"{MUSIC_KEY['playlist_id']}_8"}
+    # The merged document kept the fields each shape had.
+    assert stored[MUSIC_ID]["playlist_id"] == MUSIC_KEY["playlist_id"]
+    assert stored[MUSIC_ID]["user_id"] == MUSIC_KEY["user_id"]
+    # No insert landed on an existing _id.
+    assert collections["music_shared_playlist_editors"].writes.count(
+        ("replace_one", MUSIC_ID)
+    ) == 1
+
+
 def test_the_dry_run_never_writes(monkeypatch, capsys):
     collections = {
         "moderation_config": SyncCollection(

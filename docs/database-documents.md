@@ -130,6 +130,13 @@ python3 scripts/repair_documents.py --apply        # write, after the backup
   new document is written before the old one is removed, so an interrupted run
   duplicates a case for a moment instead of losing it. `--rekey` changes the
   collections this applies to (default `warns mutes`).
+- **documents stored under the wrong `_id`** carry their key columns but not
+  the `_id` those columns map to, so a keyed lookup misses them — for example a
+  `music_shared_playlist_editors` row written before that collection had a
+  declared key, keyed on its `user_id` instead of
+  `playlist_id_user_id`. They are re-keyed under the canonical `_id`; a
+  document that belongs to a duplicate group is left to the merge instead, so
+  the two passes cannot insert over each other.
 
 Two writers were also fixed so the audit stays clean afterwards:
 

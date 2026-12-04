@@ -13,6 +13,13 @@ Two shapes need a write, and nothing here writes unless ``--apply`` is given:
   because an older writer let MongoDB assign an ObjectId ``_id`` (old warn and
   mute rows).  It is given a fresh case id and re-keyed under it, so ``id``
   lookups reach it.  The new document is written before the old one is removed.
+* **an ``_id`` that does not match the key** — the document stores its key
+  columns, but the ``_id`` is not what they map to (a collaborative-playlist
+  editor saved before that collection had a declared key, keyed on its
+  ``user_id``).  A keyed lookup filters the canonical ``_id`` and misses it, so
+  it is re-keyed under the canonical id.  A document in a duplicate group is
+  skipped here: the merge above already writes it under the canonical ``_id``.
+  The new document is written before the old one is removed.
 
 With ``--apply`` every document that is about to change is dumped to a JSON
 backup first (BSON extended JSON when ``bson`` is installed), and the path is
@@ -129,6 +136,39 @@ def plan_merges(collection: str, documents: list[dict]) -> list[MergePlan]:
     return plans
 
 
+def plan_rekeys_to_key(collection: str, documents: list[dict]) -> list[RekeyPlan]:
+    """Plans for documents whose key is right but whose ``_id`` is not.
+
+    Only documents that answer one keyed lookup are included: a group of
+    duplicates is merged under the canonical ``_id`` instead, and re-keying one
+    of its members here would insert over the merged document.
+    """
+    counts: dict[str, int] = {}
+    for document in documents:
+        signature = _signature(collection, document)
+        if signature is not None:
+            counts[signature] = counts.get(signature, 0) + 1
+
+    plans: list[RekeyPlan] = []
+    for document in documents:
+        signature = _signature(collection, document)
+        if signature is None or counts[signature] > 1:
+            continue
+        canonical_id = document_id(collection, document)
+        if canonical_id is None or str(document.get("_id")) == str(canonical_id):
+            continue
+        plans.append(
+            RekeyPlan(
+                collection=collection,
+                old_id=document.get("_id"),
+                new_id=canonical_id,
+                document={key: value for key, value in document.items() if key != "_id"},
+                original=dict(document),
+            )
+        )
+    return plans
+
+
 def plan_rekeys(
     collection: str, documents: list[dict], new_id: Callable[[], Any]
 ) -> list[RekeyPlan]:
@@ -208,6 +248,18 @@ def collect_merges(database) -> list[MergePlan]:
     return plans
 
 
+def collect_key_rekeys(database) -> list[RekeyPlan]:
+    """Find documents stored under an ``_id`` their key columns do not map to."""
+    plans: list[RekeyPlan] = []
+    for name in sorted(
+        name
+        for name in database.list_collection_names()
+        if not name.startswith("system.") and PRIMARY_KEYS.get(name) is not None
+    ):
+        plans.extend(plan_rekeys_to_key(name, list(database[name].find({}))))
+    return plans
+
+
 def collect_rekeys(database, names) -> list[RekeyPlan]:
     """Find documents in ``names`` that lack their declared key."""
     plans: list[RekeyPlan] = []
@@ -254,7 +306,7 @@ def write_backup(path: Path, database: str, merges, rekeys) -> Path:
     return path
 
 
-def render(database: str, merges, rekeys) -> str:
+def render(database: str, merges, key_rekeys, missing_rekeys) -> str:
     lines = []
     for plan in merges:
         merged = ", ".join(sorted(plan.document)[:6])
@@ -262,14 +314,22 @@ def render(database: str, merges, rekeys) -> str:
             f"  {plan.collection}: merge into _id {plan.canonical_id!r}, "
             f"remove {plan.remove_ids} (fields: {merged}…)"
         )
-    for plan in rekeys:
+    for plan in key_rekeys:
+        lines.append(
+            f"  {plan.collection}: re-key _id {plan.old_id!r} → {plan.new_id!r} "
+            f"({len(plan.document)} fields kept)"
+        )
+    for plan in missing_rekeys:
         lines.append(
             f"  {plan.collection}: _id {plan.old_id!r} → id {plan.new_id} "
             f"({len(plan.document)} fields kept)"
         )
     if not lines:
         return f'{database}: nothing to repair'
-    header = f"{database}: {len(merges)} merge(s), {len(rekeys)} re-key(s)"
+    header = (
+        f"{database}: {len(merges)} merge(s), {len(key_rekeys)} key fix(es), "
+        f"{len(missing_rekeys)} re-key(s)"
+    )
     return "\n".join([header, *lines[:MAX_EXAMPLES * 20]])
 
 
@@ -291,7 +351,10 @@ def _parser() -> argparse.ArgumentParser:
         "--rekey",
         action="append",
         default=None,
-        help=f"collections to re-key (default: {' '.join(DEFAULT_REKEY)})",
+        help=(
+            "collections whose documents lack their key get a generated id "
+            f"(default: {' '.join(DEFAULT_REKEY)})"
+        ),
     )
     parser.add_argument("--apply", action="store_true", help="perform the writes")
     parser.add_argument(
@@ -331,9 +394,10 @@ def main(argv: list[str] | None = None) -> int:
         for name in databases:
             database = client[name]
             merges = collect_merges(database)
-            rekeys = collect_rekeys(database, rekey_names)
-            print(render(name, merges, rekeys))
-            if not (merges or rekeys):
+            key_rekeys = collect_key_rekeys(database)
+            missing_rekeys = collect_rekeys(database, rekey_names)
+            print(render(name, merges, key_rekeys, missing_rekeys))
+            if not (merges or key_rekeys or missing_rekeys):
                 continue
             if not args.apply:
                 print("  dry run — nothing written. Add --apply to perform this.")
@@ -342,12 +406,20 @@ def main(argv: list[str] | None = None) -> int:
                 args.backup
                 or f"data/repair-backups/{name}-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
             )
-            print(f"  backup: {write_backup(backup, name, merges, rekeys)}")
+            print(
+                "  backup: "
+                f"{write_backup(backup, name, merges, [*key_rekeys, *missing_rekeys])}"
+            )
+            # The merges go first: a key fix for a document that was part of a
+            # duplicate group would otherwise insert over the merged document.
             for plan in merges:
                 apply_merge(database[plan.collection], plan)
-            for plan in rekeys:
+            for plan in [*key_rekeys, *missing_rekeys]:
                 apply_rekey(database[plan.collection], plan)
-            print(f"  applied {len(merges)} merge(s), {len(rekeys)} re-key(s)")
+            print(
+                f"  applied {len(merges)} merge(s), {len(key_rekeys)} key fix(es), "
+                f"{len(missing_rekeys)} re-key(s)"
+            )
     finally:
         client.close()
     return 0
