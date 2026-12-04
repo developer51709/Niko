@@ -154,6 +154,10 @@ class ErrorReportDatabase:
     def is_ready(self) -> bool:
         return self.pool is not None
 
+    def _documents(self):
+        """The document API over this database's report collection."""
+        return self.pool.documents("error_reports")
+
     async def init(self, bot=None) -> None:
         if self.pool is not None:
             return
@@ -222,9 +226,7 @@ class ErrorReportDatabase:
         the read path still handles it.
         """
         try:
-            rows = await self.pool.fetch(
-                "SELECT code, report, created_at FROM error_reports"
-            )
+            rows = await self._documents().read()
         except Exception as error:
             logging.warning("ErrorReports", f"Could not inspect legacy rows: {error}")
             return
@@ -243,10 +245,9 @@ class ErrorReportDatabase:
                     code=str(row.get("code") or ""),
                     created_at=str(row.get("created_at") or ""),
                 )
-                await self.pool.execute(
-                    "UPDATE error_reports SET report = $1 WHERE code = $2",
-                    _encode_report(report),
-                    str(row.get("code")),
+                await self._documents().update(
+                    {"code": str(row.get("code"))},
+                    {"$set": {"report": _encode_report(report)}},
                 )
                 migrated += 1
             except Exception as error:
@@ -273,13 +274,13 @@ class ErrorReportDatabase:
                 report = normalise_error_report(
                     report_text, code=code, created_at=created_at
                 )
-                await self.pool.execute(
-                    "INSERT OR IGNORE INTO error_reports (code, report, created_at) "
-                    "VALUES ($1, $2, $3)",
-                    code,
-                    _encode_report(report),
-                    created_at,
-                )
+                store = self._documents()
+                if await store.read_one({"code": code}) is None:
+                    await store.write({
+                        "code": code,
+                        "report": _encode_report(report),
+                        "created_at": created_at,
+                    })
             except Exception as error:
                 logging.warning("ErrorReports", f"Could not import legacy report {code}: {error}")
 
@@ -295,32 +296,26 @@ class ErrorReportDatabase:
             raise RuntimeError("Error report database is unavailable")
 
         while True:
+            store = self._documents()
             code = "".join(secrets.choice(_CODE_ALPHABET) for _ in range(6))
-            existing = await self.pool.fetchrow(
-                "SELECT code FROM error_reports WHERE code = $1", code
-            )
-            if existing:
+            if await store.read_one({"code": code}) is not None:
                 continue
             payload = dict(report)
             payload["version"] = REPORT_VERSION
             payload["code"] = code
             payload["created_at"] = created_at
             body = _encode_report(payload)
-            await self.pool.execute(
-                "INSERT OR IGNORE INTO error_reports (code, report, created_at, incident_events) "
-                "VALUES ($1, $2, $3, $4)",
-                code,
-                body,
-                created_at,
-                _encode_events([{
+            await store.write({
+                "code": code,
+                "report": body,
+                "created_at": created_at,
+                "incident_events": _encode_events([{
                     "type": "created",
                     "at": created_at,
                     "status": DEFAULT_REPORT_STATUS,
                 }]),
-            )
-            saved = await self.pool.fetchrow(
-                "SELECT report FROM error_reports WHERE code = $1", code
-            )
+            })
+            saved = await store.read_one({"code": code})
             if saved and str(saved["report"]) == body:
                 _REPORT_CACHE[code] = payload
                 return code, payload
@@ -329,9 +324,7 @@ class ErrorReportDatabase:
         await self.ensure(bot)
         if self.pool is None:
             return _REPORT_CACHE.get(code)
-        row = await self.pool.fetchrow(
-            "SELECT report, created_at FROM error_reports WHERE code = $1", code
-        )
+        row = await self._documents().read_one({"code": code})
         if row:
             report = normalise_error_report(
                 row["report"],
@@ -348,10 +341,8 @@ class ErrorReportDatabase:
         reports = []
         bounded_limit = max(1, min(int(limit), 100))
         if self.pool is not None:
-            rows = await self.pool.fetch(
-                "SELECT code, report, created_at, status, status_by, status_by_name, status_at, "
-                "public_notice, severity, incident_events, maintenance_kind, maintenance_key "
-                f"FROM error_reports ORDER BY created_at DESC LIMIT {bounded_limit}"
+            rows = await self._documents().read(
+                sort=[("created_at", -1)], limit=bounded_limit
             )
             for row in rows:
                 reports.append(_report_item(row))
@@ -386,9 +377,8 @@ class ErrorReportDatabase:
         await self.ensure(bot)
         if self.pool is None:
             return None
-        existing = await self.pool.fetchrow(
-            "SELECT status, incident_events, created_at FROM error_reports WHERE code = $1", code
-        )
+        store = self._documents()
+        existing = await store.read_one({"code": code})
         if existing is None:
             return None
         events = _row_events(existing, code=code, created_at=str(existing.get("created_at") or ""))
@@ -403,21 +393,17 @@ class ErrorReportDatabase:
                 "by": str(staff_id) if staff_id is not None else None,
                 "by_name": staff_name,
             })
-        await self.pool.execute(
-            "UPDATE error_reports SET status = $1, status_by = $2, status_by_name = $3, "
-            "status_at = $4, incident_events = $5 WHERE code = $6",
-            normalized,
-            str(staff_id) if staff_id is not None else None,
-            staff_name,
-            at,
-            _encode_events(events),
-            code,
+        await store.update(
+            {"code": code},
+            {"$set": {
+                "status": normalized,
+                "status_by": str(staff_id) if staff_id is not None else None,
+                "status_by_name": staff_name,
+                "status_at": at,
+                "incident_events": _encode_events(events),
+            }},
         )
-        row = await self.pool.fetchrow(
-            "SELECT code, status, status_by, status_by_name, status_at "
-            "FROM error_reports WHERE code = $1",
-            code,
-        )
+        row = await store.read_one({"code": code})
         return {"code": str(row["code"]), **_status_fields(row)}
 
     async def set_public_incident(self, code: str, public_notice: bool, severity: str,
@@ -430,10 +416,8 @@ class ErrorReportDatabase:
         await self.ensure(bot)
         if self.pool is None:
             return None
-        existing = await self.pool.fetchrow(
-            "SELECT public_notice, severity, incident_events, created_at "
-            "FROM error_reports WHERE code = $1", code
-        )
+        store = self._documents()
+        existing = await store.read_one({"code": code})
         if existing is None:
             return None
         previous = bool(existing.get("public_notice"))
@@ -448,10 +432,13 @@ class ErrorReportDatabase:
                 "by": str(staff_id) if staff_id is not None else None,
                 "by_name": staff_name,
             })
-            await self.pool.execute(
-                "UPDATE error_reports SET public_notice = $1, severity = $2, incident_events = $3 "
-                "WHERE code = $4",
-                1 if public_notice else 0, normalized, _encode_events(events), code,
+            await store.update(
+                {"code": code},
+                {"$set": {
+                    "public_notice": 1 if public_notice else 0,
+                    "severity": normalized,
+                    "incident_events": _encode_events(events),
+                }},
             )
         elif previous_severity != normalized:
             events = _row_events(existing, code=code, created_at=str(existing.get("created_at") or ""))
@@ -462,9 +449,12 @@ class ErrorReportDatabase:
                 "by": str(staff_id) if staff_id is not None else None,
                 "by_name": staff_name,
             })
-            await self.pool.execute(
-                "UPDATE error_reports SET severity = $1, incident_events = $2 WHERE code = $3",
-                normalized, _encode_events(events), code,
+            await store.update(
+                {"code": code},
+                {"$set": {
+                    "severity": normalized,
+                    "incident_events": _encode_events(events),
+                }},
             )
         return await self.get_item(code, bot)
 
@@ -476,10 +466,8 @@ class ErrorReportDatabase:
         await self.ensure(bot)
         if self.pool is None:
             return None
-        existing = await self.pool.fetchrow(
-            "SELECT maintenance_kind, maintenance_key, incident_events, created_at "
-            "FROM error_reports WHERE code = $1", code
-        )
+        store = self._documents()
+        existing = await store.read_one({"code": code})
         if existing is None:
             return None
         events = _row_events(existing, code=code, created_at=str(existing.get("created_at") or ""))
@@ -494,13 +482,13 @@ class ErrorReportDatabase:
             "by": str(staff_id) if staff_id is not None else None,
             "by_name": staff_name,
         })
-        await self.pool.execute(
-            "UPDATE error_reports SET maintenance_kind = $1, maintenance_key = $2, "
-            "incident_events = $3 WHERE code = $4",
-            target_kind if enabled else None,
-            target_key if enabled else None,
-            _encode_events(events),
-            code,
+        await store.update(
+            {"code": code},
+            {"$set": {
+                "maintenance_kind": target_kind if enabled else None,
+                "maintenance_key": target_key if enabled else None,
+                "incident_events": _encode_events(events),
+            }},
         )
         return await self.get_item(code, bot)
 
@@ -525,11 +513,7 @@ class ErrorReportDatabase:
                 "maintenance_kind": None,
                 "maintenance_key": None,
             }
-        row = await self.pool.fetchrow(
-            "SELECT code, report, created_at, status, status_by, status_by_name, status_at, "
-            "public_notice, severity, incident_events, maintenance_kind, maintenance_key "
-            "FROM error_reports WHERE code = $1", code,
-        )
+        row = await self._documents().read_one({"code": code})
         return None if row is None else _report_item(row)
 
     async def delete(self, code: str, bot=None) -> bool:
@@ -537,12 +521,9 @@ class ErrorReportDatabase:
         await self.ensure(bot)
         if self.pool is None:
             return False
-        existing = await self.pool.fetchrow(
-            "SELECT code FROM error_reports WHERE code = $1", code
-        )
-        if existing is None:
+        deleted = await self._documents().delete({"code": code})
+        if not deleted:
             return False
-        await self.pool.execute("DELETE FROM error_reports WHERE code = $1", code)
         _REPORT_CACHE.pop(code, None)
         return True
 
@@ -675,10 +656,8 @@ async def list_public_incidents(bot=None, limit: int = 20) -> list[dict]:
         return []
     bounded = max(1, min(int(limit), 50))
     try:
-        rows = await pool.fetch(
-            "SELECT code, report, created_at, status, status_at, severity, incident_events, "
-            "maintenance_kind, maintenance_key FROM error_reports "
-            f"WHERE public_notice = 1 ORDER BY created_at DESC LIMIT {bounded}"
+        rows = await pool.documents("error_reports").read(
+            {"public_notice": 1}, sort=[("created_at", -1)], limit=bounded
         )
     except Exception as error:
         logging.warning("ErrorReports", f"Could not read public incidents: {error}")

@@ -11,6 +11,8 @@ are two different documents — which is exactly the duplicate the audit reports
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 
 def _matches(document: dict, filter_doc: dict | None) -> bool:
     for key, expected in (filter_doc or {}).items():
@@ -132,13 +134,17 @@ class _CollectionBase:
         for key, document in list(self.documents.items()):
             if _matches(document, filter_doc):
                 del self.documents[key]
-                return
+                return 1
+        return 0
 
     def _delete_many(self, filter_doc):
         self.writes.append(("delete_many", filter_doc))
+        deleted = 0
         for key, document in list(self.documents.items()):
             if _matches(document, filter_doc):
                 del self.documents[key]
+                deleted += 1
+        return deleted
 
 
 class Collection(_CollectionBase):
@@ -175,10 +181,10 @@ class Collection(_CollectionBase):
                 self.documents[document["_id"]] = document
 
     async def delete_one(self, filter_doc):
-        self._delete_one(filter_doc)
+        return SimpleNamespace(deleted_count=self._delete_one(filter_doc))
 
     async def delete_many(self, filter_doc):
-        self._delete_many(filter_doc)
+        return SimpleNamespace(deleted_count=self._delete_many(filter_doc))
 
     async def count_documents(self, filter_doc):
         return sum(
