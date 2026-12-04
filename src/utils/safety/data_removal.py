@@ -207,8 +207,8 @@ async def execute_account_deletion(pool, user_id: int) -> dict:
     # Suggestion votes are stored as a JSON map of user id to vote. Remove the
     # member's key so a removed account is not still visible in server content.
     try:
-        rows = await pool.fetch("SELECT message_id, voters FROM suggestions")
-        for row in rows:
+        store = pool.documents("suggestions")
+        for row in await store.read():
             raw = row.get("voters")
             if isinstance(raw, str):
                 try:
@@ -222,12 +222,9 @@ async def execute_account_deletion(pool, user_id: int) -> dict:
             if str(user_id) in voters:
                 voters.pop(str(user_id), None)
                 voters.pop(user_id, None)
-                await _run(
-                    pool,
-                    "UPDATE suggestions SET voters = $1 WHERE message_id = $2",
-                    json.dumps(voters),
-                    row["message_id"],
-                    errors=errors,
+                await store.update(
+                    {"message_id": row["message_id"]},
+                    {"$set": {"voters": voters}},
                 )
     except Exception as exc:
         if not _MISSING_TABLE.search(str(exc)):

@@ -29,6 +29,11 @@ CMDS = command_texts(__package__)
 
 MESSAGES = load_locales("cogs.social", "suggestions")
 
+#: One config document per guild, and one document per suggestion keyed on the
+#: card's message id.
+SUGGESTIONS_CONFIG = "suggestion_config"
+SUGGESTIONS = "suggestions"
+
 
 msg = make_flat_msg(MESSAGES)
 
@@ -125,14 +130,14 @@ class Suggestions(commands.Cog):
             return default
 
     async def _load_database(self):
-        rows = await self.bot.cxn.fetch("SELECT guild_id, channel_id, next_id FROM suggestion_config")
+        rows = await self.bot.cxn.documents(SUGGESTIONS_CONFIG).read()
         for row in rows:
             self.data["guilds"][str(row["guild_id"])] = {
                 "channel_id": row.get("channel_id"),
                 "next_id": row.get("next_id", 1),
                 "items": {},
             }
-        rows = await self.bot.cxn.fetch("SELECT * FROM suggestions")
+        rows = await self.bot.cxn.documents(SUGGESTIONS).read()
         for row in rows:
             guild = self.data["guilds"].setdefault(str(row["guild_id"]), {
                 "channel_id": None, "next_id": row.get("suggestion_id", 1) + 1, "items": {},
@@ -151,21 +156,27 @@ class Suggestions(commands.Cog):
         })
 
     async def _persist_config(self, gid: int, g: dict):
-        await self.bot.cxn.execute(
-            "INSERT OR REPLACE INTO suggestion_config (guild_id, channel_id, next_id) VALUES ($1, $2, $3)",
-            gid, g.get("channel_id"), g.get("next_id", 1),
-        )
+        await self.bot.cxn.documents(SUGGESTIONS_CONFIG).write({
+            "guild_id": int(gid),
+            "channel_id": g.get("channel_id"),
+            "next_id": g.get("next_id", 1),
+        })
 
     async def _persist_suggestion(self, gid: int, suggestion: dict):
-        await self.bot.cxn.execute(
-            "INSERT OR REPLACE INTO suggestions "
-            "(message_id, guild_id, suggestion_id, text, author_id, status, up, down, voters, channel_id, verdict, created_at) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-            suggestion["message_id"], gid, suggestion["id"], suggestion["text"],
-            suggestion["author_id"], suggestion.get("status", "open"), suggestion.get("up", 0),
-            suggestion.get("down", 0), suggestion.get("voters", {}), suggestion["channel_id"],
-            suggestion.get("verdict"), suggestion.get("created_at", 0),
-        )
+        await self.bot.cxn.documents(SUGGESTIONS).write({
+            "message_id": suggestion["message_id"],
+            "guild_id": int(gid),
+            "suggestion_id": suggestion["id"],
+            "text": suggestion["text"],
+            "author_id": suggestion["author_id"],
+            "status": suggestion.get("status", "open"),
+            "up": suggestion.get("up", 0),
+            "down": suggestion.get("down", 0),
+            "voters": suggestion.get("voters") or {},
+            "channel_id": suggestion["channel_id"],
+            "verdict": suggestion.get("verdict"),
+            "created_at": suggestion.get("created_at", 0),
+        })
 
     @commands.hybrid_group(
         name="suggest",

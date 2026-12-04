@@ -1807,29 +1807,42 @@ async def _migrate_suggestions_data(bot):
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
+        config_store = bot.cxn.documents("suggestion_config")
+        known_guilds = {doc.get("guild_id") for doc in await config_store.read()}
+        suggestion_store = bot.cxn.documents("suggestions")
+        known_messages = {doc.get("message_id") for doc in await suggestion_store.read()}
         for gid_text, guild_data in (data.get("guilds", {}) if isinstance(data, dict) else {}).items():
             try:
                 guild_id = int(gid_text)
             except (TypeError, ValueError):
                 continue
-            await bot.cxn.execute(
-                "INSERT OR IGNORE INTO suggestion_config (guild_id, channel_id, next_id) VALUES ($1, $2, $3)",
-                guild_id, guild_data.get("channel_id"), guild_data.get("next_id", 1),
-            )
+            # A guild that already has a config keeps it, as INSERT OR IGNORE did.
+            if guild_id not in known_guilds:
+                await config_store.write({
+                    "guild_id": guild_id,
+                    "channel_id": guild_data.get("channel_id"),
+                    "next_id": guild_data.get("next_id", 1),
+                })
+                known_guilds.add(guild_id)
             for suggestion in (guild_data.get("items", {}) or {}).values():
-                if not suggestion.get("message_id"):
+                message_id = suggestion.get("message_id")
+                if not message_id or message_id in known_messages:
                     continue
-                await bot.cxn.execute(
-                    "INSERT OR IGNORE INTO suggestions "
-                    "(message_id, guild_id, suggestion_id, text, author_id, status, up, down, voters, channel_id, verdict, created_at) "
-                    "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-                    suggestion["message_id"], guild_id, suggestion.get("id", 1),
-                    suggestion.get("text", ""), suggestion.get("author_id", 0),
-                    suggestion.get("status", "open"), suggestion.get("up", 0),
-                    suggestion.get("down", 0), suggestion.get("voters", {}),
-                    suggestion.get("channel_id", guild_data.get("channel_id") or 0),
-                    suggestion.get("verdict"), suggestion.get("created_at", 0),
-                )
+                await suggestion_store.write({
+                    "message_id": message_id,
+                    "guild_id": guild_id,
+                    "suggestion_id": suggestion.get("id", 1),
+                    "text": suggestion.get("text", ""),
+                    "author_id": suggestion.get("author_id", 0),
+                    "status": suggestion.get("status", "open"),
+                    "up": suggestion.get("up", 0),
+                    "down": suggestion.get("down", 0),
+                    "voters": suggestion.get("voters") or {},
+                    "channel_id": suggestion.get("channel_id", guild_data.get("channel_id") or 0),
+                    "verdict": suggestion.get("verdict"),
+                    "created_at": suggestion.get("created_at", 0),
+                })
+                known_messages.add(message_id)
         os.rename(path, path + ".migrated")
         logging.success("DB", "Migrated suggestions.json into the main database")
     except Exception as e:

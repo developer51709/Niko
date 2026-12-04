@@ -262,10 +262,12 @@ class StickyCog(commands.Cog, name="Sticky"):
                 )
                 or {}
             ).get("level_up_channel"),
-            await self.bot.cxn.fetchval(
-                "SELECT channel_id FROM suggestion_config WHERE guild_id = $1",
-                guild_id,
-            ),
+            (
+                await self.bot.cxn.documents("suggestion_config").read_one(
+                    {"guild_id": guild_id}
+                )
+                or {}
+            ).get("channel_id"),
         )
         return any(
             configured is not None and int(configured) == channel_id
