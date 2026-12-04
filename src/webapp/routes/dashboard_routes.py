@@ -109,14 +109,13 @@ def api_save_economy_privacy():
     pool = getattr(_discord_bot, "cxn", None) if _discord_bot is not None else None
     if pool is not None:
         async def save_preference():
-            # The pool renumbers every ``$n`` placeholder separately, so a
-            # value used twice in the statement must be bound twice
-            # (``excluded.col`` is a SQLite-only spelling the Mongo pool
-            # cannot evaluate, which is why the value is repeated here).
-            await pool.execute(
-                "INSERT INTO economy_users (user_id, leaderboard_private) VALUES ($1, $2) "
-                "ON CONFLICT(user_id) DO UPDATE SET leaderboard_private = $3",
-                int(user_id), int(value), int(value),
+            # Insert-or-update in one call: a member who has never used the bot
+            # gets a document with just their id and this preference, exactly
+            # as the old INSERT did.
+            await pool.documents("economy_users").update(
+                {"user_id": int(user_id)},
+                {"$set": {"leaderboard_private": int(value)}},
+                upsert=True,
             )
         try:
             run_on_bot_loop(save_preference())

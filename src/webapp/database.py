@@ -156,13 +156,16 @@ def get_runtime_economy_rows(guild_id: str | None = None) -> list[dict] | None:
     Economy profiles are global by user ID, so guild pages intersect them with
     the selected guild's cached Discord members before calculating totals.
     """
-    query = (
-        "SELECT user_id, balance, bank, level, job, daily_streak, "
-        "achievements, total_earned, leaderboard_private FROM economy_users"
+    columns = (
+        "user_id", "balance", "bank", "level", "job", "daily_streak",
+        "achievements", "total_earned", "leaderboard_private",
     )
+    query = "SELECT " + ", ".join(columns) + " FROM economy_users"
     if runtime._discord_bot is not None and hasattr(runtime._discord_bot, "cxn"):
         async def read_from_bot():
-            rows = await runtime._discord_bot.cxn.fetch(query)
+            rows = await runtime._discord_bot.cxn.documents("economy_users").read(
+                projection={column: 1 for column in columns}
+            )
             normalized = [_normalize_economy_row(row) for row in rows]
             if guild_id is None:
                 return normalized
@@ -211,13 +214,19 @@ def get_runtime_leaderboard_page(offset: int, limit: int) -> tuple[list[dict], i
     pool = getattr(runtime._discord_bot, "cxn", None) if runtime._discord_bot is not None else None
     if pool is not None:
         async def read_page():
-            page = await pool.fetch(
-                "SELECT user_id, balance, bank, leaderboard_private "
-                "FROM economy_users ORDER BY net_worth DESC, user_id ASC LIMIT $1 OFFSET $2",
-                limit, offset,
+            documents = pool.documents("economy_users")
+            page = await documents.read(
+                projection={
+                    "user_id": 1,
+                    "balance": 1,
+                    "bank": 1,
+                    "leaderboard_private": 1,
+                },
+                sort=[("net_worth", -1), ("user_id", 1)],
+                limit=limit,
+                skip=offset,
             )
-            count = await pool.fetchval("SELECT COUNT(*) FROM economy_users")
-            return page, int(count or 0)
+            return page, await documents.count()
         try:
             rows, total = runtime.run_on_bot_loop(read_page())
             return [_normalize_economy_row(row) for row in rows], total

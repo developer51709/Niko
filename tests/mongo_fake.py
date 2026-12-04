@@ -49,8 +49,16 @@ def _project(document: dict, projection: dict | None) -> dict:
 
 
 class Cursor:
-    def __init__(self, documents):
+    """Projects when documents are read, so a sort sees every stored field.
+
+    MongoDB sorts and pages the stored documents and only then applies the
+    projection; projecting first would make a sort on an unprojected field look
+    like every document had the same value.
+    """
+
+    def __init__(self, documents, projection=None):
         self._documents = list(documents)
+        self._projection = projection
 
     def sort(self, keys):
         for key, direction in reversed(list(keys)):
@@ -69,7 +77,9 @@ class Cursor:
         return self
 
     def __iter__(self):
-        return iter([dict(document) for document in self._documents])
+        return iter(
+            [_project(document, self._projection) for document in self._documents]
+        )
 
     def __aiter__(self):
         return self
@@ -77,10 +87,12 @@ class Cursor:
     async def __anext__(self):
         if not self._documents:
             raise StopAsyncIteration
-        return dict(self._documents.pop(0))
+        return _project(self._documents.pop(0), self._projection)
 
     async def to_list(self, length=None):
-        return [dict(document) for document in self._documents]
+        return [
+            _project(document, self._projection) for document in self._documents
+        ]
 
 
 class _CollectionBase:
@@ -91,10 +103,11 @@ class _CollectionBase:
     def _find(self, filter_doc=None, projection=None, batch_size=None):
         return Cursor(
             [
-                _project(document, projection)
+                dict(document)
                 for document in self.documents.values()
                 if _matches(document, filter_doc)
-            ]
+            ],
+            projection,
         )
 
     def _find_one(self, filter_doc=None, projection=None):

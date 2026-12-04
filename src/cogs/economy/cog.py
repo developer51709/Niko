@@ -270,9 +270,8 @@ class EconomyCog(
         this one, so the bot and the website agree.
         """
         try:
-            higher = await self.bot.cxn.fetchval(
-                "SELECT COUNT(*) FROM economy_users WHERE net_worth > ?",
-                int(net_worth),
+            higher = await self.bot.cxn.documents("economy_users").count(
+                {"net_worth": {"$gt": int(net_worth)}}
             )
         except Exception as e:
             log.error("Economy", f"Error computing net-worth rank: {e}")
@@ -487,7 +486,15 @@ class EconomyCog(
         changed = 0
         
         # Get all users from database
-        rows = await self.bot.cxn.fetch("SELECT user_id, bank, bank_tier, total_earned, last_interest_day FROM economy_users")
+        rows = await self.bot.cxn.documents("economy_users").read(
+            projection={
+                "user_id": 1,
+                "bank": 1,
+                "bank_tier": 1,
+                "total_earned": 1,
+                "last_interest_day": 1,
+            }
+        )
         
         for row in rows:
             user_id = row["user_id"]
@@ -497,9 +504,8 @@ class EconomyCog(
                 uid_int = int(user_id)
             except (TypeError, ValueError):
                 log.warning("Economy", f"Skipping malformed economy record with non-integer user_id: {user_id!r}")
-                await self.bot.cxn.execute(
-                    "DELETE FROM economy_users WHERE user_id = ?",
-                    user_id
+                await self.bot.cxn.documents("economy_users").delete(
+                    {"user_id": user_id}
                 )
                 continue
             
@@ -521,9 +527,8 @@ class EconomyCog(
             bank = int(row.get("bank", 0))
             
             if bank <= 0:
-                await self.bot.cxn.execute(
-                    "UPDATE economy_users SET last_interest_day = ? WHERE user_id = ?",
-                    today_utc, uid_int
+                await self.bot.cxn.documents("economy_users").update(
+                    {"user_id": uid_int}, {"$set": {"last_interest_day": today_utc}}
                 )
                 continue
             
@@ -531,18 +536,21 @@ class EconomyCog(
             interest  = int(principal * rate)
             
             if interest <= 0:
-                await self.bot.cxn.execute(
-                    "UPDATE economy_users SET last_interest_day = ? WHERE user_id = ?",
-                    today_utc, uid_int
+                await self.bot.cxn.documents("economy_users").update(
+                    {"user_id": uid_int}, {"$set": {"last_interest_day": today_utc}}
                 )
                 continue
             
             new_bank = bank + interest
             new_total_earned = int(row.get("total_earned", 0)) + interest
             
-            await self.bot.cxn.execute(
-                "UPDATE economy_users SET bank = ?, total_earned = ?, last_interest_day = ? WHERE user_id = ?",
-                new_bank, new_total_earned, today_utc, uid_int
+            await self.bot.cxn.documents("economy_users").update(
+                {"user_id": uid_int},
+                {"$set": {
+                    "bank": new_bank,
+                    "total_earned": new_total_earned,
+                    "last_interest_day": today_utc,
+                }},
             )
             
             # Update cache if user is in memory
@@ -572,7 +580,10 @@ class EconomyCog(
         total_tickets = 0
         
         # Get all users with lottery tickets from database
-        rows = await self.bot.cxn.fetch("SELECT user_id, lottery_tickets FROM economy_users WHERE lottery_tickets > 0")
+        rows = await self.bot.cxn.documents("economy_users").read(
+            {"lottery_tickets": {"$gt": 0}},
+            projection={"user_id": 1, "lottery_tickets": 1},
+        )
         
         for row in rows:
             uid = str(row["user_id"])
@@ -614,9 +625,8 @@ class EconomyCog(
 
         # Reset lottery tickets for all entrants
         for uid, _ in entrants:
-            await self.bot.cxn.execute(
-                "UPDATE economy_users SET lottery_tickets = 0 WHERE user_id = ?",
-                int(uid)
+            await self.bot.cxn.documents("economy_users").update(
+                {"user_id": int(uid)}, {"$set": {"lottery_tickets": 0}}
             )
             # Update cache if user is in memory
             if uid in self.economy_data:

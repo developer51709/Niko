@@ -225,10 +225,9 @@ class EconomyLeaderboardPrivacyTests(unittest.TestCase):
     def test_privacy_toggle_saves_through_the_bot_connection_pool(self):
         """The dashboard toggle must write through ``bot.cxn`` on either backend.
 
-        Both pools renumber every ``$n`` placeholder separately, so a statement
-        that binds one value for the ``ON CONFLICT`` clause fails on SQLite
-        (binding count) and on MongoDB (missing SET argument), which is what
-        users saw as "could not be saved".
+        It is one document upsert: a member who has never used the bot gets a
+        profile holding their id and this preference, and a second save updates
+        that same document instead of adding another.
         """
 
         class Result:
@@ -239,13 +238,24 @@ class EconomyLeaderboardPrivacyTests(unittest.TestCase):
             def __init__(self):
                 self.docs = {}
 
+            def _document_id(self, filter_dict):
+                """The id a keyed filter names, including the ``$in`` spelling."""
+                value = filter_dict.get("_id")
+                if isinstance(value, dict) and "$in" in value:
+                    for candidate in value["$in"]:
+                        if candidate in self.docs:
+                            return candidate
+                    return value["$in"][0]
+                return value
+
             async def update_one(self, filter_dict, update, upsert=False):
-                doc = self.docs.get(filter_dict["_id"])
+                key = self._document_id(filter_dict)
+                doc = self.docs.get(key)
                 if doc is None:
                     doc = dict(update.get("$setOnInsert", {}))
                     doc.update(update.get("$set", {}))
-                    self.docs[filter_dict["_id"]] = doc
-                    return Result(upserted_id=filter_dict["_id"])
+                    self.docs[key] = doc
+                    return Result(upserted_id=key)
                 doc.update(update.get("$set", {}))
                 return Result(upserted_id=None)
 

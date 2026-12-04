@@ -33,18 +33,18 @@ class CountingPool:
         self.counts: list[dict] = []
 
     def documents(self, name):
-        assert name == "levels"
+        assert name in ("levels", "economy_users"), name
         pool = self
 
         class _Documents:
             async def count(self, filter_doc=None, **_kwargs):
-                pool.counts.append(dict(filter_doc or {}))
+                pool.counts.append((name, dict(filter_doc or {})))
                 if pool.fail:
                     raise RuntimeError("database unavailable")
                 return pool.higher
 
             async def read(self, *_args, **_kwargs):  # pragma: no cover
-                raise AssertionError("rank card read the guild's level rows")
+                raise AssertionError("a rank card read the whole table")
 
         return _Documents()
 
@@ -77,10 +77,10 @@ def test_net_worth_rank_is_a_single_count():
     rank = asyncio.run(EconomyCog._net_rank(_economy(pool), 12_345))
 
     assert rank == 42
-    assert [kind for kind, _, _ in pool.queries] == ["fetchval"]
-    query, args = pool.queries[0][1:]
-    assert "COUNT(*)" in query and "net_worth >" in query
-    assert args == (12_345,)
+    assert pool.queries == []
+    assert pool.counts == [
+        ("economy_users", {"net_worth": {"$gt": 12_345}})
+    ]
 
 
 def test_net_worth_rank_failure_costs_the_card_its_rank_only():
@@ -96,13 +96,13 @@ def test_guild_level_rank_is_a_single_count():
 
     assert rank == 7
     assert pool.queries == []
-    assert pool.counts == [{
+    assert pool.counts == [("levels", {
         "guild_id": 99,
         "$or": [
             {"level": {"$gt": 12}},
             {"level": 12, "xp": {"$gt": 340}},
         ],
-    }]
+    })]
 
 
 def test_guild_level_rank_falls_back_to_first():

@@ -234,29 +234,40 @@ class VoteColumnPersistenceTests(unittest.TestCase):
         for field in VOTE_FIELDS:
             self.assertEqual(legacy[field], 0)
 
-    def test_save_writes_every_vote_column_with_a_matching_placeholder(self):
-        calls = []
+    def test_save_writes_every_vote_column_in_the_document(self):
+        written = []
 
         class FakePool:
-            async def execute(self, sql, *values):
-                calls.append((sql, values))
+            def documents(self, name):
+                self.name = name
 
+                class _Documents:
+                    async def write(_self, document, **_kwargs):
+                        written.append(document)
+                        return {"id": document.get("user_id"), "created": True}
+
+                return _Documents()
+
+        pool = FakePool()
         data = account(votes=7, vote_streak=4, best_vote_streak=8, last_vote=1_700_000_000)
-        asyncio.run(_save_user_to_db(SimpleNamespace(cxn=FakePool()), 42, data))
+        asyncio.run(_save_user_to_db(SimpleNamespace(cxn=pool), 42, data))
 
-        self.assertEqual(len(calls), 1)
-        sql, values = calls[0]
-        columns = [column.strip() for column in sql.split("(", 1)[1].split(")", 1)[0].split(",")]
-        self.assertEqual(columns[-5:-1], list(VOTE_FIELDS))
+        self.assertEqual(pool.name, "economy_users")
+        self.assertEqual(len(written), 1)
+        document = written[0]
+        self.assertEqual(
+            [document[field] for field in VOTE_FIELDS], [7, 4, 8, 1_700_000_000]
+        )
         # The referral counter the referral badges read is written by the same
-        # statement, so a referral survives the next economy command.
-        self.assertEqual(columns[-1], "referral_count")
-        # INSERT OR REPLACE rewrites the whole row, so a column added without a
-        # bound value silently drops or resets data.
-        self.assertEqual(sql.count("?"), len(columns))
-        self.assertEqual(len(values), len(columns))
-        self.assertEqual(values[-5:-1], (7, 4, 8, 1_700_000_000))
-        self.assertEqual(values[-1], data["referral_count"])
+        # save, so a referral survives the next economy command.
+        self.assertEqual(document["referral_count"], data["referral_count"])
+        # A write replaces the whole document, so a field missing here would be
+        # dropped on the next command.
+        for field in (
+            "inventory", "effects", "transactions", "achievements",
+            "season_progress", "net_worth", "leaderboard_private",
+        ):
+            self.assertIn(field, document)
 
 
 class DashboardPayloadTests(unittest.TestCase):
@@ -678,15 +689,21 @@ class SeasonalProgressTests(unittest.TestCase):
         """The baseline has to predate the action, or the first in-window spend
         of a cached account would be swallowed by its own baseline."""
 
+        row = {
+            "user_id": 42,
+            "balance": 100,
+            "total_spent": 7_000,
+            "achievements": "[]",
+            "season_progress": "{}",
+        }
+
         class FakePool:
-            async def fetchrow(self, sql, *values):
-                return {
-                    "user_id": 42,
-                    "balance": 100,
-                    "total_spent": 7_000,
-                    "achievements": "[]",
-                    "season_progress": "{}",
-                }
+            def documents(self, _name):
+                class _Documents:
+                    async def read_one(_self, _filter):
+                        return dict(row)
+
+                return _Documents()
 
         windows = mock.patch("cogs.economy.data.season_open_key", lambda meta, now=None: "2026-10-24")
         with windows:
@@ -744,22 +761,28 @@ class SeasonalProgressTests(unittest.TestCase):
 
         self.assertEqual(entries["spooky_spender"]["progress"]["current"], 4_000)
 
-    def test_saving_writes_the_season_baselines_and_still_binds_every_column(self):
-        calls = []
+    def test_saving_writes_the_season_baselines_in_the_document(self):
+        written = []
 
         class FakePool:
-            async def execute(self, sql, *values):
-                calls.append((sql, values))
+            def documents(self, _name):
+                class _Documents:
+                    async def write(_self, document, **_kwargs):
+                        written.append(document)
+                        return {"id": document.get("user_id"), "created": True}
 
-        data = account(season_progress={"spooky_spender": {"window": "2026-10-24", "value": 12_345}})
+                return _Documents()
+
+        baseline = {"spooky_spender": {"window": "2026-10-24", "value": 12_345}}
+        data = account(season_progress=baseline)
         asyncio.run(_save_user_to_db(SimpleNamespace(cxn=FakePool()), 42, data))
 
-        sql, values = calls[0]
-        self.assertIn("season_progress", sql)
-        self.assertIn(json.dumps({"spooky_spender": {"window": "2026-10-24", "value": 12_345}}), values)
-        columns = [column.strip() for column in sql.split("(", 1)[1].split(")", 1)[0].split(",")]
-        self.assertEqual(sql.count("?"), len(columns))
-        self.assertEqual(len(values), len(columns))
+        document = written[0]
+        # season_progress is not a declared JSON column, so it stays text; the
+        # declared ones are stored natively.
+        self.assertEqual(document["season_progress"], json.dumps(baseline))
+        self.assertIsInstance(document["inventory"], dict)
+        self.assertIsInstance(document["achievements"], list)
 
 
 class SeasonalPersistenceTests(unittest.TestCase):

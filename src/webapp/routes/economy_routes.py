@@ -51,6 +51,12 @@ _ACCOUNT_COLUMNS = (
     "lottery_tickets_bought, lottery_wins, referral_count"
 )
 
+#: The same columns as a document projection, so a document read returns the
+#: shape the SQL read did rather than the member's whole profile.
+_ACCOUNT_PROJECTION = {
+    column.strip(): 1 for column in _ACCOUNT_COLUMNS.split(",")
+}
+
 
 #: Friendly names for the ledger kinds the bot writes. Every casino result
 #: (``blackjack``/``slots``/``roulette``) has its own entry here: the card is
@@ -136,8 +142,8 @@ def _read_account(user_id: str) -> dict | None:
         pool = getattr(_discord_bot, "cxn", None)
         if pool is not None:
             async def read_row():
-                return await pool.fetchrow(
-                    f"SELECT {_ACCOUNT_COLUMNS} FROM economy_users WHERE user_id = ?", account_id
+                return await pool.documents("economy_users").read_one(
+                    {"user_id": account_id}, projection=_ACCOUNT_PROJECTION
                 )
             try:
                 row = run_on_bot_loop(read_row())
@@ -170,8 +176,8 @@ def _global_rank(net_worth: int) -> int | None:
         return None
 
     async def read_rank():
-        higher = await ledger.fetchval(
-            "SELECT COUNT(*) FROM economy_users WHERE net_worth > ?", int(net_worth)
+        higher = await ledger.documents("economy_users").count(
+            {"net_worth": {"$gt": int(net_worth)}}
         )
         return int(higher or 0) + 1
 
@@ -186,7 +192,7 @@ def _account_count() -> int | None:
     if ledger is None:
         return None
     try:
-        return int(run_on_bot_loop(ledger.fetchval("SELECT COUNT(*) FROM economy_users")) or 0)
+        return int(run_on_bot_loop(ledger.documents("economy_users").count()) or 0)
     except Exception:
         return None
 
@@ -227,12 +233,16 @@ def _lottery_state() -> dict:
     if _discord_bot is not None:
         async def read_state():
             state = dict(await _get_lottery_from_db(_discord_bot))
-            row = await _discord_bot.cxn.fetchrow(
-                "SELECT COUNT(*) AS participants, COALESCE(SUM(lottery_tickets), 0) AS tickets "
-                "FROM economy_users WHERE lottery_tickets > 0"
+            # Only members holding a ticket are read: the count is the number
+            # of entrants, the sum their tickets, as the old aggregate did.
+            holders = await _discord_bot.cxn.documents("economy_users").read(
+                {"lottery_tickets": {"$gt": 0}},
+                projection={"lottery_tickets": 1},
             )
-            state["participants"] = _as_int(row.get("participants")) if row else 0
-            state["tickets"] = _as_int(row.get("tickets")) if row else 0
+            state["participants"] = len(holders)
+            state["tickets"] = sum(
+                _as_int(holder.get("lottery_tickets")) for holder in holders
+            )
             return state
 
         try:

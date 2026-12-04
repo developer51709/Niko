@@ -850,7 +850,12 @@ def _save_lottery(state: dict) -> None:
         log.error("Economy", f"Could not save lottery state: {exc}")
 
 
-# ── Database helpers ────────────────────────────────────────────────────────
+#: The stores: one document per account, and the single lottery row.
+USERS = "economy_users"
+LOTTERY = "economy_lottery"
+
+
+# ── Database helpers ────────
 async def _get_user_from_db(bot, user_id: int) -> dict | None:
     """Get user economy data from database."""
     # Guard against non-integer user IDs (prevents fake record lookups)
@@ -859,10 +864,7 @@ async def _get_user_from_db(bot, user_id: int) -> dict | None:
     except (TypeError, ValueError):
         return None
     try:
-        row = await bot.cxn.fetchrow(
-            "SELECT * FROM economy_users WHERE user_id = ?",
-            user_id
-        )
+        row = await bot.cxn.documents(USERS).read_one({"user_id": user_id})
         if row:
             data = dict(row)
             # Deserialize JSON fields (handle both string and already-deserialized forms)
@@ -903,78 +905,64 @@ async def _save_user_to_db(bot, user_id: int, data: dict) -> None:
         _migrate_user(data)
         
         # Serialize complex fields
-        inventory_json = json.dumps(data.get("inventory", {}))
-        effects_json = json.dumps(data.get("effects", {}))
-        transactions_json = json.dumps(data.get("transactions", []))
-        achievements_json = json.dumps(data.get("achievements", []))
         season_progress_json = json.dumps(data.get("season_progress", {}))
-        
+
         # Calculate net worth
         net_worth = int(data.get("balance", 0)) + int(data.get("bank", 0))
-        
-        # The value list and the placeholders are built together: INSERT OR
-        # REPLACE rewrites the whole row, so a column added to one side and not
-        # the other would silently reset that field on the next command.
-        values = [
-            user_id,
-            data.get("balance", 100),
-            data.get("bank", 0),
-            net_worth,
-            int(bool(data.get("leaderboard_private", False))),
-            data.get("total_earned", 100),
-            data.get("total_spent", 0),
-            data.get("xp", 0),
-            data.get("level", 0),
-            data.get("job", "barista"),
-            data.get("times_worked", 0),
-            data.get("bank_tier", 0),
-            data.get("last_interest", 0),
-            data.get("last_interest_day"),
-            data.get("daily_streak", 0),
-            data.get("last_daily", 0),
-            data.get("last_work", 0),
-            data.get("last_crime", 0),
-            data.get("last_rob", 0),
-            data.get("last_heist", 0),
-            data.get("last_slots", 0),
-            data.get("last_blackjack", 0),
-            data.get("last_roulette", 0),
-            data.get("last_casino", 0),
-            data.get("last_gamble", 0),
-            data.get("last_bet", 0),
-            data.get("last_race", 0),
-            data.get("last_fight", 0),
-            data.get("last_duel", 0),
-            inventory_json,
-            effects_json,
-            data.get("lottery_tickets", 0),
-            int(data.get("lottery_tickets_bought", 0)),
-            int(data.get("lottery_wins", 0)),
-            transactions_json,
-            achievements_json,
-            season_progress_json,
+
+        # A write replaces the whole document, so every column is listed here:
+        # a field added to the loader and not to the save would be dropped on
+        # the next command. ``inventory``, ``effects``, ``transactions`` and
+        # ``achievements`` are declared JSON columns, so the API stores them
+        # natively (and still parses the text the SQL layer left behind);
+        # ``season_progress`` is not declared, so it stays JSON text.
+        await bot.cxn.documents(USERS).write({
+            "user_id": user_id,
+            "balance": data.get("balance", 100),
+            "bank": data.get("bank", 0),
+            "net_worth": net_worth,
+            "leaderboard_private": int(bool(data.get("leaderboard_private", False))),
+            "total_earned": data.get("total_earned", 100),
+            "total_spent": data.get("total_spent", 0),
+            "xp": data.get("xp", 0),
+            "level": data.get("level", 0),
+            "job": data.get("job", "barista"),
+            "times_worked": data.get("times_worked", 0),
+            "bank_tier": data.get("bank_tier", 0),
+            "last_interest": data.get("last_interest", 0),
+            "last_interest_day": data.get("last_interest_day"),
+            "daily_streak": data.get("daily_streak", 0),
+            "last_daily": data.get("last_daily", 0),
+            "last_work": data.get("last_work", 0),
+            "last_crime": data.get("last_crime", 0),
+            "last_rob": data.get("last_rob", 0),
+            "last_heist": data.get("last_heist", 0),
+            "last_slots": data.get("last_slots", 0),
+            "last_blackjack": data.get("last_blackjack", 0),
+            "last_roulette": data.get("last_roulette", 0),
+            "last_casino": data.get("last_casino", 0),
+            "last_gamble": data.get("last_gamble", 0),
+            "last_bet": data.get("last_bet", 0),
+            "last_race": data.get("last_race", 0),
+            "last_fight": data.get("last_fight", 0),
+            "last_duel": data.get("last_duel", 0),
+            "inventory": data.get("inventory", {}),
+            "effects": data.get("effects", {}),
+            "lottery_tickets": data.get("lottery_tickets", 0),
+            "lottery_tickets_bought": int(data.get("lottery_tickets_bought", 0)),
+            "lottery_wins": int(data.get("lottery_wins", 0)),
+            "transactions": data.get("transactions", []),
+            "achievements": data.get("achievements", []),
+            "season_progress": season_progress_json,
             # Vote state is written on every save, so it must be listed here:
-            # an omitted column would silently reset the streak on the next
+            # an omitted field would silently reset the streak on the next
             # economy command.
-            int(data.get("votes", 0)),
-            int(data.get("vote_streak", 0)),
-            int(data.get("best_vote_streak", 0)),
-            int(data.get("last_vote", 0)),
-            int(data.get("referral_count", 0)),
-        ]
-        await bot.cxn.execute(f"""
-            INSERT OR REPLACE INTO economy_users (
-                user_id, balance, bank, net_worth, leaderboard_private, total_earned, total_spent,
-                xp, level, job, times_worked, bank_tier, last_interest,
-                last_interest_day, daily_streak, last_daily, last_work,
-                last_crime, last_rob, last_heist, last_slots, last_blackjack,
-                last_roulette, last_casino, last_gamble, last_bet, last_race,
-                last_fight, last_duel, inventory, effects, lottery_tickets,
-                lottery_tickets_bought, lottery_wins,
-                transactions, achievements, season_progress, votes, vote_streak,
-                best_vote_streak, last_vote, referral_count
-            ) VALUES ({', '.join(['?'] * len(values))})
-        """, *values)
+            "votes": int(data.get("votes", 0)),
+            "vote_streak": int(data.get("vote_streak", 0)),
+            "best_vote_streak": int(data.get("best_vote_streak", 0)),
+            "last_vote": int(data.get("last_vote", 0)),
+            "referral_count": int(data.get("referral_count", 0)),
+        })
     except Exception as e:
         log.error("Economy", f"Could not save user {user_id} to database: {e}")
 
@@ -982,9 +970,7 @@ async def _save_user_to_db(bot, user_id: int, data: dict) -> None:
 async def _get_lottery_from_db(bot) -> dict:
     """Get lottery state from database."""
     try:
-        row = await bot.cxn.fetchrow(
-            "SELECT * FROM economy_lottery WHERE id = 1"
-        )
+        row = await bot.cxn.documents(LOTTERY).read_one({"id": 1})
         if row:
             # In MongoDB mode, row values are already their native types
             return {
@@ -1001,16 +987,15 @@ async def _get_lottery_from_db(bot) -> dict:
 async def _save_lottery_to_db(bot, state: dict) -> None:
     """Save lottery state to database."""
     try:
-        await bot.cxn.execute("""
-            UPDATE economy_lottery
-            SET pot = ?, next_draw = ?, last_winner = ?, last_pot = ?
-            WHERE id = 1
-        """,
-            state.get("pot", LOTTERY_BASE_POT),
-            state.get("next_draw", int(time.time()) + LOTTERY_DRAW_INTERVAL),
-            state.get("last_winner"),
-            state.get("last_pot", 0)
-        )
+        # A full write of the singleton row, so a draw still saves when the
+        # startup default row has not been created yet.
+        await bot.cxn.documents(LOTTERY).write({
+            "id": 1,
+            "pot": state.get("pot", LOTTERY_BASE_POT),
+            "next_draw": state.get("next_draw", int(time.time()) + LOTTERY_DRAW_INTERVAL),
+            "last_winner": state.get("last_winner"),
+            "last_pot": state.get("last_pot", 0),
+        })
     except Exception as e:
         log.error("Economy", f"Could not save lottery to database: {e}")
 

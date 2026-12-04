@@ -976,10 +976,15 @@ async def _create_tables(bot):
     """)
 
     # Insert default lottery state if not exists
-    await bot.cxn.execute("""
-        INSERT OR IGNORE INTO economy_lottery (id, pot, next_draw, last_winner, last_pot)
-        VALUES (1, 1000, ?, NULL, 0)
-    """, int(time.time()) + 604800)  # 7 days from now
+    lottery = bot.cxn.documents("economy_lottery")
+    if await lottery.read_one({"id": 1}) is None:
+        await lottery.write({
+            "id": 1,
+            "pot": 1000,
+            "next_draw": int(time.time()) + 604800,  # 7 days from now
+            "last_winner": None,
+            "last_pot": 0,
+        })
 
     # Existing SQLite installations need the privacy preference column too.
     try:
@@ -1959,67 +1964,49 @@ async def _migrate_economy_data(bot):
                 user_id = int(filename[:-5])
                 
                 # Check if user already exists in database
-                existing = await bot.cxn.fetchrow(
-                    "SELECT user_id FROM economy_users WHERE user_id = ?",
-                    user_id
-                )
-                
-                if existing:
+                users = bot.cxn.documents("economy_users")
+                if await users.read_one({"user_id": user_id}) is not None:
                     continue  # Skip if already migrated
-                
-                # Serialize complex fields
-                inventory_json = json.dumps(data.get("inventory", {}))
-                effects_json = json.dumps(data.get("effects", {}))
-                transactions_json = json.dumps(data.get("transactions", []))
-                achievements_json = json.dumps(data.get("achievements", []))
-                
-                await bot.cxn.execute("""
-                    INSERT INTO economy_users (
-                        user_id, balance, bank, net_worth, leaderboard_private, total_earned, total_spent,
-                        xp, level, job, times_worked, bank_tier, last_interest,
-                        last_interest_day, daily_streak, last_daily, last_work,
-                        last_crime, last_rob, last_heist, last_slots, last_blackjack,
-                        last_roulette, last_casino, last_gamble, last_bet, last_race,
-                        last_fight, last_duel, inventory, effects, lottery_tickets,
-                        transactions, achievements
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                    user_id,
-                    data.get("balance", 100),
-                    data.get("bank", 0),
-                    data.get("net_worth", 100),
-                    int(bool(data.get("leaderboard_private", False))),
-                    data.get("total_earned", 100),
-                    data.get("total_spent", 0),
-                    data.get("xp", 0),
-                    data.get("level", 0),
-                    data.get("job", "barista"),
-                    data.get("times_worked", 0),
-                    data.get("bank_tier", 0),
-                    data.get("last_interest", 0),
-                    data.get("last_interest_day"),
-                    data.get("daily_streak", 0),
-                    data.get("last_daily", 0),
-                    data.get("last_work", 0),
-                    data.get("last_crime", 0),
-                    data.get("last_rob", 0),
-                    data.get("last_heist", 0),
-                    data.get("last_slots", 0),
-                    data.get("last_blackjack", 0),
-                    data.get("last_roulette", 0),
-                    data.get("last_casino", 0),
-                    data.get("last_gamble", 0),
-                    data.get("last_bet", 0),
-                    data.get("last_race", 0),
-                    data.get("last_fight", 0),
-                    data.get("last_duel", 0),
-                    inventory_json,
-                    effects_json,
-                    data.get("lottery_tickets", 0),
-                    transactions_json,
-                    achievements_json
-                )
-                
+
+                # The four complex fields are declared JSON columns, so the
+                # document API stores them natively on either backend.
+                await users.write({
+                    "user_id": user_id,
+                    "balance": data.get("balance", 100),
+                    "bank": data.get("bank", 0),
+                    "net_worth": data.get("net_worth", 100),
+                    "leaderboard_private": int(bool(data.get("leaderboard_private", False))),
+                    "total_earned": data.get("total_earned", 100),
+                    "total_spent": data.get("total_spent", 0),
+                    "xp": data.get("xp", 0),
+                    "level": data.get("level", 0),
+                    "job": data.get("job", "barista"),
+                    "times_worked": data.get("times_worked", 0),
+                    "bank_tier": data.get("bank_tier", 0),
+                    "last_interest": data.get("last_interest", 0),
+                    "last_interest_day": data.get("last_interest_day"),
+                    "daily_streak": data.get("daily_streak", 0),
+                    "last_daily": data.get("last_daily", 0),
+                    "last_work": data.get("last_work", 0),
+                    "last_crime": data.get("last_crime", 0),
+                    "last_rob": data.get("last_rob", 0),
+                    "last_heist": data.get("last_heist", 0),
+                    "last_slots": data.get("last_slots", 0),
+                    "last_blackjack": data.get("last_blackjack", 0),
+                    "last_roulette": data.get("last_roulette", 0),
+                    "last_casino": data.get("last_casino", 0),
+                    "last_gamble": data.get("last_gamble", 0),
+                    "last_bet": data.get("last_bet", 0),
+                    "last_race": data.get("last_race", 0),
+                    "last_fight": data.get("last_fight", 0),
+                    "last_duel": data.get("last_duel", 0),
+                    "inventory": data.get("inventory", {}),
+                    "effects": data.get("effects", {}),
+                    "lottery_tickets": data.get("lottery_tickets", 0),
+                    "transactions": data.get("transactions", []),
+                    "achievements": data.get("achievements", []),
+                })
+
                 migrated_count += 1
                 
             except Exception as e:
@@ -2031,15 +2018,14 @@ async def _migrate_economy_data(bot):
                 with open(lottery_file, "r") as f:
                     lottery_data = json.load(f)
                 
-                await bot.cxn.execute("""
-                    UPDATE economy_lottery
-                    SET pot = ?, next_draw = ?, last_winner = ?, last_pot = ?
-                    WHERE id = 1
-                """,
-                    lottery_data.get("pot", 1000),
-                    lottery_data.get("next_draw", int(time.time()) + 604800),
-                    lottery_data.get("last_winner"),
-                    lottery_data.get("last_pot", 0)
+                await bot.cxn.documents("economy_lottery").update(
+                    {"id": 1},
+                    {"$set": {
+                        "pot": lottery_data.get("pot", 1000),
+                        "next_draw": lottery_data.get("next_draw", int(time.time()) + 604800),
+                        "last_winner": lottery_data.get("last_winner"),
+                        "last_pot": lottery_data.get("last_pot", 0),
+                    }},
                 )
                 
                 logging.info("DB", "Migrated lottery state from JSON to database")
