@@ -117,14 +117,13 @@ async def _configure_support_systems(bot, guild, roles, channels):
         onboarding.role_menus = configured
 
     await update_config(guild.id, onboarding)
-    from utils.onboarding.config import _pool
+    from utils.onboarding.config import COLLECTION, _pool
     onboarding_pool = _pool()
     if onboarding_pool is None:
         raise RuntimeError("The database is unavailable; onboarding settings could not be saved.")
-    if onboarding_pool.db_type != "mongodb":
-        saved_config = await onboarding_pool.fetchrow("SELECT guild_id FROM onboarding WHERE guild_id = $1", guild.id)
-    else:
-        saved_config = await onboarding_pool.collection("onboarding").find_one({"_id": str(guild.id)})
+    saved_config = await onboarding_pool.documents(COLLECTION).read_one(
+        {"guild_id": guild.id}
+    )
     if not saved_config:
         raise RuntimeError("Onboarding settings could not be saved to the database.")
 

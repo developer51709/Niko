@@ -1,5 +1,6 @@
 import asyncio
 import dataclasses
+import json
 import re
 import secrets
 from dataclasses import dataclass, fields
@@ -156,26 +157,54 @@ _INT_FIELDS = {
 _COLOR_FIELDS = ("welcome_color", "goodbye_color")
 
 
-def _to_doc(guild_id: int, cfg: OnboardingConfig) -> dict:
-    doc = {"_id": str(guild_id), "guild_id": int(guild_id)}
+def _config_doc(cfg: OnboardingConfig) -> dict:
+    """The config's own fields, in the form they are stored in."""
+    data = {}
     for f in fields(cfg):
         value = getattr(cfg, f.name)
         if f.name == "role_menus" and isinstance(value, dict):
-            doc[f.name] = {str(k): v for k, v in value.items()}
+            data[f.name] = {str(k): v for k, v in value.items()}
         elif f.name in ("autorole_ids", "bot_autorole_ids", "captcha_add_role_ids", "captcha_remove_role_ids"):
-            doc[f.name] = [int(r) for r in (value or [])]
+            data[f.name] = [int(r) for r in (value or [])]
         elif f.name in _INT_FIELDS and value is not None:
-            doc[f.name] = int(value)
+            data[f.name] = int(value)
         elif value is not None:
-            doc[f.name] = value
+            data[f.name] = value
         else:
-            doc[f.name] = None
-    return doc
+            data[f.name] = None
+    return data
+
+
+def _to_doc(guild_id: int, cfg: OnboardingConfig) -> dict:
+    """The stored document: one per guild, with the fields inside ``data``.
+
+    A nested payload is the shape SQLite's single ``data`` column needs, so
+    both backends keep the same document; flat documents written by the old
+    Mongo path still load.
+    """
+    return {
+        "_id": str(int(guild_id)),
+        "guild_id": int(guild_id),
+        "data": _config_doc(cfg),
+    }
 
 
 def _from_doc(doc: dict) -> OnboardingConfig:
     known = {k: v for k, v in doc.items() if k in _KNOWN_FIELDS}
     return OnboardingConfig(**known)
+
+
+def _from_stored(document: dict) -> OnboardingConfig:
+    """A stored document in config form, nested ``data`` or a legacy flat one."""
+    data = document.get("data")
+    if isinstance(data, str):
+        try:
+            data = json.loads(data)
+        except (TypeError, ValueError):
+            data = None
+    if isinstance(data, dict):
+        return _from_doc(data)
+    return _from_doc(document)
 
 
 def _pool():
@@ -189,26 +218,10 @@ async def load_config(guild_id: int) -> OnboardingConfig:
     pool = _pool()
     if pool is None:
         return OnboardingConfig()
-    if pool.db_type == "mongodb":
-        doc = await pool.collection(COLLECTION).find_one({"_id": str(guild_id)})
-        if not doc:
-            return OnboardingConfig()
-        cfg = _from_doc(doc)
-    else:
-        row = await pool.fetchrow(
-            "SELECT data FROM onboarding WHERE guild_id = $1", int(guild_id)
-        )
-        if not row:
-            return OnboardingConfig()
-        try:
-            doc = row["data"]
-            if isinstance(doc, str):
-                import json as _json
-                doc = _json.loads(doc)
-        except Exception:
-            return OnboardingConfig()
-        cfg = _from_doc(doc)
-    return _normalize(cfg)
+    document = await pool.documents(COLLECTION).read_one({"guild_id": int(guild_id)})
+    if not document:
+        return OnboardingConfig()
+    return _normalize(_from_stored(document))
 
 
 def _normalize(cfg: OnboardingConfig) -> OnboardingConfig:
@@ -249,17 +262,7 @@ async def save_config(guild_id: int, cfg: OnboardingConfig):
     pool = _pool()
     if pool is None:
         return
-    if pool.db_type == "mongodb":
-        await pool.collection(COLLECTION).replace_one(
-            {"_id": str(guild_id)}, _to_doc(int(guild_id), cfg), upsert=True
-        )
-    else:
-        import json as _json
-        data = _json.dumps(dataclasses.asdict(cfg))
-        await pool.execute(
-            "INSERT OR REPLACE INTO onboarding (guild_id, data) VALUES ($1, $2)",
-            int(guild_id), data,
-        )
+    await pool.documents(COLLECTION).write(_to_doc(int(guild_id), cfg))
 
 
 async def load_all_configs() -> list[tuple[int, OnboardingConfig]]:
@@ -268,26 +271,14 @@ async def load_all_configs() -> list[tuple[int, OnboardingConfig]]:
     results: list[tuple[int, OnboardingConfig]] = []
     if pool is None:
         return results
-    if pool.db_type == "mongodb":
-        async for doc in pool.collection(COLLECTION).find({}):
-            gid = doc.get("guild_id")
-            if gid is None:
-                try:
-                    gid = int(str(doc.get("_id")))
-                except (TypeError, ValueError):
-                    continue
-            results.append((int(gid), _from_doc(doc)))
-    else:
-        rows = await pool.fetch("SELECT guild_id, data FROM onboarding")
-        import json as _json
-        for row in rows:
+    for document in await pool.documents(COLLECTION).read():
+        gid = document.get("guild_id")
+        if gid is None:
             try:
-                doc = row["data"]
-                if isinstance(doc, str):
-                    doc = _json.loads(doc)
-                results.append((int(row["guild_id"]), _from_doc(doc)))
-            except Exception:
+                gid = int(str(document.get("_id")))
+            except (TypeError, ValueError):
                 continue
+        results.append((int(gid), _from_stored(document)))
     return results
 
 

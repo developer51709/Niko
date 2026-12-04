@@ -459,7 +459,11 @@ class SupportServerStructureTests(unittest.TestCase):
             config = OnboardingConfig(role_menus={
                 "support_pronouns": {"channel_id": 77, "message_id": 88, "options": []},
             })
-            pool = SimpleNamespace(db_type="sqlite", fetchrow=AsyncMock(return_value={"guild_id": 1}))
+            pool = SimpleNamespace(
+                documents=lambda _name: SimpleNamespace(
+                    read_one=AsyncMock(return_value={"guild_id": 1})
+                )
+            )
             ticket_config = SimpleNamespace(panel_title="", panel_description="", panel_categories=[], support_roles=[], panel_channel_id=None, panel_message_id=None)
             channels = {"logs": 11, "automod_logs": 12, "member_logs": 13, "message_logs": 14, "channel_logs": 15, "scam_review": 16, "voice_join": 17, "tickets": 18, "welcome": 19}
             roles = {key: index for index, key in enumerate(ROLE_SPECS, 21)}
@@ -502,7 +506,11 @@ class SupportServerStructureTests(unittest.TestCase):
                 return {}
             async def save_logs(guild_id, config):
                 saved.update(config)
-            pool = SimpleNamespace(db_type="sqlite", fetchrow=AsyncMock(return_value={"guild_id": 1}))
+            pool = SimpleNamespace(
+                documents=lambda _name: SimpleNamespace(
+                    read_one=AsyncMock(return_value={"guild_id": 1})
+                )
+            )
             ticket_config = SimpleNamespace(panel_title="", panel_description="", panel_categories=[], support_roles=[], panel_channel_id=None, panel_message_id=None)
             channels = {"logs": 11, "automod_logs": 12, "member_logs": 13, "message_logs": 14, "channel_logs": 15, "scam_review": 16, "voice_join": 17, "tickets": 18, "welcome": 19}
             roles = {key: value for key, value in zip(("member", "staff", "head_admin", "moderator", "head_support", "support"), range(21, 27))}
