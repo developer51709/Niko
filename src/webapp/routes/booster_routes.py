@@ -62,6 +62,7 @@ def api_save_guild_boosters(guild_id):
         DEFAULT_BOOST_MESSAGE,
         DEFAULT_UNBOOST_MESSAGE,
         get_booster_config,
+        save_booster_config,
     )
 
     try:
@@ -141,17 +142,7 @@ def api_save_guild_boosters(guild_id):
             if not bot_member or not bot_member.guild_permissions.manage_roles:
                 raise ValueError("Niko needs Manage Roles in this server to create booster roles.")
 
-        await pool.execute(
-            "INSERT OR REPLACE INTO booster_config "
-            "(guild_id, notifications_enabled, roles_enabled, channel_id, boost_message, unboost_message) "
-            "VALUES ($1, $2, $3, $4, $5, $6)",
-            numeric_guild_id,
-            int(config["notifications_enabled"]),
-            int(config["roles_enabled"]),
-            config["channel_id"],
-            config["boost_message"] or DEFAULT_BOOST_MESSAGE,
-            config["unboost_message"] or DEFAULT_UNBOOST_MESSAGE,
-        )
+        await save_booster_config(pool, numeric_guild_id, config)
 
         if current["roles_enabled"] != config["roles_enabled"]:
             cog = _discord_bot.get_cog("BoosterRoles")

@@ -31,28 +31,38 @@ DEFAULT_UNBOOST_MESSAGE = (
 )
 HEX_COLOR = re.compile(r"^#?([0-9a-fA-F]{6})$")
 
+#: One settings document per guild.
+BOOSTER_CONFIG = "booster_config"
+
+
+def _config_from(document: dict | None) -> dict:
+    """A guild's settings with the defaults filled in."""
+    document = document or {}
+    return {
+        "notifications_enabled": bool(document.get("notifications_enabled")),
+        "roles_enabled": bool(document.get("roles_enabled")),
+        "channel_id": document.get("channel_id"),
+        "boost_message": document.get("boost_message") or DEFAULT_BOOST_MESSAGE,
+        "unboost_message": document.get("unboost_message") or DEFAULT_UNBOOST_MESSAGE,
+    }
+
 
 async def get_booster_config(pool, guild_id: int) -> dict:
-    row = await pool.fetchrow(
-        "SELECT notifications_enabled, roles_enabled, channel_id, "
-        "boost_message, unboost_message FROM booster_config WHERE guild_id = $1",
-        guild_id,
-    )
-    if row is None:
-        return {
-            "notifications_enabled": False,
-            "roles_enabled": False,
-            "channel_id": None,
-            "boost_message": DEFAULT_BOOST_MESSAGE,
-            "unboost_message": DEFAULT_UNBOOST_MESSAGE,
-        }
-    return {
-        "notifications_enabled": bool(row.get("notifications_enabled")),
-        "roles_enabled": bool(row.get("roles_enabled")),
-        "channel_id": row.get("channel_id"),
-        "boost_message": row.get("boost_message") or DEFAULT_BOOST_MESSAGE,
-        "unboost_message": row.get("unboost_message") or DEFAULT_UNBOOST_MESSAGE,
-    }
+    document = await pool.documents(BOOSTER_CONFIG).read_one({"guild_id": int(guild_id)})
+    return _config_from(document)
+
+
+async def save_booster_config(pool, guild_id: int, config: dict) -> None:
+    """Persist a guild's boost settings."""
+    stored = _config_from(config)
+    await pool.documents(BOOSTER_CONFIG).write({
+        "guild_id": int(guild_id),
+        "notifications_enabled": stored["notifications_enabled"],
+        "roles_enabled": stored["roles_enabled"],
+        "channel_id": stored["channel_id"],
+        "boost_message": stored["boost_message"],
+        "unboost_message": stored["unboost_message"],
+    })
 
 
 def _parse_color(value: str) -> discord.Colour | None:
