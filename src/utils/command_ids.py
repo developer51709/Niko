@@ -122,10 +122,8 @@ async def save(bot, commands) -> dict[str, int]:
         return mapping
     try:
         value = json.dumps(mapping, sort_keys=True)
-        await bot.cxn.execute(
-            "INSERT INTO sync_state (key, value) VALUES ($1, $2) "
-            "ON CONFLICT (key) DO UPDATE SET value = $3",
-            COMMAND_IDS_KEY, value, value,
+        await bot.cxn.documents("sync_state").update(
+            {"key": COMMAND_IDS_KEY}, {"$set": {"value": value}}, upsert=True
         )
     except Exception as exc:  # noqa: BLE001 - mentions are a nicety, never fatal
         logging.warning("CommandIDs", f"Could not store application command IDs: {exc}")
@@ -137,9 +135,8 @@ async def load(bot) -> dict[str, int]:
     if getattr(bot, "cxn", None) is None:
         return known()
     try:
-        raw = await bot.cxn.fetchval(
-            "SELECT value FROM sync_state WHERE key = $1", COMMAND_IDS_KEY
-        )
+        stored = await bot.cxn.documents("sync_state").read_one({"key": COMMAND_IDS_KEY})
+        raw = str(stored["value"]) if stored and stored.get("value") else None
         if raw:
             stored = json.loads(raw)
             if isinstance(stored, dict) and stored:

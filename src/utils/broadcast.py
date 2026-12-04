@@ -197,10 +197,8 @@ def split_targets(rows: list, is_blacklisted) -> tuple[list[dict], int]:
 
 
 async def _load_media(cxn, broadcast_id: str) -> list[dict]:
-    rows = await cxn.fetch(
-        "SELECT media_id, filename, content_type, size, position, data "
-        "FROM staff_broadcast_media WHERE broadcast_id = $1 ORDER BY position ASC",
-        broadcast_id,
+    rows = await cxn.documents("staff_broadcast_media").read(
+        {"broadcast_id": broadcast_id}, sort=[("position", 1)]
     )
     media: list[dict] = []
     for row in rows:
@@ -360,8 +358,8 @@ async def begin_delivery(bot, broadcast_id: str) -> str | None:
         # the column default only exists on the SQLite table.
         if str(row["status"]) == "sent" or int(row.get("sent_count") or 0) > 0:
             return "That broadcast was already sent. Edit it to update the delivered copies."
-        await cxn.execute(
-            "DELETE FROM staff_broadcast_targets WHERE broadcast_id = $1", broadcast_id,
+        await cxn.documents("staff_broadcast_targets").delete(
+            {"broadcast_id": broadcast_id}, many=True
         )
         await store.update(
             {"broadcast_id": broadcast_id},
@@ -413,11 +411,12 @@ async def deliver_broadcast(bot, broadcast_id: str) -> None:
             live.append(target)
         eligible = live
         for target in eligible:
-            await cxn.execute(
-                "INSERT OR REPLACE INTO staff_broadcast_targets "
-                "(broadcast_id, guild_id, channel_id, status) VALUES ($1, $2, $3, 'pending')",
-                broadcast_id, target["guild_id"], target["channel_id"],
-            )
+            await cxn.documents("staff_broadcast_targets").write({
+                "broadcast_id": broadcast_id,
+                "guild_id": target["guild_id"],
+                "channel_id": target["channel_id"],
+                "status": "pending",
+            })
         await cxn.documents("staff_broadcasts").update(
             {"broadcast_id": broadcast_id},
             {"$set": {
@@ -427,10 +426,9 @@ async def deliver_broadcast(bot, broadcast_id: str) -> None:
             }},
         )
 
-        pending = await cxn.fetch(
-            "SELECT guild_id, channel_id FROM staff_broadcast_targets "
-            "WHERE broadcast_id = $1 AND status = 'pending' ORDER BY guild_id ASC",
-            broadcast_id,
+        pending = await cxn.documents("staff_broadcast_targets").read(
+            {"broadcast_id": broadcast_id, "status": "pending"},
+            sort=[("guild_id", 1)],
         )
         for target in pending:
             # Paced sends keep the shared bot token under Discord's global
@@ -448,10 +446,14 @@ async def deliver_broadcast(bot, broadcast_id: str) -> None:
                 )
             else:
                 failed += 1
-            await cxn.execute(
-                "UPDATE staff_broadcast_targets SET status = $1, message_id = $2, "
-                "error = $3, updated_at = $4 WHERE broadcast_id = $5 AND guild_id = $6",
-                status, message_id, error, time.time(), broadcast_id, int(target["guild_id"]),
+            await cxn.documents("staff_broadcast_targets").update(
+                {"broadcast_id": broadcast_id, "guild_id": int(target["guild_id"])},
+                {"$set": {
+                    "status": status,
+                    "message_id": message_id,
+                    "error": error,
+                    "updated_at": time.time(),
+                }},
             )
             await _write_progress(cxn, broadcast_id, sent, failed, skipped)
 
@@ -503,11 +505,16 @@ async def sync_broadcast(bot, broadcast_id: str) -> None:
                 "updated_at": time.time(),
             }},
         )
-        targets = await cxn.fetch(
-            "SELECT guild_id, channel_id, message_id FROM staff_broadcast_targets "
-            "WHERE broadcast_id = $1 AND message_id IS NOT NULL ORDER BY guild_id ASC",
-            broadcast_id,
-        )
+        # A null ``message_id`` is filtered here rather than in the query: a
+        # ``$ne: None`` filter never matches on SQLite, where ``!= NULL`` is
+        # false for every row.
+        targets = [
+            target
+            for target in await cxn.documents("staff_broadcast_targets").read(
+                {"broadcast_id": broadcast_id}, sort=[("guild_id", 1)]
+            )
+            if target.get("message_id") is not None
+        ]
         for target in targets:
             await asyncio.sleep(SYNC_INTERVAL_SECONDS)
             channel, stale = await _resolve_channel(
@@ -554,11 +561,12 @@ async def sync_broadcast(bot, broadcast_id: str) -> None:
                 except Exception:
                     break
             if missing:
-                await cxn.execute(
-                    "UPDATE staff_broadcast_targets SET error = $1, updated_at = $2 "
-                    "WHERE broadcast_id = $3 AND guild_id = $4",
-                    "The delivered message no longer exists.", time.time(),
-                    broadcast_id, int(target["guild_id"]),
+                await cxn.documents("staff_broadcast_targets").update(
+                    {"broadcast_id": broadcast_id, "guild_id": int(target["guild_id"])},
+                    {"$set": {
+                        "error": "The delivered message no longer exists.",
+                        "updated_at": time.time(),
+                    }},
                 )
                 continue
             if not updated:

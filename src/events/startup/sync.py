@@ -73,11 +73,10 @@ async def _db_stored_fingerprint(bot) -> str | None:
         logging.warning("SlashSync", "Database unavailable — fingerprint lookup skipped.")
         return None
     try:
-        stored = await bot.cxn.fetchval(
-            "SELECT value FROM sync_state WHERE key = $1", _FINGERPRINT_KEY
-        )
-        if stored:
-            return stored
+        store = bot.cxn.documents("sync_state")
+        stored = await store.read_one({"key": _FINGERPRINT_KEY})
+        if stored and stored.get("value"):
+            return str(stored["value"])
 
         # One-time migration of the legacy local fingerprint file.
         if os.path.exists(_LEGACY_FINGERPRINT_FILE):
@@ -85,10 +84,10 @@ async def _db_stored_fingerprint(bot) -> str | None:
                 with open(_LEGACY_FINGERPRINT_FILE) as file:
                     legacy = json.load(file).get("fingerprint")
                 if legacy:
-                    await bot.cxn.execute(
-                        "INSERT INTO sync_state (key, value) VALUES ($1, $2) "
-                        "ON CONFLICT (key) DO UPDATE SET value = $3",
-                        _FINGERPRINT_KEY, legacy, legacy,
+                    await store.update(
+                        {"key": _FINGERPRINT_KEY},
+                        {"$set": {"value": legacy}},
+                        upsert=True,
                     )
                     os.rename(
                         _LEGACY_FINGERPRINT_FILE,
@@ -110,10 +109,10 @@ async def _db_store_fingerprint(bot, fingerprint: str) -> None:
     if bot.cxn is None:
         return
     try:
-        await bot.cxn.execute(
-            "INSERT INTO sync_state (key, value) VALUES ($1, $2) "
-            "ON CONFLICT (key) DO UPDATE SET value = $3",
-            _FINGERPRINT_KEY, fingerprint, fingerprint,
+        await bot.cxn.documents("sync_state").update(
+            {"key": _FINGERPRINT_KEY},
+            {"$set": {"value": fingerprint}},
+            upsert=True,
         )
     except Exception as exc:
         logging.warning("SlashSync", f"Could not store command fingerprint: {exc}")

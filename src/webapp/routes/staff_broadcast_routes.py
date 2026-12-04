@@ -176,10 +176,13 @@ async def _read_payload(cxn, broadcast_id: str) -> dict | None:
     )
     if row is None:
         return None
-    media = await cxn.fetch(
-        "SELECT media_id, filename, content_type, size, position, spoiler "
-        "FROM staff_broadcast_media WHERE broadcast_id = $1 ORDER BY position ASC",
-        broadcast_id,
+    media = await cxn.documents("staff_broadcast_media").read(
+        {"broadcast_id": broadcast_id},
+        projection={
+            "media_id": 1, "filename": 1, "content_type": 1,
+            "size": 1, "position": 1, "spoiler": 1,
+        },
+        sort=[("position", 1)],
     )
     return _serialise(row, media)
 
@@ -227,11 +230,12 @@ def _start_sync(broadcast_id: str) -> bool:
     cxn = _discord_bot.cxn
 
     async def prepare():
-        count = int(await cxn.fetchval(
-            "SELECT COUNT(*) FROM staff_broadcast_targets "
-            "WHERE broadcast_id = $1 AND message_id IS NOT NULL",
-            broadcast_id,
-        ) or 0)
+        # Counted in Python: a ``$ne: None`` filter never matches on SQLite.
+        targets = await cxn.documents("staff_broadcast_targets").read(
+            {"broadcast_id": broadcast_id},
+            projection={"guild_id": 1, "message_id": 1},
+        )
+        count = sum(1 for target in targets if target.get("message_id") is not None)
         if count == 0:
             return 0
         await cxn.documents("staff_broadcasts").update(
@@ -275,11 +279,13 @@ def api_staff_broadcasts():
         )
         payloads = []
         for row in rows:
-            media = await cxn.fetch(
-                "SELECT media_id, filename, content_type, size, position, spoiler "
-                "FROM staff_broadcast_media WHERE broadcast_id = $1 "
-                "ORDER BY position ASC",
-                row["broadcast_id"],
+            media = await cxn.documents("staff_broadcast_media").read(
+                {"broadcast_id": row["broadcast_id"]},
+                projection={
+                    "media_id": 1, "filename": 1, "content_type": 1,
+                    "size": 1, "position": 1, "spoiler": 1,
+                },
+                sort=[("position", 1)],
             )
             payloads.append(_serialise(row, media))
         return payloads
@@ -425,8 +431,12 @@ def api_delete_staff_broadcast(broadcast_id):
             return "Delivered broadcasts are kept so their copies can still be edited."
         if str(row["status"]) in {"sending", "syncing"}:
             return "Wait for the current delivery to finish before deleting."
-        await cxn.execute("DELETE FROM staff_broadcast_media WHERE broadcast_id = $1", broadcast_id)
-        await cxn.execute("DELETE FROM staff_broadcast_targets WHERE broadcast_id = $1", broadcast_id)
+        await cxn.documents("staff_broadcast_media").delete(
+            {"broadcast_id": broadcast_id}, many=True
+        )
+        await cxn.documents("staff_broadcast_targets").delete(
+            {"broadcast_id": broadcast_id}, many=True
+        )
         await store.delete({"broadcast_id": broadcast_id})
         return None
 
@@ -473,31 +483,27 @@ def api_upload_staff_broadcast_media(broadcast_id):
             return None, "That broadcast no longer exists."
         if str(row["status"]) in {"sending", "syncing"}:
             return None, "Wait for the current delivery to finish before adding images."
-        count = int(await cxn.fetchval(
-            "SELECT COUNT(*) FROM staff_broadcast_media WHERE broadcast_id = $1",
-            broadcast_id,
-        ) or 0)
-        if count >= MAX_MEDIA_ITEMS:
+        store = cxn.documents("staff_broadcast_media")
+        items = await store.read(
+            {"broadcast_id": broadcast_id}, projection={"size": 1, "position": 1}
+        )
+        if len(items) >= MAX_MEDIA_ITEMS:
             return None, f"A broadcast can carry up to {MAX_MEDIA_ITEMS} images."
-        stored_total = int(await cxn.fetchval(
-            "SELECT COALESCE(SUM(size), 0) FROM staff_broadcast_media "
-            "WHERE broadcast_id = $1",
-            broadcast_id,
-        ) or 0)
+        stored_total = sum(int(item.get("size") or 0) for item in items)
         if stored_total + len(raw) > MAX_TOTAL_BYTES:
             return None, "Images can total 20 MB per broadcast so Discord accepts every copy."
-        position = int(await cxn.fetchval(
-            "SELECT COALESCE(MAX(position), -1) + 1 FROM staff_broadcast_media "
-            "WHERE broadcast_id = $1",
-            broadcast_id,
-        ) or 0)
-        await cxn.execute(
-            "INSERT INTO staff_broadcast_media (media_id, broadcast_id, filename, "
-            "content_type, size, position, data, created_at) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-            media_id, broadcast_id, filename, content_type, len(raw), position,
-            encoded, time.time(),
-        )
+        positions = [int(item.get("position") or 0) for item in items]
+        position = max(positions, default=-1) + 1
+        await store.write({
+            "media_id": media_id,
+            "broadcast_id": broadcast_id,
+            "filename": filename,
+            "content_type": content_type,
+            "size": len(raw),
+            "position": position,
+            "data": encoded,
+            "created_at": time.time(),
+        })
         return await _read_payload(cxn, broadcast_id), None
 
     try:
@@ -528,9 +534,8 @@ def api_delete_staff_broadcast_media(broadcast_id, media_id):
             return None, "That broadcast no longer exists."
         if str(row["status"]) in {"sending", "syncing"}:
             return None, "Wait for the current delivery to finish before removing images."
-        await cxn.execute(
-            "DELETE FROM staff_broadcast_media WHERE broadcast_id = $1 AND media_id = $2",
-            broadcast_id, media_id,
+        await cxn.documents("staff_broadcast_media").delete(
+            {"broadcast_id": broadcast_id, "media_id": media_id}
         )
         return await _read_payload(cxn, broadcast_id), None
 
@@ -579,10 +584,9 @@ def api_update_staff_broadcast_media(broadcast_id, media_id):
             return None, "That broadcast no longer exists."
         if str(row["status"]) in {"sending", "syncing"}:
             return None, "Wait for the current delivery to finish before changing images."
-        media = await cxn.fetchrow(
-            "SELECT filename, content_type, spoiler FROM staff_broadcast_media "
-            "WHERE broadcast_id = $1 AND media_id = $2",
-            broadcast_id, media_id,
+        store = cxn.documents("staff_broadcast_media")
+        media = await store.read_one(
+            {"broadcast_id": broadcast_id, "media_id": media_id}
         )
         if media is None:
             return None, "That image no longer exists."
@@ -591,18 +595,20 @@ def api_update_staff_broadcast_media(broadcast_id, media_id):
             # The extension follows the stored bytes, so a rename can never
             # turn a PNG into a broken attachment reference.
             filename = f"{rename_stem}.{_media_extension(str(media.get('content_type') or ''), filename)}"
-            clash = await cxn.fetchrow(
-                "SELECT media_id FROM staff_broadcast_media "
-                "WHERE broadcast_id = $1 AND filename = $2 AND media_id <> $3",
-                broadcast_id, filename, media_id,
-            )
-            if clash is not None:
+            clashes = [
+                item
+                for item in await store.read(
+                    {"broadcast_id": broadcast_id, "filename": filename},
+                    projection={"media_id": 1},
+                )
+                if item.get("media_id") != media_id
+            ]
+            if clashes:
                 return None, "Another image already uses that name."
         keep_spoiler = int(media.get("spoiler") or 0) if spoiler is None else int(spoiler)
-        await cxn.execute(
-            "UPDATE staff_broadcast_media SET filename = $1, spoiler = $2 "
-            "WHERE broadcast_id = $3 AND media_id = $4",
-            filename, keep_spoiler, broadcast_id, media_id,
+        await store.update(
+            {"broadcast_id": broadcast_id, "media_id": media_id},
+            {"$set": {"filename": filename, "spoiler": keep_spoiler}},
         )
         return await _read_payload(cxn, broadcast_id), None
 
@@ -626,10 +632,9 @@ def api_staff_broadcast_media(broadcast_id, media_id):
     cxn = _discord_bot.cxn
 
     async def read():
-        return await cxn.fetchrow(
-            "SELECT content_type, data FROM staff_broadcast_media "
-            "WHERE broadcast_id = $1 AND media_id = $2",
-            broadcast_id, media_id,
+        return await cxn.documents("staff_broadcast_media").read_one(
+            {"broadcast_id": broadcast_id, "media_id": media_id},
+            projection={"content_type": 1, "data": 1},
         )
 
     try:

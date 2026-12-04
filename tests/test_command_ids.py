@@ -34,21 +34,55 @@ def _group(name, *, type=AppCommandOptionType.subcommand, options=()):
     return SimpleNamespace(name=name, id=None, type=type, options=list(options))
 
 
+class _SyncState:
+    """The sync_state table as the document API sees it."""
+
+    def __init__(self, cxn):
+        self.cxn = cxn
+
+    async def read_one(self, filter_doc, projection=None):
+        key = filter_doc.get("key")
+        if key not in self.cxn.rows:
+            return None
+        return {"key": key, "value": self.cxn.rows[key]}
+
+    async def write(self, document, *, key=None):
+        self.cxn.rows[document["key"]] = document["value"]
+        return {"id": document["key"], "created": True}
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        key = filter_doc.get("key")
+        if key not in self.cxn.rows and not upsert:
+            return {"matched_count": 0, "modified_count": 0, "upserted_id": None}
+        self.cxn.rows[key] = (update.get("$set") or {}).get(
+            "value", self.cxn.rows.get(key)
+        )
+        return {
+            "matched_count": 1,
+            "modified_count": 1,
+            "upserted_id": key if upsert else None,
+        }
+
+    async def delete(self, filter_doc, *, many=False):
+        return 1 if self.cxn.rows.pop(filter_doc.get("key"), None) is not None else 0
+
+
 class _Cxn:
     def __init__(self, stored: str | None = None):
-        self.stored = stored
-        self.executed = []
+        self.rows = {}
+        if stored is not None:
+            self.rows[command_ids.COMMAND_IDS_KEY] = stored
 
-    async def fetchval(self, _query, _key):
-        return self.stored
+    @property
+    def stored(self):
+        return self.rows.get(command_ids.COMMAND_IDS_KEY)
 
-    async def execute(self, _query, *args):
-        self.executed.append(args)
-        if len(args) >= 2:
-            self.stored = args[1]
+    def documents(self, name):
+        assert name == "sync_state", name
+        return _SyncState(self)
 
     def keys(self):
-        return [args[0] for args in self.executed]
+        return list(self.rows)
 
 
 def test_collect_flattens_subcommands_onto_the_top_level_id():
@@ -169,8 +203,7 @@ def test_startup_sync_stores_the_ids_discord_returns():
     finally:
         startup_sync.apply_command_localizations = original
 
-    stored = {args[0]: args[1] for args in cxn.executed}
-    assert json.loads(stored[command_ids.COMMAND_IDS_KEY]) == {"setup": 42}
+    assert json.loads(cxn.rows[command_ids.COMMAND_IDS_KEY]) == {"setup": 42}
     assert command_ids.mention("setup") == "</setup:42>"
 
 

@@ -229,6 +229,57 @@ def _cv(text: str, *, colour: int = _ACCENT_BRAND) -> discord.ui.LayoutView:
 
 # ── COG ───────────────────────────────────────────────────────────────────────
 
+def _scam_document(hex_hash: str, bits: list[int], preview_url: str | None,
+                   confirmed_by: int, *, times_deleted: int = 0,
+                   false_positives: int = 0) -> dict:
+    """One confirmed scam fingerprint in the shape the table stored."""
+    return {
+        "image_hash": hex_hash,
+        "hash_bits": "".join(map(str, bits)),
+        "preview_url": preview_url,
+        "confirmed_by": str(confirmed_by),
+        "confirmed_at": _utcnow(),
+        "times_deleted": int(times_deleted),
+        "false_positives": int(false_positives),
+    }
+
+
+def _report_document(*, report_id: str, message_id: int, guild_id: int,
+                     channel_id: int, reporter_id: int, author_id: int,
+                     content: str, attachments: list[str],
+                     image_hashes: list[str],
+                     review_message_id: int | None) -> dict:
+    """One scam report, as the review queue and the filter read it back."""
+    return {
+        "report_id": report_id,
+        "message_id": int(message_id),
+        "guild_id": int(guild_id),
+        "channel_id": int(channel_id),
+        "reporter_id": int(reporter_id),
+        "author_id": int(author_id),
+        "content": content,
+        "attachments": list(attachments),
+        "image_hash": json.dumps(list(image_hashes)),
+        "status": STATE_PENDING,
+        "review_message_id": (
+            int(review_message_id) if review_message_id is not None else None
+        ),
+        "created_at": _utcnow(),
+    }
+
+
+async def _resolve_report(cxn, report_id: str, status: str, staff_id: int) -> None:
+    """Stamp the review decision on one report."""
+    await cxn.documents("mrbeast_scam_reports").update(
+        {"report_id": report_id},
+        {"$set": {
+            "status": status,
+            "resolved_by": str(staff_id),
+            "resolved_at": _utcnow(),
+        }},
+    )
+
+
 class MrBeastScam(commands.Cog, name="MrBeastScam"):
     """Experimental MrBeast image scam detection (context-menu reported)."""
 
@@ -306,26 +357,20 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
         durable preview exists, so the false-positive report keeps working.
         """
         hex_hash = _hash_hex(bits)
-        existing = await self.bot.cxn.fetchrow(
-            "SELECT times_deleted, false_positives FROM mrbeast_scams WHERE image_hash = $1",
-            hex_hash,
-        )
-        times_deleted = existing["times_deleted"] if existing else 0
-        false_positives = existing["false_positives"] if existing else 0
+        store = self.bot.cxn.documents("mrbeast_scams")
+        existing = await store.read_one({"image_hash": hex_hash}) or {}
         if preview_url is None:
             preview_url = fallback_preview_url
 
-        await self.bot.cxn.execute(
-            "INSERT OR REPLACE INTO mrbeast_scams "
-            "(image_hash, hash_bits, preview_url, confirmed_by, confirmed_at, times_deleted, false_positives) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7)",
-            hex_hash, "".join(map(str, bits)), preview_url, str(confirmed_by),
-            _utcnow(), times_deleted, false_positives,
-        )
+        await store.write(_scam_document(
+            hex_hash, bits, preview_url, confirmed_by,
+            times_deleted=int(existing.get("times_deleted") or 0),
+            false_positives=int(existing.get("false_positives") or 0),
+        ))
         return hex_hash
 
     async def _known_hashes(self):
-        return await self.bot.cxn.fetch("SELECT image_hash, hash_bits FROM mrbeast_scams")
+        return await self.bot.cxn.documents("mrbeast_scams").read()
 
     # ── 1. context menu report ────────────────────────────────────────────
 
@@ -420,14 +465,19 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
 
         report_id = f"{message.id}-{interaction.user.id}"
         try:
-            await self.bot.cxn.execute(
-                "INSERT OR REPLACE INTO mrbeast_scam_reports "
-                "(report_id, message_id, guild_id, channel_id, reporter_id, author_id, content, attachments, image_hash, status, review_message_id, created_at) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
-                report_id, message.id, message.guild.id, message.channel.id,
-                interaction.user.id, message.author.id, content,
-                [a.url for a in images], report_hashes,
-                STATE_PENDING, review_message.id, _utcnow(),
+            await self.bot.cxn.documents("mrbeast_scam_reports").write(
+                _report_document(
+                    report_id=report_id,
+                    message_id=message.id,
+                    guild_id=message.guild.id,
+                    channel_id=message.channel.id,
+                    reporter_id=interaction.user.id,
+                    author_id=message.author.id,
+                    content=content,
+                    attachments=[a.url for a in images],
+                    image_hashes=report_hashes,
+                    review_message_id=review_message.id,
+                )
             )
         except Exception as exc:
             logging.error("MrBeastScam", f"Could not persist scam report: {exc}")
@@ -455,10 +505,8 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
             return
 
         # Find the matching pending report by review message id.
-        row = await self.bot.cxn.fetchrow(
-            "SELECT report_id FROM mrbeast_scam_reports "
-            "WHERE review_message_id = $1 AND status = $2",
-            message.id, STATE_PENDING,
+        row = await self.bot.cxn.documents("mrbeast_scam_reports").read_one(
+            {"review_message_id": message.id, "status": STATE_PENDING}
         )
         if row is None:
             await interaction.message.edit(
@@ -477,9 +525,8 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
         report_id: str,
         review_message: discord.Message,
     ) -> None:
-        report = await self.bot.cxn.fetchrow(
-            "SELECT image_hash, attachments FROM mrbeast_scam_reports WHERE report_id = $1",
-            report_id,
+        report = await self.bot.cxn.documents("mrbeast_scam_reports").read_one(
+            {"report_id": report_id}
         )
 
         # Stored hashes may be a JSON list (one per reported image) or a legacy
@@ -553,9 +600,8 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
             )
             stored_hashes.append(hex_hash)
 
-        await self.bot.cxn.execute(
-            "UPDATE mrbeast_scam_reports SET status = $1, resolved_by = $2, resolved_at = $3 WHERE report_id = $4",
-            STATE_CONFIRMED, str(interaction.user.id), _utcnow(), report_id,
+        await _resolve_report(
+            self.bot.cxn, report_id, STATE_CONFIRMED, interaction.user.id
         )
 
         view = discord.ui.LayoutView()
@@ -578,9 +624,8 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
         report_id: str,
         review_message: discord.Message,
     ) -> None:
-        await self.bot.cxn.execute(
-            "UPDATE mrbeast_scam_reports SET status = $1, resolved_by = $2, resolved_at = $3 WHERE report_id = $4",
-            STATE_REJECTED, str(interaction.user.id), _utcnow(), report_id,
+        await _resolve_report(
+            self.bot.cxn, report_id, STATE_REJECTED, interaction.user.id
         )
         view = discord.ui.LayoutView()
         view.add_item(discord.ui.Container(
@@ -675,9 +720,8 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
             pass
 
         try:
-            await self.bot.cxn.execute(
-                "UPDATE mrbeast_scams SET times_deleted = times_deleted + 1 WHERE image_hash = $1",
-                matched_hash,
+            await self.bot.cxn.documents("mrbeast_scams").update(
+                {"image_hash": matched_hash}, {"$inc": {"times_deleted": 1}}
             )
         except Exception:
             pass
@@ -781,9 +825,8 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
             return
 
         # Pull the stored preview so staff can see what was flagged.
-        scam = await self.bot.cxn.fetchrow(
-            "SELECT preview_url, times_deleted, false_positives FROM mrbeast_scams WHERE image_hash = $1",
-            image_hash,
+        scam = await self.bot.cxn.documents("mrbeast_scams").read_one(
+            {"image_hash": image_hash}
         )
         preview_url = scam.get("preview_url") if scam else None
 
@@ -796,10 +839,8 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
         # Best effort: legacy reports stored a single hash and can be matched;
         # newer rows keep a JSON list, which plain equality never matches.
         try:
-            pending = await self.bot.cxn.fetch(
-                "SELECT attachments FROM mrbeast_scam_reports "
-                "WHERE image_hash = $1 AND status = $2 LIMIT 3",
-                image_hash, STATE_PENDING,
+            pending = await self.bot.cxn.documents("mrbeast_scam_reports").read(
+                {"image_hash": image_hash, "status": STATE_PENDING}, limit=3
             )
         except Exception:
             pending = []
@@ -888,9 +929,8 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
             return
 
         try:
-            await self.bot.cxn.execute(
-                "UPDATE mrbeast_scams SET false_positives = false_positives + 1 WHERE image_hash = $1",
-                image_hash,
+            await self.bot.cxn.documents("mrbeast_scams").update(
+                {"image_hash": image_hash}, {"$inc": {"false_positives": 1}}
             )
         except Exception:
             pass
@@ -909,7 +949,9 @@ class MrBeastScam(commands.Cog, name="MrBeastScam"):
             return
         await interaction.response.defer()
         try:
-            await self.bot.cxn.execute("DELETE FROM mrbeast_scams WHERE image_hash = $1", image_hash)
+            await self.bot.cxn.documents("mrbeast_scams").delete(
+                {"image_hash": image_hash}
+            )
         except Exception as exc:
             logging.error("MrBeastScam", f"Could not remove hash {image_hash}: {exc}")
             await interaction.followup.send(view=_cv(f"{get_emoji('danger')} Could not remove that hash.", colour=_ACCENT_ERROR))

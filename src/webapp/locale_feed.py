@@ -565,9 +565,8 @@ async def load_settings(bot) -> bool:
         _settings["loaded"] = True
         return bool(_settings["auto"])
     try:
-        stored = await pool.fetchval(
-            "SELECT value FROM sync_state WHERE key = $1", _AUTO_SYNC_KEY
-        )
+        document = await pool.documents("sync_state").read_one({"key": _AUTO_SYNC_KEY})
+        stored = str(document["value"]) if document and document.get("value") else None
     except Exception as exc:
         log.warning("Could not read the automatic locale sync setting: %s", exc)
         return bool(_settings["auto"])
@@ -585,13 +584,12 @@ async def set_auto_sync(enabled: bool, actor=None, bot=None) -> bool:
     if pool is None:
         raise RuntimeError("The database is not available.")
 
-    # Delete-then-insert: both database backends accept those statements, and
-    # the default (no row) is automatic sync, so only manual mode needs a row.
-    await pool.execute("DELETE FROM sync_state WHERE key = $1", _AUTO_SYNC_KEY)
+    # Delete-then-insert: the default (no document) is automatic sync, so only
+    # manual mode needs one.
+    store = pool.documents("sync_state")
+    await store.delete({"key": _AUTO_SYNC_KEY})
     if not enabled:
-        await pool.execute(
-            "INSERT INTO sync_state (key, value) VALUES ($1, $2)", _AUTO_SYNC_KEY, "0"
-        )
+        await store.write({"key": _AUTO_SYNC_KEY, "value": "0"})
     _settings["auto"] = bool(enabled)
     _settings["loaded"] = True
     log.info("Automatic locale sync turned %s by %s", "on" if enabled else "off", actor)

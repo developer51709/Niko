@@ -48,19 +48,18 @@ class FakePool:
     db_type = "mongodb"
 
     def __init__(self):
-        self.collection = Collection()
+        self.collections = {
+            "staff_broadcasts": Collection(),
+            "staff_broadcast_targets": Collection(),
+            "staff_broadcast_media": Collection(),
+        }
+
+    @property
+    def collection(self):
+        return self.collections["staff_broadcasts"]
 
     def documents(self, name):
-        assert name == "staff_broadcasts"
-        return MongoDocuments(name, self.collection)
-
-    async def execute(self, query, *args):
-        # Only staff_broadcast_targets statements reach the pool now.
-        assert "staff_broadcast_targets" in query, query
-
-    async def fetchval(self, query, *args):
-        assert "staff_broadcast_targets" in query, query
-        return 0
+        return MongoDocuments(name, self.collections[name])
 
 
 def _draft(pool, broadcast_id="bc1", **overrides):

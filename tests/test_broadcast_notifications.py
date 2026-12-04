@@ -117,13 +117,16 @@ def test_unsent_broadcast_without_a_counter_column_can_be_sent():
         async def update(self, filter_doc, update, *, upsert=False):
             return {"matched_count": 1, "modified_count": 1, "upserted_id": None}
 
+    class TargetStore:
+        async def delete(self, filter_doc, *, many=False):
+            return 0
+
     class Pool:
         def documents(self, name):
+            if name == "staff_broadcast_targets":
+                return TargetStore()
             assert name == "staff_broadcasts", name
             return Store()
-
-        async def execute(self, query, *args):
-            return None
 
     bot = SimpleNamespace(cxn=Pool())
 
@@ -150,7 +153,7 @@ def test_progress_and_edits_are_persisted():
     assert 'documents("staff_broadcasts")' in source
     assert "async def sync_broadcast" in source
     # Editing must only touch messages that were actually recorded.
-    assert "message_id IS NOT NULL" in source
+    assert 'if target.get("message_id") is not None' in source
     assert "await message.edit(" in source
     assert '"edited_count": edited' in source
 
@@ -311,6 +314,65 @@ class _BroadcastDocuments:
         return {"id": document.get("broadcast_id"), "created": True}
 
 
+class _TargetDocuments:
+    """The per-guild delivery rows as documents, over the fake pool's dict."""
+
+    def __init__(self, cxn):
+        self.cxn = cxn
+
+    @staticmethod
+    def _matches(target, filter_doc):
+        return all(
+            target.get(key) == value for key, value in (filter_doc or {}).items()
+        )
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        rows = [
+            dict(target) for target in self.cxn.targets.values()
+            if self._matches(target, filter_doc)
+        ]
+        for column, direction in reversed(list(sort or [])):
+            rows.sort(key=lambda row: row.get(column) or 0, reverse=int(direction) < 0)
+        return rows[: int(limit)] if limit is not None else rows
+
+    async def write(self, document, *, key=None):
+        self.cxn.targets[int(document["guild_id"])] = dict(document)
+        return {"id": document["guild_id"], "created": True}
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        matched = 0
+        for target in self.cxn.targets.values():
+            if self._matches(target, filter_doc):
+                target.update(update.get("$set") or {})
+                matched += 1
+        return {"matched_count": matched, "modified_count": matched}
+
+    async def delete(self, filter_doc, *, many=False):
+        doomed = [
+            guild_id for guild_id, target in self.cxn.targets.items()
+            if self._matches(target, filter_doc)
+        ]
+        for guild_id in doomed[: None if many else 1]:
+            del self.cxn.targets[guild_id]
+        return len(doomed[: None if many else 1])
+
+    async def count(self, filter_doc=None):
+        return sum(1 for target in self.cxn.targets.values() if self._matches(target, filter_doc))
+
+
+class _MediaDocuments:
+    """No images attached: the delivery tests only pin text copies."""
+
+    def __init__(self, cxn):
+        self.cxn = cxn
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        return []
+
+    async def read_one(self, filter_doc, projection=None):
+        return None
+
+
 class _Cxn:
     """Just enough of the pool API for one delivery run."""
 
@@ -325,6 +387,10 @@ class _Cxn:
         }
 
     def documents(self, name):
+        if name == "staff_broadcast_targets":
+            return _TargetDocuments(self)
+        if name == "staff_broadcast_media":
+            return _MediaDocuments(self)
         assert name == "staff_broadcasts", name
         return _BroadcastDocuments(self)
 
@@ -335,10 +401,6 @@ class _Cxn:
                 {"guild_id": guild, "channel_id": channel}
                 for guild, channel in self.guilds.items()
             ]
-        if "FROM staff_broadcast_media" in text:
-            return []
-        if "FROM staff_broadcast_targets" in text:
-            return [t for t in self.targets.values() if t["status"] == "pending"]
         raise AssertionError(text)
 
     async def execute(self, query, *args):
@@ -347,28 +409,6 @@ class _Cxn:
             guild_id, channel_id = args
             if self.guilds.get(guild_id) == channel_id:
                 self.guilds.pop(guild_id)
-            return
-        if text.startswith("INSERT OR REPLACE INTO staff_broadcast_targets"):
-            _broadcast_id, guild_id, channel_id = args
-            self.targets[guild_id] = {
-                "guild_id": guild_id, "channel_id": channel_id, "status": "pending",
-            }
-            return
-        if text.startswith("UPDATE staff_broadcast_targets"):
-            status, message_id, error, _updated, _broadcast, guild_id = args
-            self.targets[guild_id].update(status=status, message_id=message_id, error=error)
-            return
-        if text.startswith("UPDATE staff_broadcasts"):
-            set_clause = text.split(" SET ", 1)[1].split(" WHERE ", 1)[0]
-            for assignment in set_clause.split(","):
-                column, value = (part.strip() for part in assignment.split("=", 1))
-                placeholder = re.search(r"\$(\d+)", value)
-                if placeholder:
-                    self.broadcast[column] = args[int(placeholder.group(1)) - 1]
-                elif value.startswith("'"):
-                    self.broadcast[column] = value[1:-1]
-                else:
-                    self.broadcast[column] = float(value) if "." in value else int(value)
             return
         raise AssertionError(text)
 
@@ -515,7 +555,7 @@ def test_sending_applies_the_mention_allow_list_and_the_spoiler():
 def test_the_image_spoiler_route_is_owner_only_and_csrf_guarded():
     routes = (ROOT / "src/webapp/routes/staff_broadcast_routes.py").read_text(encoding="utf-8")
     assert '"/api/staff/broadcasts/<broadcast_id>/media/<media_id>", methods=["PATCH"]' in routes
-    assert "UPDATE staff_broadcast_media SET filename = $1, spoiler = $2" in routes
+    assert '"$set": {"filename": filename, "spoiler": keep_spoiler}' in routes
     assert "def api_update_staff_broadcast_media" in routes
     assert '"allowed_mentions": fields["allowed_mentions"]' in routes
 
@@ -533,6 +573,6 @@ def test_the_media_route_renames_without_resetting_the_spoiler():
     routes = (ROOT / "src/webapp/routes/staff_broadcast_routes.py").read_text(encoding="utf-8")
     assert 'if "spoiler" not in body and "filename" not in body' in routes
     # Both fields are written together so a rename never clears the spoiler.
-    assert "UPDATE staff_broadcast_media SET filename = $1, spoiler = $2" in routes
+    assert '"$set": {"filename": filename, "spoiler": keep_spoiler}' in routes
     assert "Another image already uses that name." in routes
     assert "_media_extension(str(media.get('content_type') or '')" in routes
