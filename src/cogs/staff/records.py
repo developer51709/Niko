@@ -52,22 +52,12 @@ async def get_staff_role(bot, user_id: int) -> str | None:
     pool = getattr(bot, "cxn", None)
     if pool is None:
         return None
-    try:
-        row = await pool.fetchrow(
-            "SELECT role, staff_status FROM staff_members WHERE user_id = $1", int(user_id)
-        )
-    except Exception as exc:
-        # Only the pre-migration schema may fall back to a role-only lookup.
-        # Swallowing every database error here could let a suspended member
-        # through during a transient outage, so re-raise anything else.
-        if "staff_status" not in str(exc).lower():
-            raise
-        row = await pool.fetchrow(
-            "SELECT role FROM staff_members WHERE user_id = $1", int(user_id)
-        )
-    if not row or staff_status(row) != STAFF_STATUS_ACTIVE:
+    # Errors propagate: swallowing one here could let a suspended member
+    # through during a transient outage.
+    document = await pool.documents("staff_members").read_one({"user_id": int(user_id)})
+    if not document or staff_status(document) != STAFF_STATUS_ACTIVE:
         return None
-    return str(row["role"]) if row.get("role") in STAFF_ROLES else None
+    return str(document["role"]) if document.get("role") in STAFF_ROLES else None
 
 
 async def get_staff_record(bot, user_id: int) -> dict | None:
@@ -75,12 +65,10 @@ async def get_staff_record(bot, user_id: int) -> dict | None:
     pool = getattr(bot, "cxn", None)
     if pool is None:
         raise RuntimeError("The staff database is not ready yet.")
-    row = await pool.fetchrow(
-        "SELECT role, staff_status FROM staff_members WHERE user_id = $1", int(user_id)
-    )
-    if not row or row.get("role") not in STAFF_ROLES:
+    document = await pool.documents("staff_members").read_one({"user_id": int(user_id)})
+    if not document or document.get("role") not in STAFF_ROLES:
         return None
-    return {"role": str(row["role"]), "staff_status": staff_status(row)}
+    return {"role": str(document["role"]), "staff_status": staff_status(document)}
 
 
 async def persist_staff_role(pool, user_id: int, role: str, assigned_by: int) -> str:
@@ -94,25 +82,26 @@ async def persist_staff_role(pool, user_id: int, role: str, assigned_by: int) ->
         raise ValueError(f"Unknown Niko staff role: {role}")
     if int(user_id) in OWNER_IDS:
         raise ValueError("Owner accounts cannot be assigned through the staff roster.")
-    existing = await pool.fetchrow(
-        "SELECT staff_status FROM staff_members WHERE user_id = $1", int(user_id)
-    )
+    existing = await pool.documents("staff_members").read_one({"user_id": int(user_id)})
     status = STAFF_STATUS_SUSPENDED if existing and staff_status(existing) == STAFF_STATUS_SUSPENDED else STAFF_STATUS_ACTIVE
     now = int(time.time())
-    # Two statements keep the public profile intact: INSERT OR REPLACE would
-    # replace the whole row, which is how a role change used to erase a bio,
-    # banner, links, and the member's own visibility preference.
-    await pool.execute(
-        "UPDATE staff_members SET role = $1, assigned_by = $2, assigned_at = $3, "
-        "staff_status = $4, status_reason = NULL, status_changed_by = $5, "
-        "status_changed_at = $6 WHERE user_id = $7",
-        role, int(assigned_by), now, status, int(assigned_by), now, int(user_id),
-    )
-    await pool.execute(
-        "INSERT OR IGNORE INTO staff_members "
-        "(user_id, role, assigned_by, assigned_at, staff_status, status_changed_by, status_changed_at) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        int(user_id), role, int(assigned_by), now, status, int(assigned_by), now,
+    # One upsert keeps the public profile intact: a whole-document write would
+    # replace the row, which is how a role change used to erase a bio, banner,
+    # links, and the member's own visibility preference.
+    await pool.documents("staff_members").update(
+        {"user_id": int(user_id)},
+        {
+            "$set": {
+                "role": role,
+                "assigned_by": int(assigned_by),
+                "assigned_at": now,
+                "staff_status": status,
+                "status_reason": None,
+                "status_changed_by": int(assigned_by),
+                "status_changed_at": now,
+            }
+        },
+        upsert=True,
     )
     return status
 
@@ -143,15 +132,18 @@ async def set_staff_role(bot, user_id: int, role: str | None, assigned_by: int, 
 
     member = await _support_member(bot, user_id)
     if role is None:
-        existing = await pool.fetchrow(
-            "SELECT role, staff_status FROM staff_members WHERE user_id = $1", int(user_id)
-        )
+        existing = await pool.documents("staff_members").read_one({"user_id": int(user_id)})
         if existing:
-            await pool.execute(
-                "UPDATE staff_members SET staff_status = $1, status_reason = $2, "
-                "status_changed_by = $3, status_changed_at = $4 WHERE user_id = $5",
-                STAFF_STATUS_FORMER, reason.strip()[:1000] or None,
-                int(assigned_by), int(time.time()), int(user_id),
+            await pool.documents("staff_members").update(
+                {"user_id": int(user_id)},
+                {
+                    "$set": {
+                        "staff_status": STAFF_STATUS_FORMER,
+                        "status_reason": reason.strip()[:1000] or None,
+                        "status_changed_by": int(assigned_by),
+                        "status_changed_at": int(time.time()),
+                    }
+                },
             )
         if member:
             await sync_member_staff_roles(bot, member, None)
@@ -181,17 +173,28 @@ async def set_staff_suspension(
         raise ValueError("That staff member is not currently suspended.")
     now = int(time.time())
     if suspended:
-        await pool.execute(
-            "UPDATE staff_members SET staff_status = $1, status_reason = $2, "
-            "status_changed_by = $3, status_changed_at = $4 WHERE user_id = $5",
-            STAFF_STATUS_SUSPENDED, reason.strip()[:1000] or None,
-            int(actor_id), now, int(user_id),
+        await pool.documents("staff_members").update(
+            {"user_id": int(user_id)},
+            {
+                "$set": {
+                    "staff_status": STAFF_STATUS_SUSPENDED,
+                    "status_reason": reason.strip()[:1000] or None,
+                    "status_changed_by": int(actor_id),
+                    "status_changed_at": now,
+                }
+            },
         )
     else:
-        await pool.execute(
-            "UPDATE staff_members SET staff_status = $1, status_reason = NULL, "
-            "status_changed_by = $2, status_changed_at = $3 WHERE user_id = $4",
-            STAFF_STATUS_ACTIVE, int(actor_id), now, int(user_id),
+        await pool.documents("staff_members").update(
+            {"user_id": int(user_id)},
+            {
+                "$set": {
+                    "staff_status": STAFF_STATUS_ACTIVE,
+                    "status_reason": None,
+                    "status_changed_by": int(actor_id),
+                    "status_changed_at": now,
+                }
+            },
         )
     member = await _support_member(bot, user_id)
     if member:

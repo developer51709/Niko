@@ -479,13 +479,9 @@ def _staff_identity(user_id: int | str) -> dict:
 
 
 async def _read_staff_records() -> list[dict]:
-    pool = _pool()
-    try:
-        return await pool.fetch("SELECT user_id, role, staff_status FROM staff_members") or []
-    except Exception as exc:
-        if "staff_status" not in str(exc).lower():
-            raise
-        return await pool.fetch("SELECT user_id, role FROM staff_members") or []
+    return await _pool().documents("staff_members").read(
+        projection={"user_id": 1, "role": 1, "staff_status": 1}
+    )
 
 
 def _staff_records() -> list[dict] | None:
@@ -505,17 +501,7 @@ def _staff_records() -> list[dict] | None:
 
 
 async def _read_live_staff_state(user_id: int) -> dict | None:
-    pool = _pool()
-    try:
-        return await pool.fetchrow(
-            "SELECT role, staff_status FROM staff_members WHERE user_id = $1", int(user_id)
-        )
-    except Exception as exc:
-        if "staff_status" not in str(exc).lower():
-            raise
-        return await pool.fetchrow(
-            "SELECT role FROM staff_members WHERE user_id = $1", int(user_id)
-        )
+    return await _pool().documents("staff_members").read_one({"user_id": int(user_id)})
 
 
 def live_staff_state(user_id: int | str) -> str | None:

@@ -724,22 +724,20 @@ def api_save_staff_profile():
         async def save_to_bot():
             # Owners can be exposed through OWNER_IDS without having a row in
             # staff_members. Seed that row before applying the profile update.
-            await _discord_bot.cxn.execute(
-                "INSERT OR IGNORE INTO staff_members (user_id, role, assigned_by, assigned_at) VALUES ($1, $2, $3, $4)",
-                user_id, role, user_id, int(time.time()),
-            )
-            assignments = ", ".join(f"{key} = ${index + 1}" for index, key in enumerate(values))
-            params = [*values.values(), user_id]
-            await _discord_bot.cxn.execute(
-                f"UPDATE staff_members SET {assignments} WHERE user_id = ${len(params)}",
-                *params,
-            )
+            store = _discord_bot.cxn.documents("staff_members")
+            if await store.read_one({"user_id": user_id}) is None:
+                await store.update(
+                    {"user_id": user_id},
+                    {"$set": {"role": role, "assigned_by": user_id, "assigned_at": int(time.time())}},
+                    upsert=True,
+                )
+            await store.update({"user_id": user_id}, {"$set": dict(values)})
             try:
                 from cogs.staff.records import sync_member_staff_roles
                 guild = _discord_bot.get_guild(SUPPORT_GUILD)
                 member = guild.get_member(user_id) if guild else None
                 if member:
-                    current_role = await _discord_bot.cxn.fetchrow("SELECT role FROM staff_members WHERE user_id = $1", user_id)
+                    current_role = await store.read_one({"user_id": user_id})
                     await sync_member_staff_roles(_discord_bot, member, str(current_role["role"]) if current_role else None)
             except Exception:
                 pass

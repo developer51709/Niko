@@ -71,6 +71,11 @@ class SqlitePool:
         row = self.conn.execute(self._convert(query), args).fetchone()
         return row[0] if row else None
 
+    def documents(self, name):
+        from database.documents import SQLiteDocuments
+
+        return SQLiteDocuments(self, name)
+
 
 def _seed(pool, user_id=10, role="moderator", status="active", visible=1):
     pool.conn.execute(

@@ -245,14 +245,24 @@ async def execute_account_deletion(pool, user_id: int) -> dict:
     # The public staff profile is personal data, not a moderation record. Clear
     # every public field while leaving the internal role assignment and status
     # intact so the team can still account for a former or suspended member.
-    if await _run(
-        pool,
-        "UPDATE staff_members SET public_name = NULL, public_bio = NULL, "
-        "public_avatar_url = NULL, public_banner_url = NULL, "
-        "public_links = NULL, public_visible = 0 WHERE user_id = $1",
-        user_id,
-        errors=errors,
-    ):
+    try:
+        await pool.documents("staff_members").update(
+            {"user_id": int(user_id)},
+            {
+                "$set": {
+                    "public_name": None,
+                    "public_bio": None,
+                    "public_avatar_url": None,
+                    "public_banner_url": None,
+                    "public_links": None,
+                    "public_visible": 0,
+                }
+            },
+        )
+    except Exception as exc:  # pragma: no cover - backend-specific wording
+        if not _MISSING_TABLE.search(str(exc)):
+            errors.append(f"staff_members public profile: {exc}")
+    else:
         removed.append("staff_members:public_profile")
 
     return {

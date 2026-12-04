@@ -629,12 +629,16 @@ async def _persist_staff_assignment(user_id, role_key, assigned_by):
 
 async def _clear_staff_assignment(user_id, role_key, actor_id=0):
     """Demote without deleting the retained public staff profile."""
-    await _pool().execute(
-        "UPDATE staff_members SET staff_status = $1, status_reason = $2, "
-        "status_changed_by = $3, status_changed_at = $4 "
-        "WHERE user_id = $5 AND role = $6",
-        "former", "Team application approval reversed",
-        int(actor_id), int(time.time()), int(user_id), role_key,
+    await _pool().documents("staff_members").update(
+        {"user_id": int(user_id), "role": role_key},
+        {
+            "$set": {
+                "staff_status": "former",
+                "status_reason": "Team application approval reversed",
+                "status_changed_by": int(actor_id),
+                "status_changed_at": int(time.time()),
+            }
+        },
     )
 
 
@@ -714,8 +718,8 @@ def review_staff_team_submission(opening_id, user_id):
         # Suspension is an explicit access hold. Approving an old application
         # must not hand the member's Discord staff role back while an
         # investigation is still active; the owner has to lift it first.
-        existing_staff = run_on_bot_loop(_pool().fetchrow(
-            "SELECT staff_status FROM staff_members WHERE user_id = $1", user_id,
+        existing_staff = run_on_bot_loop(_pool().documents("staff_members").read_one(
+            {"user_id": int(user_id)},
         ))
         if existing_staff and str(existing_staff.get("staff_status") or "active").strip().lower() == "suspended":
             return jsonify({

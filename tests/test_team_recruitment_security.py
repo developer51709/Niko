@@ -18,6 +18,55 @@ from webapp import runtime  # noqa: E402
 from webapp.routes import team_recruitment_routes as routes
 
 
+class _StaffDocuments:
+    """staff_members as documents for the pool fakes in this module."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    @staticmethod
+    def _matches(row, filter_doc):
+        return all(row.get(key) == value for key, value in (filter_doc or {}).items())
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        rows = [dict(row) for row in self.pool.staff.values() if self._matches(row, filter_doc)]
+        return rows[: int(limit)] if limit is not None else rows
+
+    async def read_one(self, filter_doc, projection=None):
+        for row in self.pool.staff.values():
+            if self._matches(row, filter_doc):
+                return dict(row)
+        return None
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        self.pool.staff_written(dict(filter_doc), update)
+        for row in self.pool.staff.values():
+            if self._matches(row, filter_doc):
+                row.update(update.get("$set") or {})
+                return {"matched_count": 1, "modified_count": 1}
+        if upsert:
+            row = dict(filter_doc)
+            row.update(update.get("$set") or {})
+            self.pool.staff[row.get("user_id")] = row
+            return {"matched_count": 0, "upserted_id": row.get("user_id")}
+        return {"matched_count": 0, "modified_count": 0}
+
+
+class _StaffPool:
+    """A pool fake: staff_members documents plus whatever SQL a test needs."""
+
+    def __init__(self):
+        self.staff = {}
+        self.staff_writes = []
+
+    def documents(self, name):
+        assert name == "staff_members", name
+        return _StaffDocuments(self)
+
+    def staff_written(self, filter_doc, update):
+        self.staff_writes.append((filter_doc, update))
+
+
 class StaffIdentityFallbackTests(unittest.TestCase):
     def test_staff_identity_fetches_user_when_user_cache_is_empty(self):
         fetched_ids = []
@@ -139,15 +188,17 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
             def get_guild(self, guild_id):
                 return FakeGuild()
 
-        class FakePool:
+        class FakePool(_StaffPool):
             async def fetchrow(self, query, *params):
-                if "staff_members" in query:
-                    return None
                 return {"user_id": params[-1]}
 
             async def execute(self, query, *params):
                 saved_updates.append(params)
                 events.append(("saved", params))
+
+            def staff_written(self, filter_doc, update):
+                super().staff_written(filter_doc, update)
+                events.append(("staff-saved", update))
 
         client = app.test_client()
         with client.session_transaction() as session:
@@ -171,12 +222,17 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.get_json()["review_status"], "approved")
         self.assertTrue(response.get_json()["dm_sent"])
         self.assertEqual(len([event for event in events if event[0] == "dm"]), 1)
-        self.assertEqual(len(saved_updates), 3)
-        self.assertEqual(saved_updates[0][0], "moderator")
-        self.assertEqual(saved_updates[0][1], next(iter(OWNER_IDS)))
-        self.assertEqual(saved_updates[1][0], 123)
-        self.assertEqual(saved_updates[2][0], "approved")
-        self.assertEqual([event[0] for event in events], ["role", "saved", "saved", "saved", "dm"])
+        self.assertEqual(len(saved_updates), 1)
+        self.assertEqual(saved_updates[0][0], "approved")
+        self.assertEqual(str(saved_updates[0][1]), str(next(iter(OWNER_IDS))))
+        staff_update = [
+            event[1]
+            for event in events
+            if isinstance(event, tuple) and event[0] == "staff-saved"
+        ][0]
+        self.assertEqual(staff_update["$set"]["role"], "moderator")
+        self.assertEqual(staff_update["$set"]["assigned_by"], next(iter(OWNER_IDS)))
+        self.assertEqual([event[0] for event in events], ["role", "staff-saved", "saved", "dm"])
         self.assertIn(role, member.roles)
 
     def test_review_keeps_approval_when_decision_dm_fails(self):
@@ -224,14 +280,15 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
             def get_guild(self, guild_id):
                 return FakeGuild()
 
-        class FakePool:
+        class FakePool(_StaffPool):
             async def fetchrow(self, query, *params):
-                if "staff_members" in query:
-                    return None
                 return {"user_id": params[-1]}
 
             async def execute(self, query, *params):
-                events.append("staff-saved" if "staff_members" in query else "review-saved")
+                events.append("review-saved")
+
+            def staff_written(self, filter_doc, update):
+                events.append("staff-saved")
 
         client = app.test_client()
         with client.session_transaction() as session:
@@ -259,7 +316,7 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
         self.assertFalse(body["unchanged"])
         self.assertFalse(body["dm_sent"])
         self.assertFalse(body["role_revoked"])
-        self.assertEqual(events, ["role-added", "staff-saved", "staff-saved", "review-saved", "dm-failed"])
+        self.assertEqual(events, ["role-added", "staff-saved", "review-saved", "dm-failed"])
         self.assertIn(role, member.roles)
 
     def test_staff_persistence_failure_rolls_back_new_discord_role(self):
@@ -299,17 +356,16 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
             def get_guild(self, guild_id):
                 return FakeGuild()
 
-        class FakePool:
+        class FakePool(_StaffPool):
             async def fetchrow(self, query, *params):
-                if "staff_members" in query:
-                    return None
                 return {"user_id": params[-1]}
 
             async def execute(self, query, *params):
-                if "staff_members" in query:
-                    events.append("staff-write-failed")
-                    raise RuntimeError("database unavailable")
                 events.append("review-saved")
+
+            def staff_written(self, filter_doc, update):
+                events.append("staff-write-failed")
+                raise RuntimeError("database unavailable")
 
         client = app.test_client()
         with client.session_transaction() as session:
@@ -369,14 +425,15 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
             def get_user(self, user_id):
                 return FakeUser()
 
-        class FakePool:
+        class FakePool(_StaffPool):
             async def fetchrow(self, query, *params):
-                if "staff_members" in query:
-                    return None
                 return {"user_id": params[-1]}
 
             async def execute(self, query, *params):
                 events.append((query, params))
+
+            def staff_written(self, filter_doc, update):
+                events.append(("staff-saved", update))
 
         client = app.test_client()
         with client.session_transaction() as session:
@@ -400,13 +457,12 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
         self.assertEqual(
             [event[0] if isinstance(event, tuple) else event for event in events],
             [
-                "UPDATE staff_members SET role = $1, assigned_by = $2, assigned_at = $3, staff_status = $4, status_reason = NULL, status_changed_by = $5, status_changed_at = $6 WHERE user_id = $7",
-                "INSERT OR IGNORE INTO staff_members (user_id, role, assigned_by, assigned_at, staff_status, status_changed_by, status_changed_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                "staff-saved",
                 "UPDATE staff_team_submissions SET review_status = $1, reviewed_by = $2, reviewed_at = datetime('now') WHERE opening_id = $3 AND user_id = $4",
                 "dm",
             ],
         )
-        self.assertEqual(events[0][1][0], "moderator")
+        self.assertEqual(events[0][1]["$set"]["role"], "moderator")
         self.assertIn(role, member.roles)
 
     def test_review_rolls_back_new_role_when_decision_dm_fails(self):
@@ -450,14 +506,15 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
             def get_guild(self, guild_id):
                 return FakeGuild()
 
-        class FakePool:
+        class FakePool(_StaffPool):
             async def fetchrow(self, query, *params):
-                if "staff_members" in query:
-                    return None
                 return {"user_id": params[-1]}
 
             async def execute(self, query, *params):
                 events.append("saved")
+
+            def staff_written(self, filter_doc, update):
+                events.append("staff-saved")
 
         client = app.test_client()
         with client.session_transaction() as session:
@@ -480,7 +537,7 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["review_status"], "approved")
         self.assertFalse(response.get_json()["dm_sent"])
-        self.assertEqual(events[:3], ["role-added", "saved", "saved"])
+        self.assertEqual(events[:3], ["role-added", "staff-saved", "saved"])
         self.assertNotIn("role-removed", events)
         self.assertIn(role, member.roles)
 
@@ -498,10 +555,8 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
             def get_guild(self, guild_id):
                 raise AssertionError("Denials must not look up or assign a staff role")
 
-        class FakePool:
+        class FakePool(_StaffPool):
             async def fetchrow(self, query, *params):
-                if "staff_members" in query:
-                    return None
                 return {"user_id": params[-1]}
 
             async def execute(self, query, *params):
@@ -566,12 +621,15 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
             def get_user(self, user_id):
                 return FakeUser()
 
-        class FakePool:
+        class FakePool(_StaffPool):
             async def fetchrow(self, query, *params):
                 return {"user_id": params[1], "review_status": "approved"}
 
             async def execute(self, query, *params):
                 events.append((query, params))
+
+            def staff_written(self, filter_doc, update):
+                events.append(("staff-cleared", update))
 
         client = app.test_client()
         with client.session_transaction() as session:
@@ -600,9 +658,15 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
         self.assertNotIn(role, member.roles)
         self.assertEqual([event for event in events if isinstance(event, str)], ["role-removed", "dm"])
         statements = [event[0] for event in events if isinstance(event, tuple)]
-        self.assertIn(
-            "UPDATE staff_members SET staff_status = $1, status_reason = $2, status_changed_by = $3, status_changed_at = $4 WHERE user_id = $5 AND role = $6",
-            statements,
+        self.assertIn("staff-cleared", statements)
+        cleared = [
+            event[1]
+            for event in events
+            if isinstance(event, tuple) and event[0] == "staff-cleared"
+        ][0]
+        self.assertEqual(cleared["$set"]["staff_status"], "former")
+        self.assertEqual(
+            cleared["$set"]["status_reason"], "Team application approval reversed"
         )
         self.assertIn(
             "UPDATE staff_team_submissions SET review_status = $1, reviewed_by = $2, reviewed_at = datetime('now') WHERE opening_id = $3 AND user_id = $4",
@@ -619,7 +683,7 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
             def get_user(self, user_id):
                 raise AssertionError("A repeated decision must not send another DM")
 
-        class FakePool:
+        class FakePool(_StaffPool):
             async def fetchrow(self, query, *params):
                 return {"user_id": params[1], "review_status": "approved"}
 
@@ -695,10 +759,16 @@ def test_suspended_staff_cannot_be_reapproved_until_the_hold_is_lifted():
     """An old application must not restore a role while a suspension is active."""
     writes = []
 
-    class FakePool:
+    class FakePool(_StaffPool):
+        def __init__(self):
+            super().__init__()
+            self.staff[123] = {
+                "user_id": 123,
+                "role": "moderator",
+                "staff_status": "suspended",
+            }
+
         async def fetchrow(self, query, *params):
-            if "staff_members" in query:
-                return {"staff_status": "suspended"}
             return {"user_id": params[-1], "review_status": "pending"}
 
         async def execute(self, *args, **kwargs):

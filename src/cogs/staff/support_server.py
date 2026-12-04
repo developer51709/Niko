@@ -871,9 +871,7 @@ async def assign_join_roles(bot, member: discord.Member, roles: dict) -> None:
         additions.append(supporter)
     pool = getattr(bot, "cxn", None)
     if pool:
-        row = await pool.fetchrow(
-            "SELECT role, staff_status FROM staff_members WHERE user_id = $1", member.id
-        )
+        row = await pool.documents("staff_members").read_one({"user_id": member.id})
         staff_key = str(row["role"]) if row else None
         if row and str(row.get("staff_status") or "active").strip().lower() != "active":
             staff_key = None
@@ -898,8 +896,8 @@ async def assign_support_roles(bot, guild: discord.Guild, roles: dict) -> None:
         return
     member_role = guild.get_role(int(roles["member"]))
     shared_staff = guild.get_role(int(roles["staff"]))
-    staff_rows = await pool.fetch(
-        "SELECT user_id, role, staff_status FROM staff_members"
+    staff_rows = await pool.documents("staff_members").read(
+        projection={"user_id": 1, "role": 1, "staff_status": 1}
     )
     staff_by_user = {}
     inactive_staff_ids = set()

@@ -451,21 +451,9 @@ def _load_staff_records(*, include_inactive: bool = False) -> list[dict]:
     bot_read_ok = True
     if bot_pool:
         async def read_staff():
-            last_error = None
-            for columns in _STAFF_READ_COLUMN_SETS:
-                try:
-                    return await runtime._discord_bot.cxn.fetch(
-                        f"SELECT {', '.join(columns)} FROM staff_members"
-                    )
-                except Exception as exc:
-                    # Only a pre-migration schema may fall back to a narrower
-                    # column set. A transient database failure must not make a
-                    # suspended record look active.
-                    message = str(exc).lower()
-                    if "card_" not in message and "staff_status" not in message:
-                        raise
-                    last_error = exc
-            raise last_error
+            # One read returns every field that exists; a document written by
+            # an older schema simply has no value for the newer ones.
+            return await runtime._discord_bot.cxn.documents("staff_members").read()
         try:
             for row in runtime.run_on_bot_loop(read_staff()):
                 add_raw(row)
@@ -584,17 +572,9 @@ def _current_staff_role() -> str | None:
     # previous SQLite-only lookup denied valid staff on Mongo/live-pool setups.
     if runtime._discord_bot is not None and getattr(runtime._discord_bot, "cxn", None):
         async def read_role():
-            try:
-                return await runtime._discord_bot.cxn.fetchrow(
-                    "SELECT role, staff_status FROM staff_members WHERE user_id = $1",
-                    int(user_id),
-                )
-            except Exception as exc:
-                if "staff_status" not in str(exc).lower():
-                    raise
-                return await runtime._discord_bot.cxn.fetchrow(
-                    "SELECT role FROM staff_members WHERE user_id = $1", int(user_id)
-                )
+            return await runtime._discord_bot.cxn.documents("staff_members").read_one(
+                {"user_id": int(user_id)}
+            )
         try:
             row = runtime.run_on_bot_loop(read_role())
             if row and row.get("role"):
