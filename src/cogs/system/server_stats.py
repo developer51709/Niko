@@ -9,6 +9,25 @@ from config import environment
 from utils import logging
 
 
+async def _persist_activity(
+    pool, guild_id: int, activity_date: str, increments: dict[str, int]
+) -> None:
+    """Add one buffered day's totals onto the guild's stored row.
+
+    The increment is atomic, so two flushes that overlap (or a restart racing
+    the last write) add up instead of overwriting each other.
+    """
+    await pool.documents("server_activity").update(
+        {
+            "activity_id": f"{int(guild_id)}_{activity_date}",
+            "guild_id": int(guild_id),
+            "activity_date": activity_date,
+        },
+        {"$inc": {key: int(amount) for key, amount in increments.items()}},
+        upsert=True,
+    )
+
+
 class ServerStats(commands.Cog):
     """Record message and membership activity for dashboard visualisations."""
 
@@ -49,22 +68,7 @@ class ServerStats(commands.Cog):
                 continue
             snapshot = increments.copy()
             try:
-                await pool.execute(
-                    "INSERT INTO server_activity "
-                    "(activity_id, guild_id, activity_date, messages, joins, leaves) "
-                    "VALUES ($1, $2, $3, $4, $5, $6) "
-                    "ON CONFLICT (activity_id) DO UPDATE SET "
-                    "messages = messages + $7, joins = joins + $8, leaves = leaves + $9",
-                    f"{guild_id}_{activity_date}",
-                    guild_id,
-                    activity_date,
-                    snapshot["messages"],
-                    snapshot["joins"],
-                    snapshot["leaves"],
-                    snapshot["messages"],
-                    snapshot["joins"],
-                    snapshot["leaves"],
-                )
+                await _persist_activity(pool, guild_id, activity_date, snapshot)
                 current = self.pending.get((guild_id, activity_date))
                 if current is not None:
                     for key, amount in snapshot.items():

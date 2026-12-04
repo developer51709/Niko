@@ -245,26 +245,18 @@ def api_guild_overview(guild_id):
     guild = _discord_bot.get_guild(int(guild_id)) if _discord_bot is not None else None
     if _discord_bot is not None and getattr(_discord_bot, "cxn", None):
         async def read_server_activity():
-            pool = _discord_bot.cxn
-            if getattr(pool, "db_type", None) == "mongodb" and hasattr(pool, "collection"):
-                documents = await pool.collection("server_activity").find({
-                    "$or": [
-                        {"guild_id": int(guild_id)},
-                        {"guild_id": str(guild_id)},
-                        {"_id": {"$regex": rf"^{guild_id}_"}},
-                    ],
-                    "activity_date": {"$gte": start_date.isoformat()},
-                }).to_list(length=None)
-                rows = []
-                for document in documents:
-                    if str(document.get("guild_id", guild_id)) != str(guild_id):
-                        continue
-                    rows.append(document)
-                return rows
-            return await pool.fetch(
-                "SELECT activity_date, messages, joins, leaves FROM server_activity "
-                "WHERE guild_id = $1 AND activity_date >= $2 ORDER BY activity_date ASC",
-                int(guild_id), start_date.isoformat(),
+            store = _discord_bot.cxn.documents("server_activity")
+            since = start_date.isoformat()
+            documents = await store.read(
+                {"guild_id": int(guild_id), "activity_date": {"$gte": since}},
+                sort=[("activity_date", 1)],
+            )
+            if documents:
+                return documents
+            # Older rows were keyed with the guild id as text.
+            return await store.read(
+                {"guild_id": str(guild_id), "activity_date": {"$gte": since}},
+                sort=[("activity_date", 1)],
             )
 
         try:
