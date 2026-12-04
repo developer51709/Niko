@@ -159,26 +159,21 @@ async def add_echo_warning(
     reason: str,
 ) -> int:
     """Add one warning per valid report and return the user's total."""
-    existing = await pool.fetchrow(
-        "SELECT warning_id FROM echo_warnings WHERE report_id = $1",
-        str(report_id),
-    )
+    store = pool.documents("echo_warnings")
+    existing = await store.read_one({"report_id": str(report_id)})
     if existing is None:
-        await pool.execute(
-            "INSERT INTO echo_warnings (warning_id, user_id, report_id, reason, created_at) "
-            "VALUES ($1, $2, $3, $4, $5)",
-            uuid.uuid4().hex, int(user_id), str(report_id),
-            str(reason or "")[:1000], time.time(),
-        )
+        await store.write({
+            "warning_id": uuid.uuid4().hex,
+            "user_id": int(user_id),
+            "report_id": str(report_id),
+            "reason": str(reason or "")[:1000],
+            "created_at": time.time(),
+        })
     return await warning_count(pool, user_id)
 
 
 async def warning_count(pool, user_id: int) -> int:
-    value = await pool.fetchval(
-        "SELECT COUNT(*) FROM echo_warnings WHERE user_id = $1",
-        int(user_id),
-    )
-    return int(value or 0)
+    return int(await pool.documents("echo_warnings").count({"user_id": int(user_id)}))
 
 
 async def delete_echo_report(pool, report_id: str) -> None:

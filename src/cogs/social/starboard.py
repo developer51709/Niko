@@ -252,11 +252,9 @@ class Starboard(commands.Cog):
         # message filter is applied; regular member messages need no DB lookup.
         uwu_attribution = None
         if message.author.bot or message.webhook_id:
-            uwu_attribution = await self.bot.cxn.fetchrow(
-                "SELECT author_id, author_name, author_avatar_url, original_created_at "
-                "FROM uwulock_messages WHERE message_id = $1",
-                message.id,
-            )
+            uwu_attribution = await self.bot.cxn.documents(
+                "uwulock_messages"
+            ).read_one({"message_id": int(message.id)})
         if message.author.bot and not uwu_attribution:
             return
 

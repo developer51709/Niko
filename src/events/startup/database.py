@@ -482,10 +482,7 @@ async def _create_tables(bot):
         )
     """)
 
-    await bot.cxn.execute("""
-        INSERT OR IGNORE INTO youtube_history (channel_id, video_id)
-        SELECT channel_id, last_video FROM youtube WHERE last_video IS NOT NULL
-    """)
+    await _backfill_youtube_history(bot)
 
     # Check if levels table needs migration (SQLite) or create it (MongoDB)
     if bot.cxn.db_type == "sqlite":
@@ -1735,6 +1732,28 @@ async def _migrate_uwulock_data(bot):
         logging.success("DB", f"Migrated {migrated} UwU lock settings into the main database")
     except Exception as e:
         logging.warning("DB", f"Could not migrate uwulock.json: {e}")
+
+
+async def _backfill_youtube_history(bot):
+    """Seed the seen-video ledger from each channel's last known video.
+
+    The old SQL did this with INSERT ... SELECT; the document store has no such
+    statement, so the rows are read and only the missing pairs are written.
+    """
+    history = bot.cxn.documents("youtube_history")
+    known = {
+        (document.get("channel_id"), document.get("video_id"))
+        for document in await history.read()
+    }
+    rows = await bot.cxn.fetch(
+        "SELECT channel_id, last_video FROM youtube WHERE last_video IS NOT NULL"
+    )
+    for row in rows:
+        key = (row["channel_id"], row["last_video"])
+        if key in known:
+            continue
+        await history.write({"channel_id": row["channel_id"], "video_id": row["last_video"]})
+        known.add(key)
 
 
 async def _migrate_prefix_config(bot):

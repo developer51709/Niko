@@ -26,6 +26,24 @@ msg = make_flat_msg(MESSAGES)
 # -----------------------------
 # UWU LOCK COG
 # -----------------------------
+async def _store_attribution(cxn, repost_id, message) -> None:
+    """Remember which original message a transformed repost stands for.
+
+    The starboard reads this back to credit the member whose message was
+    uwu-ified instead of the webhook that posted the copy.
+    """
+    await cxn.documents("uwulock_messages").write({
+        "message_id": int(repost_id),
+        "guild_id": int(message.guild.id),
+        "channel_id": int(message.channel.id),
+        "original_message_id": int(message.id),
+        "author_id": int(message.author.id),
+        "author_name": str(message.author.display_name),
+        "author_avatar_url": str(message.author.display_avatar.url),
+        "original_created_at": message.created_at.timestamp(),
+    })
+
+
 class UwULock(commands.Cog):
     """UwU-lock system with bilingual support."""
 
@@ -250,20 +268,7 @@ class UwULock(commands.Cog):
                 repost = await webhook.send(**send_kwargs)
 
             try:
-                await self.bot.cxn.execute(
-                    "INSERT INTO uwulock_messages "
-                    "(message_id, guild_id, channel_id, original_message_id, author_id, "
-                    "author_name, author_avatar_url, original_created_at) "
-                    "VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-                    repost.id,
-                    message.guild.id,
-                    message.channel.id,
-                    message.id,
-                    message.author.id,
-                    message.author.display_name,
-                    message.author.display_avatar.url,
-                    message.created_at.timestamp(),
-                )
+                await _store_attribution(self.bot.cxn, repost.id, message)
             except Exception as exc:
                 # Starboard attribution is a bonus; never let a DB hiccup hide
                 # the reposted message from the channel.

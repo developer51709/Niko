@@ -775,14 +775,29 @@ def api_save_global_profile():
     avatar_url, banner_url = body.get("avatar_url"), body.get("banner_url")
     if not avatar_url and not banner_url:
         return jsonify({"error": "Provide an avatar or banner URL."}), 400
-    conn = sqlite_connect()
+    pool = getattr(_discord_bot, "cxn", None) if _discord_bot is not None else None
+    if pool is None:
+        return jsonify({"error": "Niko's global profile needs the bot's database."}), 503
+    updated_by = int(session["user"]["id"])
+
+    async def save() -> None:
+        # An omitted image keeps whatever is already stored, so the tab can
+        # update one field without clearing the other.
+        store = pool.documents("global_profile")
+        current = await store.read_one({"id": 1}) or {}
+        await store.write({
+            "id": 1,
+            "avatar_url": avatar_url or current.get("avatar_url"),
+            "banner_url": banner_url or current.get("banner_url"),
+            "updated_by": updated_by,
+            "updated_at": time.time(),
+        })
+
     try:
-        if conn:
-            conn.execute("INSERT OR REPLACE INTO global_profile (id, avatar_url, banner_url, updated_by, updated_at) VALUES (1, COALESCE(?, (SELECT avatar_url FROM global_profile WHERE id = 1)), COALESCE(?, (SELECT banner_url FROM global_profile WHERE id = 1)), ?, ?)", (avatar_url, banner_url, int(session["user"]["id"]), time.time()))
-            conn.commit()
-    finally:
-        if conn:
-            conn.close()
+        run_on_bot_loop(save())
+    except Exception:
+        app.logger.exception("Saving Niko's global profile failed")
+        return jsonify({"error": "Niko's global profile could not be saved."}), 503
     # Apply remote media to Discord when the live bot is available.
     if _discord_bot is not None and getattr(_discord_bot, "user", None) is not None:
         try:

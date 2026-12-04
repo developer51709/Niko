@@ -174,6 +174,7 @@ PRIMARY_KEYS: dict = {
     "moderation_config": "guild_id",
     "modlog": "guild_id",
     "guild_profiles": "guild_id",
+    "global_profile": "id",
     "donation_invoices": "order_id",
     "premium_subscriptions": "guild_id",
     "premium_payments": "order_id",
