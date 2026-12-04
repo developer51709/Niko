@@ -27,17 +27,35 @@ from utils.i18n import get_lang  # noqa: E402
 from utils.locales import SUPPORTED_LANGUAGES  # noqa: E402
 
 
+class FakeCollection:
+    """The ``guild_languages`` collection as the document API sees it."""
+
+    def __init__(self, pool, name):
+        self.pool = pool
+        self.name = name
+
+    async def read(self, filter_doc=None):
+        self.pool.reads.append((self.name, filter_doc))
+        return list(self.pool.rows)
+
+    async def write(self, document, *, key=None):
+        self.pool.writes.append((self.name, dict(document)))
+        return {"id": document.get("guild_id"), "created": True}
+
+    async def delete(self, filter_doc, *, many=False):
+        self.pool.deletes.append((self.name, dict(filter_doc)))
+        return 1
+
+
 class FakePool:
     def __init__(self, rows=None):
         self.rows = rows or []
-        self.executed = []
+        self.reads = []
+        self.writes = []
+        self.deletes = []
 
-    async def fetch(self, query, *args):
-        self.query = query
-        return self.rows
-
-    async def execute(self, query, *args):
-        self.executed.append((query, args))
+    def documents(self, name):
+        return FakeCollection(self, name)
 
 
 def _guild(guild_id=1, locale=None):
@@ -73,7 +91,7 @@ def test_load_reads_known_languages_and_skips_unknown_ones():
 
     assert guild_language.language_for(1) == "de"
     assert guild_language.language_for(2) is None
-    assert "guild_languages" in pool.query
+    assert pool.reads == [("guild_languages", None)]
 
 
 def test_setting_a_language_writes_the_row_and_updates_the_cache():
@@ -81,9 +99,7 @@ def test_setting_a_language_writes_the_row_and_updates_the_cache():
 
     assert asyncio.run(guild_language.set_language(7, "FR", pool)) == "fr"
 
-    query, args = pool.executed[0]
-    assert "INSERT OR REPLACE INTO guild_languages" in query
-    assert args == (7, "fr")
+    assert pool.writes == [("guild_languages", {"guild_id": 7, "language": "fr"})]
     assert get_lang(_guild(7, "de")) == "fr"
 
 
@@ -95,7 +111,7 @@ def test_clearing_a_language_returns_the_server_to_discord():
 
     assert guild_language.language_for(7) is None
     assert get_lang(_guild(7, "de")) == "de"
-    assert "DELETE FROM guild_languages" in pool.executed[0][0]
+    assert pool.deletes == [("guild_languages", {"guild_id": 7})]
 
 
 def test_an_unsupported_language_is_rejected_before_writing():
@@ -104,7 +120,7 @@ def test_an_unsupported_language_is_rejected_before_writing():
     with pytest.raises(ValueError):
         asyncio.run(guild_language.set_language(7, "xx", pool))
 
-    assert pool.executed == []
+    assert pool.writes == []
 
 
 def test_the_language_command_is_hybrid_and_listed_under_customization():

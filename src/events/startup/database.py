@@ -1744,11 +1744,11 @@ async def _migrate_prefix_config(bot):
                 isinstance(prefix, str) for prefix in raw_prefixes
             ):
                 continue
-            await bot.cxn.execute(
-                "INSERT OR IGNORE INTO prefix_config (guild_id, prefixes) VALUES ($1, $2)",
-                guild_id,
-                raw_prefixes,
-            )
+            documents = bot.cxn.documents("prefix_config")
+            # INSERT OR IGNORE: a guild the bot has already stored keeps its
+            # configured prefixes.
+            if await documents.read_one({"guild_id": guild_id}) is None:
+                await documents.write({"guild_id": guild_id, "prefixes": raw_prefixes})
             migrated += 1
 
         backup_path = path + ".migrated"

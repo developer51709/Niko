@@ -57,7 +57,7 @@ async def load(bot) -> None:
         logging.warning("Language", "Database unavailable — servers follow Discord's language.")
         return
     try:
-        rows = await pool.fetch(f"SELECT guild_id, language FROM {TABLE}")
+        rows = await pool.documents(TABLE).read()
     except Exception as exc:
         logging.warning("Language", f"Could not read server languages: {exc}")
         return
@@ -82,11 +82,7 @@ async def set_language(guild_id: int, code: str, pool=None) -> str:
     pool = _pool(pool)
     if pool is None:
         raise RuntimeError("The primary database is unavailable.")
-    await pool.execute(
-        f"INSERT OR REPLACE INTO {TABLE} (guild_id, language) VALUES ($1, $2)",
-        guild_id,
-        code,
-    )
+    await pool.documents(TABLE).write({"guild_id": guild_id, "language": code})
     _cache[guild_id] = code
     return code
 
@@ -97,5 +93,5 @@ async def clear_language(guild_id: int, pool=None) -> None:
     pool = _pool(pool)
     if pool is None:
         raise RuntimeError("The primary database is unavailable.")
-    await pool.execute(f"DELETE FROM {TABLE} WHERE guild_id = $1", guild_id)
+    await pool.documents(TABLE).delete({"guild_id": guild_id})
     _cache.pop(guild_id, None)

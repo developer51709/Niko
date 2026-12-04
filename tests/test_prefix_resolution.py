@@ -55,24 +55,35 @@ COG_MODULES = [
 ]
 
 
+class PrefixCollection:
+    """The ``prefix_config`` collection as the document API sees it."""
+
+    def __init__(self, pool, name):
+        self.pool = pool
+        self.name = name
+
+    async def read_one(self, filter_doc):
+        self.pool.reads.append(dict(filter_doc))
+        if filter_doc.get("guild_id") != GUILD_ID:
+            return None
+        return {"guild_id": GUILD_ID, "prefixes": self.pool.prefixes}
+
+    async def write(self, document, *, key=None):
+        self.pool.writes.append((self.name, dict(document)))
+        self.pool.prefixes = document.get("prefixes")
+        return {"id": document.get("guild_id"), "created": True}
+
+
 class PrefixPool:
-    """A prefix_config table holding one row for the test guild."""
+    """A prefix_config collection holding one document for the test guild."""
 
     def __init__(self, prefixes):
         self.prefixes = prefixes
-        self.queries = []
+        self.reads = []
         self.writes = []
 
-    async def fetchrow(self, sql, *values):
-        self.queries.append((sql, values))
-        guild_id = values[0]
-        if guild_id != GUILD_ID:
-            return None
-        stored = self.prefixes if isinstance(self.prefixes, str) else json.dumps(self.prefixes)
-        return {"prefixes": stored}
-
-    async def execute(self, sql, *values):
-        self.writes.append((sql, values))
+    def documents(self, name):
+        return PrefixCollection(self, name)
 
 
 def bot_with(command_prefix, pool=None):
@@ -109,7 +120,7 @@ class DynamicPrefixTest(unittest.TestCase):
     def test_guild_prefix_is_resolved_and_awaited(self):
         prefix = asyncio.run(resolve_prefix(self.bot, ctx_for()))
         self.assertEqual(prefix, "&")
-        self.assertEqual(self.pool.queries[0][1], (GUILD_ID,))
+        self.assertEqual(self.pool.reads[0], {"guild_id": GUILD_ID})
 
     def test_no_coroutine_is_left_unawaited(self):
         self.assertEqual(
@@ -218,7 +229,10 @@ class PrefixStoreTest(unittest.TestCase):
         self.assertEqual(
             asyncio.run(config.set_prefixes(GUILD_ID, ["!", "?"], pool)), ["!", "?"]
         )
-        self.assertEqual(len(pool.writes), 1)
+        self.assertEqual(
+            pool.writes,
+            [("prefix_config", {"guild_id": GUILD_ID, "prefixes": ["!", "?"]})],
+        )
 
 
 class StaticPrefixTest(unittest.TestCase):

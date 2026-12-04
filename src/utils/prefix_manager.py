@@ -7,6 +7,9 @@ from types import SimpleNamespace
 
 import database
 
+#: The guild settings collection; ``guild_id`` is its key, ``prefixes`` a list.
+COLLECTION = "prefix_config"
+
 DEVELOPMENT = (os.getenv("DEVELOPMENT") or "").strip().lower() in {"1", "true", "yes", "on"}
 COMMAND_PREFIX = (os.getenv("COMMAND_PREFIX") or "").strip()
 DEFAULT_PREFIX = COMMAND_PREFIX or ("!" if DEVELOPMENT else ".")
@@ -42,11 +45,12 @@ async def get_prefixes(guild_id: int, pool=None) -> list[str]:
     pool = _pool(pool)
     if pool is None:
         return DEFAULT_PREFIXES.copy()
-    row = await pool.fetchrow(
-        "SELECT prefixes FROM prefix_config WHERE guild_id = $1",
-        int(guild_id),
+    document = await pool.documents(COLLECTION).read_one({"guild_id": int(guild_id)})
+    return (
+        _decode_prefixes(document.get("prefixes"))
+        if document
+        else DEFAULT_PREFIXES.copy()
     )
-    return _decode_prefixes(row.get("prefixes")) if row else DEFAULT_PREFIXES.copy()
 
 
 async def set_prefixes(guild_id: int, prefixes: list[str], pool=None) -> list[str]:
@@ -63,10 +67,8 @@ async def set_prefixes(guild_id: int, prefixes: list[str], pool=None) -> list[st
     cleaned = list(dict.fromkeys(prefix for prefix in prefixes if isinstance(prefix, str)))
     if pool is None:
         raise RuntimeError("The primary database is unavailable.")
-    await pool.execute(
-        "INSERT OR REPLACE INTO prefix_config (guild_id, prefixes) VALUES ($1, $2)",
-        int(guild_id),
-        cleaned,
+    await pool.documents(COLLECTION).write(
+        {"guild_id": int(guild_id), "prefixes": cleaned}
     )
     return cleaned
 
