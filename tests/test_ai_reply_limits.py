@@ -473,13 +473,20 @@ def test_config_is_cached_until_invalidated(tmp_path, monkeypatch):
         await ai_config.load_config(5)
 
         calls = {"count": 0}
-        real_fetchrow = pool.fetchrow
+        real_documents = pool.documents
 
-        async def counting_fetchrow(*args, **kwargs):
-            calls["count"] += 1
-            return await real_fetchrow(*args, **kwargs)
+        def counting_documents(name):
+            store = real_documents(name)
+            real_read_one = store.read_one
 
-        monkeypatch.setattr(pool, "fetchrow", counting_fetchrow)
+            async def read_one(*args, **kwargs):
+                calls["count"] += 1
+                return await real_read_one(*args, **kwargs)
+
+            store.read_one = read_one
+            return store
+
+        monkeypatch.setattr(pool, "documents", counting_documents)
         await ai_config.load_config(5)
         await ai_config.load_config(5)
         assert calls["count"] == 0          # served from cache

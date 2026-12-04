@@ -37,9 +37,14 @@ CACHE_TTL = 60.0
 #: and the dashboard.
 MIN_AI_NAME_LENGTH = 3
 
-_SELECT_COLUMNS = (
-    "guild_id, personality, enabled, ai_name, "
-    "ai_actions_experiment, better_context_experiment, multimodal_experiment"
+#: The fields every stored config carries, in the order the old row wrote them.
+_CONFIG_FIELDS = (
+    "personality",
+    "enabled",
+    "ai_name",
+    "ai_actions_experiment",
+    "better_context_experiment",
+    "multimodal_experiment",
 )
 
 _cache: dict[int, dict] = {}
@@ -76,6 +81,27 @@ async def _ensure_table(pool) -> None:
 
 def _as_bool_int(value) -> int:
     return int(value is True or str(value).lower() in {"true", "1", "yes", "on"})
+
+
+def _timestamp() -> str:
+    """The ``datetime('now')`` text the SQL table default used to store."""
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime())
+
+
+def _stored_config(config: dict) -> dict:
+    """The column values for one config, in their stored representation.
+
+    Booleans stay 0/1 integers and names stay text: the dashboard, the panel and
+    every reader expect the shape the SQLite columns had.
+    """
+    return {
+        "personality": config["personality"] if config["personality"] in _PERSONALITIES else "cafe",
+        "enabled": _as_bool_int(config["enabled"]),
+        "ai_name": str(config["ai_name"])[:32] or "Niko",
+        "ai_actions_experiment": _as_bool_int(config["ai_actions_experiment"]),
+        "better_context_experiment": _as_bool_int(config["better_context_experiment"]),
+        "multimodal_experiment": _as_bool_int(config["multimodal_experiment"]),
+    }
 
 
 def _row_get(row, name: str, default=None):
@@ -161,27 +187,19 @@ async def _read_or_default(guild_id: int) -> dict:
         return dict(_cache.get(guild_id) or DEFAULT_CONFIG)
     try:
         await _ensure_table(pool)
-        row = await pool.fetchrow(
-            f"SELECT {_SELECT_COLUMNS} FROM ai_config WHERE guild_id = $1", guild_id
-        )
-        if row is None:
+        store = pool.documents("ai_config")
+        document = await store.read_one({"guild_id": guild_id})
+        if document is None:
             # Write the defaults explicitly: on MongoDB the column DEFAULTs do
             # not exist, so a row inserted with only `guild_id` would come back
             # without a personality and every later read failed.
-            await pool.execute(
-                "INSERT OR IGNORE INTO ai_config (guild_id, personality, enabled,"
-                " ai_name, ai_actions_experiment, better_context_experiment,"
-                " multimodal_experiment) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-                guild_id,
-                DEFAULT_CONFIG["personality"],
-                _as_bool_int(DEFAULT_CONFIG["enabled"]),
-                DEFAULT_CONFIG["ai_name"],
-                _as_bool_int(DEFAULT_CONFIG["ai_actions_experiment"]),
-                _as_bool_int(DEFAULT_CONFIG["better_context_experiment"]),
-                _as_bool_int(DEFAULT_CONFIG["multimodal_experiment"]),
-            )
+            await store.write({
+                "guild_id": guild_id,
+                **_stored_config(DEFAULT_CONFIG),
+                "updated_at": _timestamp(),
+            })
             return dict(DEFAULT_CONFIG)
-        return _row_to_config(row)
+        return _row_to_config(document)
     except Exception as error:  # noqa: BLE001 - a config read must never break a reply
         logging.error("ai_config", f"Failed to read AI config for guild {guild_id}: {error}")
         return dict(_cache.get(guild_id) or DEFAULT_CONFIG)
@@ -219,17 +237,12 @@ async def save_config(
     if pool is None:
         raise RuntimeError("Database pool is not available.")
     await _ensure_table(pool)
-    await pool.execute(
-        "INSERT OR REPLACE INTO ai_config (guild_id, personality, enabled, ai_name,"
-        " ai_actions_experiment, better_context_experiment, multimodal_experiment)"
-        " VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        guild_id,
-        config["personality"] if config["personality"] in _PERSONALITIES else "cafe",
-        _as_bool_int(config["enabled"]),
-        str(config["ai_name"])[:32] or "Niko",
-        _as_bool_int(config["ai_actions_experiment"]),
-        _as_bool_int(config["better_context_experiment"]),
-        _as_bool_int(config["multimodal_experiment"]),
+    # One upsert of every stored field: saving a setting never drops the others,
+    # and a guild that has no document yet gets a complete one.
+    await pool.documents("ai_config").update(
+        {"guild_id": guild_id},
+        {"$set": {**_stored_config(config), "updated_at": _timestamp()}},
+        upsert=True,
     )
     _cache[guild_id] = config
     _cache_at[guild_id] = time.monotonic()
@@ -243,7 +256,7 @@ async def preload_all() -> int:
         return 0
     try:
         await _ensure_table(pool)
-        rows = await pool.fetch(f"SELECT {_SELECT_COLUMNS} FROM ai_config")
+        rows = await pool.documents("ai_config").read()
     except Exception as error:  # noqa: BLE001
         logging.warning("ai_config", f"Could not preload AI settings: {error}")
         return 0

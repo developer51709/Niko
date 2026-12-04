@@ -3,6 +3,8 @@ refreshes that follow a web change."""
 
 import json
 import sqlite3
+from datetime import datetime, timezone
+
 from . import config, database, discord_api, runtime
 
 
@@ -173,10 +175,15 @@ def _get_runtime_guild_profile(guild_id: str) -> dict:
     async def read_from_bot():
         if runtime._discord_bot is None or not getattr(runtime._discord_bot, "cxn", None):
             return None
-        return await runtime._discord_bot.cxn.fetchrow(
-            "SELECT display_name, bio, name_font_id, name_effect_id, name_colors "
-            "FROM guild_profiles WHERE guild_id = $1",
-            int(guild_id),
+        return await runtime._discord_bot.cxn.documents("guild_profiles").read_one(
+            {"guild_id": int(guild_id)},
+            projection={
+                "display_name": 1,
+                "bio": 1,
+                "name_font_id": 1,
+                "name_effect_id": 1,
+                "name_colors": 1,
+            },
         )
 
     if runtime._discord_bot is not None and getattr(runtime._discord_bot, "cxn", None):
@@ -219,16 +226,20 @@ def _get_runtime_guild_profile(guild_id: str) -> dict:
 def _save_runtime_guild_profile(guild_id: int, profile: dict) -> None:
     """Write a complete profile row through whichever database is active."""
     async def save_to_bot():
-        await runtime._discord_bot.cxn.execute(
-            "INSERT OR REPLACE INTO guild_profiles "
-            "(guild_id, display_name, bio, name_font_id, name_effect_id, name_colors, updated_at) "
-            "VALUES ($1, $2, $3, $4, $5, $6, datetime('now'))",
-            guild_id,
-            profile.get("display_name"),
-            profile.get("bio"),
-            profile.get("name_font_id"),
-            profile.get("name_effect_id"),
-            json.dumps(profile.get("name_colors") or []),
+        await runtime._discord_bot.cxn.documents("guild_profiles").update(
+            {"guild_id": int(guild_id)},
+            {
+                "$set": {
+                    "display_name": profile.get("display_name"),
+                    "bio": profile.get("bio"),
+                    "name_font_id": profile.get("name_font_id"),
+                    "name_effect_id": profile.get("name_effect_id"),
+                    "name_colors": json.dumps(profile.get("name_colors") or []),
+                    # Same UTC text the old ``datetime('now')`` wrote.
+                    "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+                }
+            },
+            upsert=True,
         )
 
     if runtime._discord_bot is not None and getattr(runtime._discord_bot, "cxn", None):

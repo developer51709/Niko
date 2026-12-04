@@ -7,6 +7,7 @@ through here, so a rebuild and a refresh can never drift apart.
 """
 
 import asyncio
+from datetime import datetime, timezone
 
 import discord
 
@@ -224,17 +225,20 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
         message = await channel.send(view=view)
         await _save_support_panel_record(pool, guild.id, key, channel.id, message.id)
         if unique_table:
-            old_unique = await pool.fetchrow(f"SELECT message_id FROM {unique_table} WHERE channel_id = $1 AND guild_id = $2", channel.id, guild.id)
+            store = pool.documents(unique_table)
+            key = {"channel_id": int(channel.id), "guild_id": int(guild.id)}
+            old_unique = await store.read_one(key)
             if old_unique:
                 try:
                     await channel.get_partial_message(int(old_unique["message_id"])).delete()
                 except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                     pass
-            await pool.execute(f"DELETE FROM {unique_table} WHERE channel_id = $1 AND guild_id = $2", channel.id, guild.id)
-            await pool.execute(
-                f"INSERT INTO {unique_table} (channel_id, guild_id, message_id, created_at) VALUES ($1, $2, $3, datetime('now'))",
-                channel.id, guild.id, message.id,
-            )
+            await store.delete(key)
+            await store.write({
+                **key,
+                "message_id": int(message.id),
+                "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+            })
         return message
 
     async def post_role_menu(menu_id, menu, cfg):

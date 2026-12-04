@@ -23,6 +23,8 @@ automatically after repeated failures instead of retrying it forever.
 """
 
 import asyncio
+from datetime import datetime, timezone
+
 import discord
 from discord import MediaGalleryItem, UnfurledMediaItem
 from discord.ext import commands, tasks
@@ -891,11 +893,13 @@ class Notifier(commands.Cog):
         if ctx.interaction is not None:
             await ctx.defer(ephemeral=True)
         channel = channel or ctx.channel
-        await self.bot.cxn.execute(
-            "INSERT OR REPLACE INTO notification_channels (guild_id, channel_id, updated_at) "
-            "VALUES ($1, $2, datetime('now'))",
-            ctx.guild.id,
-            channel.id,
+        await self.bot.cxn.documents("notification_channels").update(
+            {"guild_id": ctx.guild.id},
+            {"$set": {
+                "channel_id": channel.id,
+                "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+            }},
+            upsert=True,
         )
         view = discord.ui.LayoutView()
         view.add_item(discord.ui.Container(

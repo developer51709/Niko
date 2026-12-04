@@ -27,10 +27,6 @@ USER_DELETIONS: tuple[tuple[str, str], ...] = (
     ("afk_users", "user_id"),
     ("donors", "user_id"),
     ("premium_users", "user_id"),
-    ("roleplay_actions", "actor_id"),
-    ("roleplay_actions", "target_id"),
-    ("roleplay_blocks", "blocker_id"),
-    ("roleplay_blocks", "blocked_id"),
     # Niko's per-server conversation memory is personal data (the deleted
     # ``memory.json`` equivalent), so an account request clears it everywhere.
 )
@@ -44,6 +40,10 @@ USER_DOCUMENT_DELETIONS: tuple[tuple[str, str, type], ...] = (
     ("uwulock_config", "user_id", int),
     ("ai_memory", "user_id", int),
     ("voicemaster_channels", "owner_id", int),
+    ("roleplay_actions", "actor_id", int),
+    ("roleplay_actions", "target_id", int),
+    ("roleplay_blocks", "blocker_id", int),
+    ("roleplay_blocks", "blocked_id", int),
     ("staff_application_submissions", "user_id", str),
     ("staff_team_submissions", "user_id", str),
 )
@@ -125,31 +125,31 @@ async def record_ownership(
     """Store the owner of a server while the bot can still see the guild."""
     now = time.time()
     removed_at = now if removed else None
-    # Two statements instead of a repeated-placeholder upsert: the SQLite pool
-    # turns every `$n` into its own `?`, so a value reused in an ON CONFLICT
-    # clause would need to be passed twice.
-    await pool.execute(
-        "UPDATE guild_ownership SET owner_id = $1, guild_name = $2, "
-        "icon_url = $3, last_checked_at = $4, removed_at = $5 "
-        "WHERE guild_id = $6",
-        owner_id,
-        name,
-        icon_url,
-        now,
-        removed_at,
-        guild_id,
-    )
-    await pool.execute(
-        "INSERT OR IGNORE INTO guild_ownership "
-        "(guild_id, owner_id, guild_name, icon_url, first_seen_at, "
-        "last_checked_at, removed_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
-        guild_id,
-        owner_id,
-        name,
-        icon_url,
-        now,
-        now,
-        removed_at,
+    store = pool.documents("guild_ownership")
+    # ``first_seen_at`` belongs to the row's first write, so an existing record
+    # is updated in place and only a new one carries it.
+    if await store.read_one({"guild_id": guild_id}) is None:
+        await store.write({
+            "guild_id": guild_id,
+            "owner_id": owner_id,
+            "guild_name": name,
+            "icon_url": icon_url,
+            "first_seen_at": now,
+            "last_checked_at": now,
+            "removed_at": removed_at,
+        })
+        return
+    await store.update(
+        {"guild_id": guild_id},
+        {
+            "$set": {
+                "owner_id": owner_id,
+                "guild_name": name,
+                "icon_url": icon_url,
+                "last_checked_at": now,
+                "removed_at": removed_at,
+            }
+        },
     )
 
 

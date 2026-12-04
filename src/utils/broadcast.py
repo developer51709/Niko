@@ -270,9 +270,8 @@ async def _forget_stale_channel(cxn, guild_id: int, channel_id: int) -> None:
     channel or a server that removed the bot from failing every later run.
     """
     try:
-        await cxn.execute(
-            "DELETE FROM notification_channels WHERE guild_id = $1 AND channel_id = $2",
-            int(guild_id), int(channel_id),
+        await cxn.documents("notification_channels").delete(
+            {"guild_id": int(guild_id), "channel_id": int(channel_id)}
         )
     except Exception:
         pass
@@ -389,7 +388,9 @@ async def deliver_broadcast(bot, broadcast_id: str) -> None:
             return
         media = await _load_media(cxn, broadcast_id)
 
-        channels = await cxn.fetch("SELECT guild_id, channel_id FROM notification_channels")
+        channels = await cxn.documents("notification_channels").read(
+            projection={"guild_id": 1, "channel_id": 1}
+        )
         manager = BlacklistManager()
         if not getattr(manager, "_loaded", False):
             try:

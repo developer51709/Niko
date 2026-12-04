@@ -1,5 +1,7 @@
 """``.staff sendpanel status|rules``: post and refresh the persistent panels."""
 
+from datetime import datetime, timezone
+
 import discord
 from discord.ext import commands
 
@@ -8,6 +10,11 @@ from cogs.staff.base import CMDS, StaffCommands
 from cogs.staff.panels.rules import _build_rules_panel
 from cogs.staff.panels.status import STATUS_PANEL_INTERVAL, _build_status_panel, _collect_status
 from utils import logging
+
+
+def _panel_timestamp() -> str:
+    """The ``datetime('now')`` text the panel tables store in ``created_at``."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
 class PanelCommands:
@@ -55,26 +62,18 @@ class PanelCommands:
 
         # Remove the previous panel for this channel so re-running replaces it.
         cxn = getattr(self.bot, "cxn", None)
-        if cxn is not None:
+        panels = cxn.documents("persistent_status_panels") if cxn is not None else None
+        if panels is not None:
+            key = {"channel_id": target.id, "guild_id": guild_id}
             try:
-                row = await cxn.fetchrow(
-                    "SELECT message_id FROM persistent_status_panels "
-                    "WHERE channel_id = $1 AND guild_id = $2",
-                    target.id,
-                    guild_id,
-                )
-                if row:
+                row = await panels.read_one(key)
+                if row and row.get("message_id") is not None:
                     old = target.get_partial_message(int(row["message_id"]))
                     await old.delete()
             except Exception:
                 pass
             try:
-                await cxn.execute(
-                    "DELETE FROM persistent_status_panels "
-                    "WHERE channel_id = $1 AND guild_id = $2",
-                    target.id,
-                    guild_id,
-                )
+                await panels.delete(key)
             except Exception:
                 pass
 
@@ -83,16 +82,14 @@ class PanelCommands:
         status = await _collect_status(self.bot)
         panel_message = await target.send(view=_build_status_panel(self.bot, status))
 
-        if cxn is not None:
+        if panels is not None:
             try:
-                await cxn.execute(
-                    "INSERT OR REPLACE INTO persistent_status_panels "
-                    "(channel_id, guild_id, message_id, created_at) "
-                    "VALUES ($1, $2, $3, datetime('now'))",
-                    target.id,
-                    guild_id,
-                    panel_message.id,
-                )
+                await panels.write({
+                    "channel_id": target.id,
+                    "guild_id": guild_id,
+                    "message_id": panel_message.id,
+                    "created_at": _panel_timestamp(),
+                })
             except Exception as exc:
                 logging.warning("StaffPanels", f"Could not persist status panel: {exc}")
 
@@ -128,41 +125,31 @@ class PanelCommands:
         # Remove the previous rules panel for this channel so re-running
         # replaces it instead of stacking duplicates.
         cxn = getattr(self.bot, "cxn", None)
-        if cxn is not None:
+        panels = cxn.documents("persistent_rules_panels") if cxn is not None else None
+        if panels is not None:
+            key = {"channel_id": target.id, "guild_id": guild_id}
             try:
-                row = await cxn.fetchrow(
-                    "SELECT message_id FROM persistent_rules_panels "
-                    "WHERE channel_id = $1 AND guild_id = $2",
-                    target.id,
-                    guild_id,
-                )
-                if row:
+                row = await panels.read_one(key)
+                if row and row.get("message_id") is not None:
                     old = target.get_partial_message(int(row["message_id"]))
                     await old.delete()
             except Exception:
                 pass
             try:
-                await cxn.execute(
-                    "DELETE FROM persistent_rules_panels "
-                    "WHERE channel_id = $1 AND guild_id = $2",
-                    target.id,
-                    guild_id,
-                )
+                await panels.delete(key)
             except Exception:
                 pass
 
         panel_message = await target.send(view=_build_rules_panel(self.bot))
 
-        if cxn is not None:
+        if panels is not None:
             try:
-                await cxn.execute(
-                    "INSERT OR REPLACE INTO persistent_rules_panels "
-                    "(channel_id, guild_id, message_id, created_at) "
-                    "VALUES ($1, $2, $3, datetime('now'))",
-                    target.id,
-                    guild_id,
-                    panel_message.id,
-                )
+                await panels.write({
+                    "channel_id": target.id,
+                    "guild_id": guild_id,
+                    "message_id": panel_message.id,
+                    "created_at": _panel_timestamp(),
+                })
             except Exception as exc:
                 logging.warning("StaffPanels", f"Could not persist rules panel: {exc}")
 

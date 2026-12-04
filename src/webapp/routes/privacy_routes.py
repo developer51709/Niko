@@ -97,10 +97,15 @@ async def _owned_targets(bot, user_id: int) -> list[dict]:
                 str(guild.icon.url) if guild.icon else None,
             )
 
-    rows = await pool.fetch(
-        "SELECT guild_id, owner_id, guild_name, icon_url, removed_at "
-        "FROM guild_ownership WHERE owner_id = $1",
-        user_id,
+    rows = await pool.documents("guild_ownership").read(
+        {"owner_id": user_id},
+        projection={
+            "guild_id": 1,
+            "owner_id": 1,
+            "guild_name": 1,
+            "icon_url": 1,
+            "removed_at": 1,
+        },
     )
     targets: list[dict] = []
     for row in rows:
@@ -387,10 +392,7 @@ def api_staff_data_removal_review(request_id: str):
                 return jsonify({"error": "The member is no longer the owner of that server."}), 409
             if guild is None:
                 ownership = run_on_bot_loop(
-                    bot.cxn.fetchrow(
-                        "SELECT owner_id, removed_at FROM guild_ownership WHERE guild_id = $1",
-                        guild_id,
-                    ),
+                    bot.cxn.documents("guild_ownership").read_one({"guild_id": guild_id}),
                     timeout=10,
                 )
                 if ownership is None or int(ownership["owner_id"]) != int(row["user_id"]):

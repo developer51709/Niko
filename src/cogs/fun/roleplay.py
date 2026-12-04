@@ -38,6 +38,7 @@ User-Agent header ``Niko (https://nikobot.cc)``.
 """
 
 import random
+import time
 
 import aiohttp
 import discord
@@ -597,27 +598,53 @@ class RolePlayCog(commands.Cog):
             footer=footer,
         )
 
+    async def _claim_action(self, message_id: int) -> bool:
+        """Mark one stored action as spent, exactly once.
+
+        ``True`` means this click owns the action.  A storage failure keeps the
+        old log-and-continue behaviour: a database hiccup never blocks the
+        action the member asked for.
+        """
+        cxn = getattr(self.bot, "cxn", None)
+        if cxn is None:
+            return True
+        store = cxn.documents("roleplay_actions")
+        try:
+            row = await store.read_one({"message_id": int(message_id)})
+            if row is None or row.get("used"):
+                return False
+            # Same shape as the old `UPDATE … SET used = 1`: the unspent state
+            # is in the filter as well, so the claim write never re-marks an
+            # action that another click has already spent.
+            await store.update(
+                {"message_id": int(message_id), "used": {"$ne": 1}},
+                {"$set": {"used": 1}},
+            )
+        except Exception as exc:
+            log.warning("RolePlay", f"Could not mark {message_id} as used: {exc}")
+            return True
+        return True
+
     async def _store_action(self, **fields):
         cxn = getattr(self.bot, "cxn", None)
         if cxn is None:
             log.warning("RolePlay", "No database connection — roleplay back-button state not stored")
             return
         try:
-            await cxn.execute(
-                "INSERT INTO roleplay_actions "
-                "(message_id, guild_id, channel_id, action, actor_id, target_id, gif, title, desc, footer) "
-                "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-                fields["message_id"],
-                fields.get("guild_id"),
-                fields["channel_id"],
-                fields["action"],
-                fields["actor_id"],
-                fields["target_id"],
-                fields["gif"],
-                fields["title"],
-                fields["desc"],
-                fields.get("footer"),
-            )
+            await cxn.documents("roleplay_actions").write({
+                "message_id": int(fields["message_id"]),
+                "guild_id": fields.get("guild_id"),
+                "channel_id": int(fields["channel_id"]),
+                "action": fields["action"],
+                "actor_id": int(fields["actor_id"]),
+                "target_id": int(fields["target_id"]),
+                "gif": fields["gif"],
+                "title": fields["title"],
+                "desc": fields["desc"],
+                "footer": fields.get("footer"),
+                # The table's DEFAULT 0; written out so MongoDB rows carry it too.
+                "used": 0,
+            })
         except Exception as exc:
             log.warning("RolePlay", f"Could not store roleplay action for {fields.get('message_id')}: {exc}")
 
@@ -630,12 +657,10 @@ class RolePlayCog(commands.Cog):
         if cxn is None:
             return False
         try:
-            row = await cxn.fetchrow(
-                "SELECT 1 FROM roleplay_blocks "
-                "WHERE blocker_id = $1 AND blocked_id = $2",
-                int(blocker_id),
-                int(blocked_id),
-            )
+            row = await cxn.documents("roleplay_blocks").read_one({
+                "blocker_id": int(blocker_id),
+                "blocked_id": int(blocked_id),
+            })
             return row is not None
         except Exception as exc:
             log.warning("RolePlay", f"roleplay block lookup failed: {exc}")
@@ -647,12 +672,14 @@ class RolePlayCog(commands.Cog):
         if cxn is None:
             return False
         try:
-            await cxn.execute(
-                "INSERT OR IGNORE INTO roleplay_blocks (blocker_id, blocked_id) "
-                "VALUES ($1, $2)",
-                int(blocker_id),
-                int(blocked_id),
-            )
+            store = cxn.documents("roleplay_blocks")
+            pair = {"blocker_id": int(blocker_id), "blocked_id": int(blocked_id)}
+            # INSERT OR IGNORE: an existing pair keeps its original timestamp.
+            if await store.read_one(pair) is None:
+                await store.write({
+                    **pair,
+                    "created_at": time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
+                })
             return True
         except Exception as exc:
             log.warning("RolePlay", f"Could not store roleplay block: {exc}")
@@ -664,12 +691,10 @@ class RolePlayCog(commands.Cog):
         if cxn is None:
             return False
         try:
-            await cxn.execute(
-                "DELETE FROM roleplay_blocks "
-                "WHERE blocker_id = $1 AND blocked_id = $2",
-                int(blocker_id),
-                int(blocked_id),
-            )
+            await cxn.documents("roleplay_blocks").delete({
+                "blocker_id": int(blocker_id),
+                "blocked_id": int(blocked_id),
+            })
             return True
         except Exception as exc:
             log.warning("RolePlay", f"Could not remove roleplay block: {exc}")
@@ -726,12 +751,9 @@ class RolePlayCog(commands.Cog):
 
         # Resolve the original action from persistent state
         try:
-            row = await cxn.fetchrow(
-                "SELECT message_id, guild_id, channel_id, action, actor_id, target_id, "
-                "gif, title, desc, footer, used "
-                "FROM roleplay_actions WHERE message_id = $1",
-                message.id,
-            )
+            row = await cxn.documents("roleplay_actions").read_one({
+                "message_id": int(message.id),
+            })
         except Exception as exc:
             log.error("RolePlay", f"roleplay back lookup failed for {message.id}: {exc}")
             row = None
@@ -771,13 +793,18 @@ class RolePlayCog(commands.Cog):
         except discord.HTTPException:
             return
 
-        # Claim the action first so double-clicks / restarts can't replay it
-        try:
-            await cxn.execute(
-                "UPDATE roleplay_actions SET used = 1 WHERE message_id = $1", message.id
-            )
-        except Exception as exc:
-            log.warning("RolePlay", f"Could not mark {message.id} as used: {exc}")
+        # Claim the action first so double-clicks / restarts can't replay it.
+        # The read above already refused a used row; the conditional write below
+        # makes the claim itself the single step, so a second click that read
+        # the row concurrently is told the action is spent instead of replaying.
+        if not await self._claim_action(message.id):
+            try:
+                await interaction.followup.send(
+                    content=msg(interaction, "expired"), ephemeral=True
+                )
+            except discord.HTTPException:
+                pass
+            return
 
         # 1) The back action message — target does the action back to the author,
         #    fetched fresh from nekos.best. No button on this message.

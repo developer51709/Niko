@@ -167,9 +167,7 @@ class BlacklistManager:
 
         for owner_id in OWNER_IDS:
             try:
-                await pool.execute(
-                    "DELETE FROM abuse_strikes WHERE user_id = $1", int(owner_id)
-                )
+                await pool.documents("abuse_strikes").delete({"user_id": int(owner_id)})
             except Exception as exc:
                 logging.debug(
                     "blacklist_manager",
@@ -411,11 +409,15 @@ class BlacklistManager:
 
             now = time.time()
             try:
-                row = await pool.fetchrow("SELECT strikes FROM abuse_strikes WHERE user_id = $1", int(user_id))
+                strikes_store = pool.documents("abuse_strikes")
+                row = await strikes_store.read_one({"user_id": int(user_id)})
+                # The escalation below is computed from the same capped count
+                # that is stored, so a fourth strike reads as permanent too.
                 strikes = min(3, int(row["strikes"] if row else 0) + 1)
-                await pool.execute(
-                    "INSERT OR REPLACE INTO abuse_strikes (user_id, strikes, updated_at) VALUES ($1, $2, $3)",
-                    int(user_id), strikes, now,
+                await strikes_store.update(
+                    {"user_id": int(user_id)},
+                    {"$set": {"strikes": strikes, "updated_at": now}},
+                    upsert=True,
                 )
                 permanent = strikes >= 3
                 duration_seconds = (60 * 60, 24 * 60 * 60)[strikes - 1] if strikes < 3 else None

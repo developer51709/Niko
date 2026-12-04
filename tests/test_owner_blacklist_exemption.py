@@ -99,18 +99,60 @@ class _GuildDocuments(_UserDocuments):
         return [dict(row) for row in self.pool.guild_rows if self._matches(row, filter_doc)]
 
 
+class _StrikeDocuments:
+    """The abuse strike document store over the fake pool's strike rows."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    @staticmethod
+    def _matches(row, filter_doc):
+        return all(row.get(key) == value for key, value in (filter_doc or {}).items())
+
+    async def read_one(self, filter_doc, projection=None):
+        for row in self.pool.strike_rows:
+            if self._matches(row, filter_doc):
+                return dict(row)
+        return None
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        self.pool.writes.append(("strike-update", dict(filter_doc), update))
+        for row in self.pool.strike_rows:
+            if self._matches(row, filter_doc):
+                row.update(update.get("$set") or {})
+                return {"matched_count": 1, "modified_count": 1, "upserted_id": None}
+        if upsert:
+            row = dict(filter_doc)
+            row.update(update.get("$set") or {})
+            self.pool.strike_rows.append(row)
+            return {"matched_count": 0, "modified_count": 0, "upserted_id": "new"}
+        return {"matched_count": 0, "modified_count": 0, "upserted_id": None}
+
+    async def delete(self, filter_doc, *, many=False):
+        self.pool.writes.append(("strike-delete", dict(filter_doc)))
+        kept = [
+            row for row in self.pool.strike_rows if not self._matches(row, filter_doc)
+        ]
+        removed = len(self.pool.strike_rows) - len(kept)
+        self.pool.strike_rows = kept
+        return removed
+
+
 class _Pool:
     """Records the SQL a fake pool is asked to run."""
 
-    def __init__(self, user_rows=(), guild_rows=()):
+    def __init__(self, user_rows=(), guild_rows=(), strike_rows=()):
         self.user_rows = list(user_rows)
         self.guild_rows = list(guild_rows)
+        self.strike_rows = list(strike_rows)
         self.statements = []
         self.writes = []
 
     def documents(self, name):
         if name == "blacklist_guilds":
             return _GuildDocuments(self)
+        if name == "abuse_strikes":
+            return _StrikeDocuments(self)
         assert name == "blacklist_users", name
         return _UserDocuments(self)
 
@@ -180,8 +222,10 @@ class OwnerExemptionTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(result, {"strikes": 0, "blacklisted": False,
                                   "permanent": False, "expires_at": None})
-        self.assertEqual(pool.ran("abuse_strikes"), [])
         self.assertEqual(pool.writes, [])
+        self.assertEqual(
+            [write for write in pool.writes if write[0].startswith("strike")], []
+        )
 
     async def test_an_existing_owner_row_is_cleared_when_the_cache_loads(self):
         pool = self._install(_Pool(
@@ -198,11 +242,15 @@ class OwnerExemptionTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(("delete", {"id": OTHER}), pool.writes)
 
     async def test_existing_owner_strikes_are_cleared_too(self):
-        pool = self._install(_Pool())
+        pool = self._install(_Pool(strike_rows=[
+            {"user_id": OWNER, "strikes": 3, "updated_at": 1.0},
+            {"user_id": OTHER, "strikes": 1, "updated_at": 1.0},
+        ]))
 
         await BlacklistManager().load()
 
-        self.assertIn((OWNER,), pool.ran("DELETE FROM abuse_strikes"))
+        self.assertEqual([row["user_id"] for row in pool.strike_rows], [OTHER])
+        self.assertIn(("strike-delete", {"user_id": OWNER}), pool.writes)
 
     async def test_a_cached_owner_entry_cannot_lock_them_out(self):
         self._install(_Pool())

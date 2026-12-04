@@ -16,9 +16,41 @@ import time
 import uuid
 from typing import Any
 
+#: The fields every caller of :func:`get_echo_message` and
+#: :func:`get_echo_report` expects, in the order the old SELECT listed them.
+MESSAGE_FIELDS = {
+    "echo_id": 1,
+    "message_id": 1,
+    "guild_id": 1,
+    "channel_id": 1,
+    "author_id": 1,
+    "content": 1,
+    "truncated": 1,
+    "created_at": 1,
+    "removed_at": 1,
+}
+REPORT_FIELDS = {
+    "report_id": 1,
+    "echo_id": 1,
+    "reporter_id": 1,
+    "reason": 1,
+    "status": 1,
+    "created_at": 1,
+    "reviewed_by": 1,
+    "reviewed_at": 1,
+}
+
 
 def _row(row) -> dict[str, Any] | None:
-    return dict(row) if row is not None else None
+    """A stored row in the shape the SQL SELECT used to return.
+
+    MongoDB hands ``_id`` back with every document; it is the echo or report
+    id rather than a separate field, so it is dropped to keep the caller's
+    shape exactly as before.
+    """
+    if row is None:
+        return None
+    return {key: value for key, value in dict(row).items() if key != "_id"}
 
 
 async def record_echo_message(
@@ -34,13 +66,19 @@ async def record_echo_message(
 ) -> dict[str, Any]:
     """Store the message details needed by the info and report views."""
     created_at = time.time()
-    await pool.execute(
-        "INSERT INTO echo_messages "
-        "(echo_id, message_id, guild_id, channel_id, author_id, content, truncated, created_at) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
-        str(echo_id), int(message_id), int(guild_id), int(channel_id),
-        int(author_id), str(content), 1 if truncated else 0, created_at,
-    )
+    await pool.documents("echo_messages").write({
+        "echo_id": str(echo_id),
+        "message_id": int(message_id),
+        "guild_id": int(guild_id),
+        "channel_id": int(channel_id),
+        "author_id": int(author_id),
+        "content": str(content),
+        "truncated": 1 if truncated else 0,
+        "created_at": created_at,
+        # The INSERT left this column out, so it read back as NULL; storing the
+        # null keeps the document's fields (and a projected read) the same.
+        "removed_at": None,
+    })
     return {
         "echo_id": str(echo_id),
         "message_id": int(message_id),
@@ -55,27 +93,20 @@ async def record_echo_message(
 
 
 async def get_echo_message(pool, echo_id: str) -> dict[str, Any] | None:
-    row = await pool.fetchrow(
-        "SELECT echo_id, message_id, guild_id, channel_id, author_id, content, "
-        "truncated, created_at, removed_at FROM echo_messages WHERE echo_id = $1",
-        str(echo_id),
-    )
-    return _row(row)
+    return _row(await pool.documents("echo_messages").read_one(
+        {"echo_id": str(echo_id)}, projection=MESSAGE_FIELDS,
+    ))
 
 
 async def mark_echo_removed(pool, echo_id: str) -> None:
-    await pool.execute(
-        "UPDATE echo_messages SET removed_at = $1 WHERE echo_id = $2",
-        time.time(), str(echo_id),
+    await pool.documents("echo_messages").update(
+        {"echo_id": str(echo_id)},
+        {"$set": {"removed_at": time.time()}},
     )
 
 
 async def report_count(pool, echo_id: str) -> int:
-    value = await pool.fetchval(
-        "SELECT COUNT(*) FROM echo_reports WHERE echo_id = $1",
-        str(echo_id),
-    )
-    return int(value or 0)
+    return int(await pool.documents("echo_reports").count({"echo_id": str(echo_id)}))
 
 
 async def create_echo_report(
@@ -86,23 +117,31 @@ async def create_echo_report(
     reason: str = "",
 ) -> tuple[dict[str, Any], bool]:
     """Create a pending report, or return the reporter's existing pending one."""
-    existing = await pool.fetchrow(
-        "SELECT report_id, echo_id, reporter_id, reason, status, created_at, "
-        "reviewed_by, reviewed_at FROM echo_reports "
-        "WHERE echo_id = $1 AND reporter_id = $2 AND status = 'pending'",
-        str(echo_id), int(reporter_id),
+    store = pool.documents("echo_reports")
+    existing = await store.read_one(
+        {
+            "echo_id": str(echo_id),
+            "reporter_id": int(reporter_id),
+            "status": "pending",
+        },
+        projection=REPORT_FIELDS,
     )
     if existing is not None:
-        return dict(existing), False
+        return _row(existing), False
 
     report_id = uuid.uuid4().hex
     created_at = time.time()
-    await pool.execute(
-        "INSERT INTO echo_reports "
-        "(report_id, echo_id, reporter_id, reason, status, created_at) "
-        "VALUES ($1, $2, $3, $4, 'pending', $5)",
-        report_id, str(echo_id), int(reporter_id), str(reason or "")[:1000], created_at,
-    )
+    await store.write({
+        "report_id": report_id,
+        "echo_id": str(echo_id),
+        "reporter_id": int(reporter_id),
+        "reason": str(reason or "")[:1000],
+        "status": "pending",
+        "created_at": created_at,
+        # Columns the INSERT omitted, stored as the NULL they read back as.
+        "reviewed_by": None,
+        "reviewed_at": None,
+    })
     return {
         "report_id": report_id,
         "echo_id": str(echo_id),
@@ -116,12 +155,9 @@ async def create_echo_report(
 
 
 async def get_echo_report(pool, report_id: str) -> dict[str, Any] | None:
-    row = await pool.fetchrow(
-        "SELECT report_id, echo_id, reporter_id, reason, status, created_at, "
-        "reviewed_by, reviewed_at FROM echo_reports WHERE report_id = $1",
-        str(report_id),
-    )
-    return _row(row)
+    return _row(await pool.documents("echo_reports").read_one(
+        {"report_id": str(report_id)}, projection=REPORT_FIELDS,
+    ))
 
 
 async def resolve_echo_report(
@@ -138,11 +174,19 @@ async def resolve_echo_report(
     if current is None or current.get("status") != "pending":
         return None
     reviewed_at = time.time()
-    await pool.execute(
-        "UPDATE echo_reports SET status = $1, reviewed_by = $2, reviewed_at = $3 "
-        "WHERE report_id = $4 AND status = 'pending'",
-        status, int(reviewer_id), reviewed_at, str(report_id),
+    # The filter keeps the compare-and-set the SQL UPDATE had: a report that
+    # another reviewer resolved in the meantime is left alone and reported as
+    # already handled.
+    result = await pool.documents("echo_reports").update(
+        {"report_id": str(report_id), "status": "pending"},
+        {"$set": {
+            "status": status,
+            "reviewed_by": int(reviewer_id),
+            "reviewed_at": reviewed_at,
+        }},
     )
+    if not result.get("matched_count"):
+        return None
     current.update({
         "status": status,
         "reviewed_by": int(reviewer_id),
@@ -178,7 +222,6 @@ async def warning_count(pool, user_id: int) -> int:
 
 async def delete_echo_report(pool, report_id: str) -> None:
     """Discard a pending report when its staff message could not be posted."""
-    await pool.execute(
-        "DELETE FROM echo_reports WHERE report_id = $1 AND status = 'pending'",
-        str(report_id),
+    await pool.documents("echo_reports").delete(
+        {"report_id": str(report_id), "status": "pending"},
     )

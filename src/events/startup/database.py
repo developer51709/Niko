@@ -35,12 +35,22 @@ async def _migrate_follows(bot):
     # Backfill so the dashboard can show health for rows created before the
     # migration: a paused flag of NULL would render as an unknown state.
     try:
-        await bot.cxn.execute(
-            "UPDATE follows SET enabled = 1 WHERE enabled IS NULL"
-        )
-        await bot.cxn.execute(
-            "UPDATE follows SET failures = 0 WHERE failures IS NULL"
-        )
+        follows_store = bot.cxn.documents("follows")
+        for document in await follows_store.read():
+            patch = {}
+            if document.get("enabled") is None:
+                patch["enabled"] = 1
+            if document.get("failures") is None:
+                patch["failures"] = 0
+            if patch:
+                await follows_store.update(
+                    {
+                        "guild_id": document["guild_id"],
+                        "platform": document["platform"],
+                        "username": document["username"],
+                    },
+                    {"$set": patch},
+                )
     except Exception:
         pass
 
@@ -577,13 +587,21 @@ async def _create_tables(bot):
         try:
             old_conn = _sqlite3.connect(old_follows)
             rows = old_conn.execute("SELECT * FROM follows").fetchall()
+            follows_store = bot.cxn.documents("follows")
             for row in rows:
-                await bot.cxn.execute(
-                    "INSERT OR IGNORE INTO follows "
-                    "(guild_id, platform, username, channel_id, template, last_post_id) "
-                    "VALUES ($1, $2, $3, $4, $5, $6)",
-                    row[0], row[1], row[2], row[3], row[4], row[5]
-                )
+                key = {
+                    "guild_id": row[0],
+                    "platform": row[1],
+                    "username": row[2],
+                }
+                if await follows_store.read_one(key) is not None:
+                    continue
+                await follows_store.write({
+                    **key,
+                    "channel_id": row[3],
+                    "template": row[4],
+                    "last_post_id": row[5],
+                })
             old_conn.close()
             os.rename(old_follows, old_follows + ".migrated")
             logging.success("DB", "Migrated follows.db → database.db")
@@ -1783,14 +1801,17 @@ async def _backfill_youtube_history(bot):
         (document.get("channel_id"), document.get("video_id"))
         for document in await history.read()
     }
-    rows = await bot.cxn.fetch(
-        "SELECT channel_id, last_video FROM youtube WHERE last_video IS NOT NULL"
+    rows = await bot.cxn.documents("youtube").read(
+        projection={"channel_id": 1, "last_video": 1}
     )
     for row in rows:
-        key = (row["channel_id"], row["last_video"])
+        last_video = row.get("last_video")
+        if last_video is None:
+            continue
+        key = (row.get("channel_id"), last_video)
         if key in known:
             continue
-        await history.write({"channel_id": row["channel_id"], "video_id": row["last_video"]})
+        await history.write({"channel_id": row.get("channel_id"), "video_id": last_video})
         known.add(key)
 
 

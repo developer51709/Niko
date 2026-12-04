@@ -140,24 +140,24 @@ async def record_lock(
     """Persist what a feature looked like before the lockdown switched it off."""
     if pool is None:
         return
-    await pool.execute(
-        "INSERT OR REPLACE INTO guild_feature_locks "
-        "(guild_id, feature, previous_state, note, locked_at) VALUES ($1, $2, $3, $4, $5)",
-        int(guild_id),
-        feature,
-        json.dumps(previous_state or {}),
-        note,
-        _utc_now(),
+    # One document per (guild_id, feature): the composite filter supplies the
+    # new row's key on an upsert, so a re-lock replaces the earlier record.
+    await pool.documents("guild_feature_locks").update(
+        {"guild_id": int(guild_id), "feature": feature},
+        {"$set": {
+            "previous_state": json.dumps(previous_state or {}),
+            "note": note,
+            "locked_at": _utc_now(),
+        }},
+        upsert=True,
     )
 
 
 async def clear_lock(pool, guild_id: int, feature: str) -> None:
     if pool is None:
         return
-    await pool.execute(
-        "DELETE FROM guild_feature_locks WHERE guild_id = $1 AND feature = $2",
-        int(guild_id),
-        feature,
+    await pool.documents("guild_feature_locks").delete(
+        {"guild_id": int(guild_id), "feature": feature}
     )
 
 
@@ -166,10 +166,8 @@ async def read_locks(pool, guild_id: int) -> list:
     if pool is None:
         return []
     try:
-        rows = await pool.fetch(
-            "SELECT feature, previous_state, note, locked_at "
-            "FROM guild_feature_locks WHERE guild_id = $1",
-            int(guild_id),
+        rows = await pool.documents("guild_feature_locks").read(
+            {"guild_id": int(guild_id)}
         )
     except Exception:
         return []

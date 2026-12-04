@@ -516,7 +516,9 @@ def api_staff_reset_guild_profile(guild_id):
         return jsonify({"error": "Discord rejected the guild profile reset.", "details": response.text[:250]}), 502
     try:
         if getattr(_discord_bot, "cxn", None):
-            run_on_bot_loop(_discord_bot.cxn.execute("DELETE FROM guild_profiles WHERE guild_id = $1", int(guild_id)))
+            run_on_bot_loop(
+                _discord_bot.cxn.documents("guild_profiles").delete({"guild_id": int(guild_id)})
+            )
         conn = sqlite_connect()
         try:
             if conn:

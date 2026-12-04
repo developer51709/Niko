@@ -541,8 +541,8 @@ async def _status_refresh_loop(bot):
             try:
                 cxn = getattr(bot, "cxn", None)
                 if cxn is not None:
-                    rows = await cxn.fetch(
-                        "SELECT channel_id, message_id FROM persistent_status_panels"
+                    rows = await cxn.documents("persistent_status_panels").read(
+                        projection={"channel_id": 1, "message_id": 1}
                     )
                 if rows:
                     # A first pass (or one whose prefetch never finished) still

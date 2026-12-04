@@ -162,7 +162,8 @@ def test_blacklisted_servers_are_skipped_at_snapshot_time():
     source = (ROOT / "src/utils/broadcast.py").read_text(encoding="utf-8")
     assert "def split_targets" in source
     assert "is_blacklisted(guild_id)" in source
-    assert "SELECT guild_id, channel_id FROM notification_channels" in source
+    assert 'documents("notification_channels").read(' in source
+    assert "FROM notification_channels" not in source
 
 
 # ── The document backend needs a primary key for every broadcast table ──
@@ -373,6 +374,33 @@ class _MediaDocuments:
         return None
 
 
+class _NotificationDocuments:
+    """The per-guild announcement opt-ins as documents."""
+
+    def __init__(self, cxn):
+        self.cxn = cxn
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        return [
+            {"guild_id": guild_id, "channel_id": channel_id}
+            for guild_id, channel_id in self.cxn.guilds.items()
+        ]
+
+    async def read_one(self, filter_doc, projection=None):
+        guild_id = (filter_doc or {}).get("guild_id")
+        channel_id = self.cxn.guilds.get(guild_id)
+        if channel_id is None:
+            return None
+        return {"guild_id": guild_id, "channel_id": channel_id}
+
+    async def delete(self, filter_doc, *, many=False):
+        guild_id = (filter_doc or {}).get("guild_id")
+        if self.cxn.guilds.get(guild_id) != (filter_doc or {}).get("channel_id"):
+            return 0
+        del self.cxn.guilds[guild_id]
+        return 1
+
+
 class _Cxn:
     """Just enough of the pool API for one delivery run."""
 
@@ -391,26 +419,10 @@ class _Cxn:
             return _TargetDocuments(self)
         if name == "staff_broadcast_media":
             return _MediaDocuments(self)
+        if name == "notification_channels":
+            return _NotificationDocuments(self)
         assert name == "staff_broadcasts", name
         return _BroadcastDocuments(self)
-
-    async def fetch(self, query, *args):
-        text = " ".join(query.split())
-        if "FROM notification_channels" in text:
-            return [
-                {"guild_id": guild, "channel_id": channel}
-                for guild, channel in self.guilds.items()
-            ]
-        raise AssertionError(text)
-
-    async def execute(self, query, *args):
-        text = " ".join(query.split())
-        if text.startswith("DELETE FROM notification_channels"):
-            guild_id, channel_id = args
-            if self.guilds.get(guild_id) == channel_id:
-                self.guilds.pop(guild_id)
-            return
-        raise AssertionError(text)
 
 
 class _Bot:
