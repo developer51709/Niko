@@ -7,6 +7,15 @@ import { Resvg } from "@resvg/resvg-js";
 import * as fontkit from "fontkit";
 import sharp from "sharp";
 import { parseChangelogEntry, sortChangelog, type ChangelogEntry } from "./src/content/changelog/schema";
+import {
+  LLMS_COMMANDS,
+  LLMS_DOC_GROUPS,
+  LLMS_FEATURES,
+  LLMS_GETTING_STARTED,
+  LLMS_OPTIONAL_LINKS,
+  LLMS_OVERVIEW,
+  LLMS_SUMMARY,
+} from "./src/content/llms";
 
 const SITE_URL = "https://nikobot.cc";
 const DOC_CONTENT_DIRECTORY = path.resolve(fileURLToPath(new URL(".", import.meta.url)), "src/content/docs");
@@ -96,8 +105,19 @@ function changelogMarkdown(entry: ChangelogEntry) {
   return `${lines.join("\n")}\n`;
 }
 
+type DocEntry = { slug: string; title: string; excerpt: string; category: string; order: number };
+
+// A doc's frontmatter values are JSON strings, which is also how the dashboard
+// reads them (``web/src/data/docs.ts``), so an excerpt with quotes or a colon
+// stays intact.
+function readFrontmatterString(values: Map<string, string>, key: string, file: string) {
+  const value = values.get(key);
+  if (!value) throw new Error(`Missing ${key} in ${file}`);
+  return JSON.parse(value) as string;
+}
+
 function writeMachineReadableContent(dist: string) {
-  const docLinks: string[] = [];
+  const docs: DocEntry[] = [];
   for (const file of fs.readdirSync(DOC_CONTENT_DIRECTORY).filter((name: string) => name.endsWith(".mdx"))) {
     const source = fs.readFileSync(path.join(DOC_CONTENT_DIRECTORY, file), "utf8");
     const frontmatter = source.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
@@ -107,16 +127,37 @@ function writeMachineReadableContent(dist: string) {
       const field = line.match(DOC_FRONTMATTER_FIELD);
       if (field) values.set(field[1], field[2]);
     }
-    const slug = values.get("slug");
-    const title = values.get("title");
-    if (!slug || !title) throw new Error(`Missing required MDX metadata in ${file}`);
+    const slug = readFrontmatterString(values, "slug", file);
+    const title = readFrontmatterString(values, "title", file);
+    docs.push({
+      slug,
+      title,
+      excerpt: readFrontmatterString(values, "excerpt", file),
+      category: readFrontmatterString(values, "category", file),
+      order: Number(values.get("order") ?? 0),
+    });
     const body = frontmatter[2].trim();
-    const markdown = `${body.startsWith("#") ? "" : `# ${JSON.parse(title) as string}\n\n`}${body}\n`;
-    const markdownPath = path.join(dist, "docs", `${JSON.parse(slug) as string}.md`);
+    const markdown = `${body.startsWith("#") ? "" : `# ${title}\n\n`}${body}\n`;
+    const markdownPath = path.join(dist, "docs", `${slug}.md`);
     fs.mkdirSync(path.dirname(markdownPath), { recursive: true });
     fs.writeFileSync(markdownPath, markdown);
-    docLinks.push(`- [${JSON.parse(title) as string}](https://nikobot.cc/docs/${JSON.parse(slug) as string}.md)`);
   }
+
+  // The docs center groups by category, so the index does too: one list per
+  // section, in the section's own order, each page with the excerpt that
+  // describes it. A category with no pages is simply left out.
+  const docSections = LLMS_DOC_GROUPS.flatMap(({ id, label }) => {
+    const entries = docs
+      .filter((doc) => doc.category === id)
+      .sort((a, b) => a.order - b.order || a.slug.localeCompare(b.slug));
+    if (!entries.length) return [];
+    return [
+      `### ${label}`,
+      "",
+      ...entries.map((doc) => `- [${doc.title}](https://nikobot.cc/docs/${doc.slug}.md) — ${doc.excerpt}`),
+      "",
+    ];
+  });
 
   const changelogLinks = CHANGELOG.map((entry) => {
     const markdownPath = path.join(dist, "changelog", `${entry.slug}.md`);
@@ -128,15 +169,35 @@ function writeMachineReadableContent(dist: string) {
   const index = [
     "# Niko",
     "",
-    "> Niko is a Discord bot and companion for community servers. This index links to its complete public documentation and release notes in Markdown format.",
+    `> ${LLMS_SUMMARY}`,
+    "",
+    ...LLMS_OVERVIEW.flatMap((paragraph) => [paragraph, ""]),
+    "## Features",
+    "",
+    ...LLMS_FEATURES.map((feature) => `- **${feature.name}** — ${feature.summary}`),
+    "",
+    "## Commands",
+    "",
+    "Niko answers slash commands, prefix commands, hybrids and context menus. The groups below are the current surface; the dashboard's live command directory is the source of truth.",
+    "",
+    ...LLMS_COMMANDS.map((group) => `- **${group.area}** — ${group.commands}`),
+    "",
+    "## Getting started",
+    "",
+    ...LLMS_GETTING_STARTED.map((link) => `- [${link.title}](${link.url}) — ${link.summary}`),
     "",
     "## Documentation",
     "",
-    ...docLinks,
-    "",
+    ...docSections,
     "## Changelog",
     "",
+    "Every release, newest first. The same notes are browsable at https://nikobot.cc/changelog.",
+    "",
     ...changelogLinks,
+    "",
+    "## Optional",
+    "",
+    ...LLMS_OPTIONAL_LINKS.map((link) => `- [${link.title}](${link.url}) — ${link.summary}`),
     "",
   ].join("\n");
   fs.writeFileSync(path.join(dist, "llms.txt"), index);

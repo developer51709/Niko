@@ -1,61 +1,151 @@
 # Niko
 
-> Niko is a Discord bot and companion for community servers. This index links to its complete public documentation and release notes in Markdown format.
+> Niko is the warm, capable Discord companion for communities that care: self-hostable moderation, leveling, economy, music, tickets, giveaways, social feeds, AI, and a full web dashboard in one bot.
+
+Niko is a self-hosted Discord bot and companion app for community servers. It is built for communities that want thoughtful moderation, engaging social features, and a dashboard that reflects how their server is actually doing, without handing that control to someone else's hosted service.
+
+The project ships as one deployment: a supervisor process that owns the public port and the update/rollback path, a gateway bot, a Flask API, and a React dashboard. The bot, the API and the dashboard share one database, so a setting changed in the dashboard applies in Discord immediately. Python 3.10+ and discord.py 2.7+ run the bot, Flask serves the API and the site, React 18 with TypeScript and Vite build the dashboard, and MongoDB is used when configured with SQLite and JSON fallbacks.
+
+Niko is free for every server. Niko Premium is an optional paid per-server subscription that adds AI image moderation for every image posted in the server; moderation, economy, leveling, tickets, giveaways, music, social features and the dashboard stay free. Niko also has a documented developer platform at https://nikobot.cc/developers, where integrations read and write server data through scoped API keys and signed webhooks.
+
+Every documentation page and changelog entry linked below is also served as plain Markdown by appending .md to its URL, so an assistant can read the full text without scraping rendered pages.
+
+## Features
+
+- **Moderation and safety** — Kick, ban, mute, tempmute, warn, purge, slowmode and channel lockdown, with case history, per-server exemption lists and moderation logs. AutoMod catches spam, invite links, blocked words, mass mentions, join raids and external-app abuse, and Niko Premium adds AI NSFW image filtering. Owner staff can blacklist servers with a reversible lockdown and hear appeals.
+- **Leveling and economy** — Per-message XP with configurable curves, role rewards, rank cards and live server leaderboards at /levels/<server id>. The account-wide economy covers jobs, banking and interest, daily streaks, shops and collectibles, crime and robbery, a weekly lottery, achievements, top.gg voting rewards, and a global leaderboard with a privacy control.
+- **Music and voice** — Lavalink playback with queue, loop, shuffle, volume and seek, YouTube, Spotify and direct URL support, and live now-playing cards. A shared music room adds a DJ role and collaborative playlists, the now-playing panel can launch a Discord Activity player, Last.fm linking adds listening cards and server music boards, and VoiceMaster creates temporary voice channels.
+- **Tickets and support** — Persistent ticket panels with categories, support roles and private ticket channels. Every ticket can be rendered as a Discord-styled HTML transcript, viewed on the web or downloaded as TXT, HTML, CSV or JSON.
+- **Community and social** — Giveaways with account-age, server-age, role and booster requirements plus giveaway bans; polls, suggestions with voting, a starboard, custom tags, birthdays, reminders, AFK, highlights and message sniping. Boost and unboost announcements are customizable and boosters can style and share personal roles. The social notifier posts YouTube, Twitch, X, TikTok, Bluesky and Reddit updates, and roleplay commands can be blocked per member.
+- **AI companion** — OpenAI-compatible chat with per-server and per-user memory, a configurable name, identity and tone for each server, image generation, translation, definitions and AI-assisted error reports.
+- **Logging** — Per-category server event logs with rich embeds, image attachments, avatar-change tracking and detailed audit trails, kept reliable during busy periods.
+- **Web dashboard** — Discord OAuth sign-in, per-server settings, a server-profile editor for Niko's own name, images, bio and colors, analytics and server pulse, personal economy and achievement tabs, staff application forms, a staff workspace, owner billing, live command directory and a public status page with owner-only maintenance mode.
+- **Developer platform** — A versioned API v1 with scoped keys for economy, leveling, users, warnings and blacklist data, signed warning webhooks with retries, a developer portal for applications, one-time keys, request logs and webhooks, and a verified-application process for bots that share server data.
+- **Operations and self-hosting** — A supervisor keeps the public port and /health up while the database, dashboard and gateway children restart independently, and owns updates with rollback. Optional Cloudflare Workers proxy Discord egress with latency and error telemetry, and a request-record store plus honeypot guard document and answer intrusion attempts.
+
+## Commands
+
+Niko answers slash commands, prefix commands, hybrids and context menus. The groups below are the current surface; the dashboard's live command directory is the source of truth.
+
+- **Economy** — `/balance` `/daily` `/work` `/job` `/shop` `/bank` `/lottery` `/pay` `/crime` `/rob`
+- **Leveling** — `/leveling rank` `/leveling leaderboard` `/leveling panel` `/leveling config`
+- **Music** — `/play` `/nowplaying` `/queue` `/skip` `/stop` `/loop` `/shuffle` `/volume`
+- **Moderation** — `/kick` `/ban` `/warn` `/mute` `/purge` `/automod` `/whitelist`
+- **Giveaways** — `/giveaway start` `/giveaway end` `/giveaway reroll` `/giveaway list`
+- **Tickets** — `/ticket panel` `/ticket config` `/close` `/delete`
+- **Community** — `/poll` `/suggest` `/starboard` `/tag` `/birthday` `/highlight` `/notifier`
+- **AI** — `/favor` `/memory` `/imagine` `/translate` `/define`, plus @Niko mentions
+- **Fun** — `/hug` `/pat` `/boop` `/meme` `/cat` `/afk` `/snipe`
+- **Utility** — `/remind` `/serverinfo` `/userinfo` `/avatar` `/prefix` `/language`
+- **Admin** — `/reload` `/sync` `/emojisync` `/onboarding` `/voicemaster` `/trigger`
+
+## Getting started
+
+- [Add Niko to a server](https://discord.com/oauth2/authorize?client_id=1520558530472448170) — The current Discord OAuth invite for Niko.
+- [Quick start guide](https://nikobot.cc/docs/tips-getting-started.md) — Invite Niko, verify permissions, and enable the features a server needs.
+- [Setup and permissions](https://nikobot.cc/docs/setup-and-permissions.md) — Grant only the permissions the enabled features use, and check role hierarchy first.
+- [Using the web dashboard](https://nikobot.cc/docs/dashboard.md) — Sign in with Discord, pick a server you can manage, and configure it from the web.
+- [Command reference](https://nikobot.cc/commands) — Every slash, prefix, hybrid and context command in the running build.
+- [Developer documentation](https://nikobot.cc/developers) — The API v1 reference: access requests, scoped keys, endpoints, webhooks and policies.
+- [Support server](https://nikobot.cc/discord) — Ask for help, report bugs, and follow Niko's updates.
 
 ## Documentation
 
-- [AI Features and Configuration](https://nikobot.cc/docs/ai-overview.md)
-- [Anti-Nuke Protection](https://nikobot.cc/docs/automod-anti-nuke.md)
-- [Anti-Raid Protection](https://nikobot.cc/docs/automod-anti-raid.md)
-- [Anti-Spam Configuration](https://nikobot.cc/docs/automod-anti-spam.md)
-- [AutoMod Overview](https://nikobot.cc/docs/automod-overview.md)
-- [Blacklists and Appeals](https://nikobot.cc/docs/blacklist-and-appeals.md)
-- [Boost Notifications and Booster Roles](https://nikobot.cc/docs/booster-roles.md)
-- [Customize Niko's Server Profile](https://nikobot.cc/docs/dashboard-customization.md)
-- [Dashboard: Economy & Achievements](https://nikobot.cc/docs/dashboard-economy.md)
-- [Dashboard: Leveling Settings](https://nikobot.cc/docs/dashboard-leveling.md)
-- [Dashboard Overview](https://nikobot.cc/docs/dashboard-overview.md)
-- [Staff Applications](https://nikobot.cc/docs/dashboard-staff-applications.md)
-- [Using the Web Dashboard](https://nikobot.cc/docs/dashboard.md)
-- [Banking and Interest](https://nikobot.cc/docs/economy-banking.md)
-- [Gambling and Mini-Games](https://nikobot.cc/docs/economy-gambling.md)
-- [Jobs and Earning Guide](https://nikobot.cc/docs/economy-jobs.md)
-- [Economy System Overview](https://nikobot.cc/docs/economy-overview.md)
-- [Shop and Items Guide](https://nikobot.cc/docs/economy-shop.md)
-- [Voting Rewards & Streaks](https://nikobot.cc/docs/economy-voting.md)
-- [Giveaway System](https://nikobot.cc/docs/giveaway-overview.md)
-- [Inviting Niko to Your Server](https://nikobot.cc/docs/invite.md)
-- [Languages & Localization](https://nikobot.cc/docs/language-support.md)
-- [Leveling Configuration Guide](https://nikobot.cc/docs/leveling-configuration.md)
-- [Leveling System Overview](https://nikobot.cc/docs/leveling-overview.md)
-- [Logging System](https://nikobot.cc/docs/logging-overview.md)
-- [Mute System Guide](https://nikobot.cc/docs/moderation-mutes.md)
-- [Moderation Tools Overview](https://nikobot.cc/docs/moderation-overview.md)
-- [Warning System Guide](https://nikobot.cc/docs/moderation-warnings.md)
-- [Setting Up Prefix Commands](https://nikobot.cc/docs/prefix-setup.md)
-- [Niko Premium](https://nikobot.cc/docs/premium-overview.md)
-- [Roles and Permissions Guide](https://nikobot.cc/docs/roles-and-permissions.md)
-- [Server Configuration Basics](https://nikobot.cc/docs/server-configuration.md)
-- [Setup and Permissions](https://nikobot.cc/docs/setup-and-permissions.md)
-- [Birthday System Guide](https://nikobot.cc/docs/social-birthdays.md)
-- [Social Media Notifier](https://nikobot.cc/docs/social-notifier.md)
-- [Social Features Overview](https://nikobot.cc/docs/social-overview.md)
-- [Poll System Guide](https://nikobot.cc/docs/social-polls.md)
-- [Roleplay Blocking (rpblock & rpunblock)](https://nikobot.cc/docs/social-roleplay-blocks.md)
-- [Starboard](https://nikobot.cc/docs/social-starboard.md)
-- [Suggestions](https://nikobot.cc/docs/social-suggestions.md)
-- [Ticket System Guide](https://nikobot.cc/docs/tickets-guide.md)
-- [Ticket Web Transcripts](https://nikobot.cc/docs/tickets-transcripts.md)
-- [Practical Community Setup Tips](https://nikobot.cc/docs/tips-community-management.md)
-- [Quick Start Guide](https://nikobot.cc/docs/tips-getting-started.md)
-- [Utility Features Overview](https://nikobot.cc/docs/utility-overview.md)
-- [Reminders Guide](https://nikobot.cc/docs/utility-reminders.md)
-- [Tags System Guide](https://nikobot.cc/docs/utility-tags.md)
-- [Verified Applications and Shared Server Data](https://nikobot.cc/docs/verified-applications.md)
-- [Voice Features Overview](https://nikobot.cc/docs/voice-overview.md)
-- [Welcome to Niko](https://nikobot.cc/docs/welcome.md)
+### Getting Started
+
+- [Welcome to Niko](https://nikobot.cc/docs/welcome.md) — New to Niko? Start here to understand what the bot can do for your server.
+- [Inviting Niko to Your Server](https://nikobot.cc/docs/invite.md) — Learn how to invite Niko to your Discord server and set it up.
+- [Languages & Localization](https://nikobot.cc/docs/language-support.md) — Niko speaks English, German, Spanish, French, Russian, Japanese, Chinese, and Hindi — in Discord's command UI, in the bot's own wording, and on the website.
+
+### Setup
+
+- [Setting Up Prefix Commands](https://nikobot.cc/docs/prefix-setup.md) — Configure how you want to interact with Niko using prefix commands.
+- [Server Configuration Basics](https://nikobot.cc/docs/server-configuration.md) — Learn the essentials of configuring Niko for your server.
+- [Roles and Permissions Guide](https://nikobot.cc/docs/roles-and-permissions.md) — Understand how Niko interacts with Discord roles and permissions.
+- [Ticket System Guide](https://nikobot.cc/docs/tickets-guide.md) — Set up a support ticket system with categories, support roles, and private ticket channels.
+- [Ticket Web Transcripts](https://nikobot.cc/docs/tickets-transcripts.md) — Generate shareable web transcripts of your tickets and download them as TXT, HTML, CSV, or JSON.
+- [Setup and Permissions](https://nikobot.cc/docs/setup-and-permissions.md) — Invite Niko with the current Discord OAuth flow, grant only the permissions your enabled features need, and verify role hierarchy before configuring the bot.
+
+### Economy
+
+- [Economy System Overview](https://nikobot.cc/docs/economy-overview.md) — Comprehensive guide to Niko's economy features including jobs, banking, shop, and more.
+- [Jobs and Earning Guide](https://nikobot.cc/docs/economy-jobs.md) — Learn about the different jobs available and how to maximize your earnings.
+- [Banking and Interest](https://nikobot.cc/docs/economy-banking.md) — Understand the banking system and how to earn passive income through interest.
+- [Shop and Items Guide](https://nikobot.cc/docs/economy-shop.md) — Browse and purchase items from Niko's economy shop.
+- [Gambling and Mini-Games](https://nikobot.cc/docs/economy-gambling.md) — Try your luck with Niko's gambling mini-games including slots, blackjack, and roulette.
+- [Voting Rewards & Streaks](https://nikobot.cc/docs/economy-voting.md) — Vote for Niko on top.gg to earn coins, build a streak and unlock voting badges.
+
+### Leveling
+
+- [Leveling System Overview](https://nikobot.cc/docs/leveling-overview.md) — Learn about Niko's XP and leveling system and how to configure it.
+- [Leveling Configuration Guide](https://nikobot.cc/docs/leveling-configuration.md) — Detailed guide to configuring every aspect of the leveling system.
+
+### Moderation
+
+- [Moderation Tools Overview](https://nikobot.cc/docs/moderation-overview.md) — Comprehensive guide to Niko's moderation features including warns, mutes, and moderation commands.
+- [Warning System Guide](https://nikobot.cc/docs/moderation-warnings.md) — Learn how to use and manage the warning system for tracking member infractions.
+- [Mute System Guide](https://nikobot.cc/docs/moderation-mutes.md) — Understand how Niko's mute system works and how to use temporary and permanent mutes.
+- [Blacklists and Appeals](https://nikobot.cc/docs/blacklist-and-appeals.md) — What happens when a server is blacklisted from Niko, what stays saved, and how an appeal gives it back.
+- [Niko Premium](https://nikobot.cc/docs/premium-overview.md) — AI image moderation for your server, billed monthly — plus everything that stays free.
+
+### AutoMod
+
+- [AutoMod Overview](https://nikobot.cc/docs/automod-overview.md) — Learn about Niko's automated moderation features including anti-spam and content filtering.
+- [Anti-Spam Configuration](https://nikobot.cc/docs/automod-anti-spam.md) — Configure Niko's anti-spam features to keep your chat clean.
+- [Anti-Nuke Protection](https://nikobot.cc/docs/automod-anti-nuke.md) — Protect your server from destructive nuke attacks with Niko's anti-nuke system.
+- [Anti-Raid Protection](https://nikobot.cc/docs/automod-anti-raid.md) — Configure anti-raid features to protect your server from coordinated attacks.
+
+### Logging
+
+- [Logging System](https://nikobot.cc/docs/logging-overview.md) — Comprehensive server event logging with per-category channels, rich embeds, and detailed audit trails.
+
+### Social
+
+- [Social Features Overview](https://nikobot.cc/docs/social-overview.md) — Explore Niko's social features including birthdays, polls, suggestions, and more.
+- [Birthday System Guide](https://nikobot.cc/docs/social-birthdays.md) — Set up and manage the birthday tracking system for your server.
+- [Poll System Guide](https://nikobot.cc/docs/social-polls.md) — Create and manage polls to gather community opinions.
+- [Roleplay Blocking (rpblock & rpunblock)](https://nikobot.cc/docs/social-roleplay-blocks.md) — Stop specific members from using roleplay commands on you with .rpblock and .rpunblock.
+- [Giveaway System](https://nikobot.cc/docs/giveaway-overview.md) — Run interactive giveaways with join requirements, timed entries, and automatic winner selection.
+- [Social Media Notifier](https://nikobot.cc/docs/social-notifier.md) — Get automatic notifications when creators go live or post new content on YouTube, Twitch, Twitter, TikTok, Bluesky, or Reddit.
+- [Starboard](https://nikobot.cc/docs/social-starboard.md) — Highlight popular messages in a dedicated starboard channel based on reaction counts.
+- [Suggestions](https://nikobot.cc/docs/social-suggestions.md) — Let members submit suggestions with up/down voting and admin approval or denial.
+- [Boost Notifications and Booster Roles](https://nikobot.cc/docs/booster-roles.md) — Thank server boosters with custom announcements and personal roles they can style and share.
+
+### Utility
+
+- [Utility Features Overview](https://nikobot.cc/docs/utility-overview.md) — Discover Niko's utility features including reminders, tags, and other helpful tools.
+- [Reminders Guide](https://nikobot.cc/docs/utility-reminders.md) — Set up and manage reminders to never miss important events.
+- [Tags System Guide](https://nikobot.cc/docs/utility-tags.md) — Create and manage custom tags for quick access to frequently used information.
+
+### Voice
+
+- [Voice Features Overview](https://nikobot.cc/docs/voice-overview.md) — Learn about Niko's voice and music features.
+
+### AI
+
+- [AI Features and Configuration](https://nikobot.cc/docs/ai-overview.md) — Learn how Niko's AI chat and multimodal features are configured, what providers are supported, and how to keep API credentials private.
+
+### Dashboard
+
+- [Dashboard Overview](https://nikobot.cc/docs/dashboard-overview.md) — Learn how to use the web dashboard to configure your server.
+- [Using the Web Dashboard](https://nikobot.cc/docs/dashboard.md) — Sign in with Discord, select a server you can manage, and configure its Niko settings from the web dashboard.
+- [Dashboard: Economy & Achievements](https://nikobot.cc/docs/dashboard-economy.md) — Follow your global economy standing and badges on your own dashboard profile.
+- [Dashboard: Leveling Settings](https://nikobot.cc/docs/dashboard-leveling.md) — Configure leveling settings through the web dashboard.
+- [Staff Applications](https://nikobot.cc/docs/dashboard-staff-applications.md) — Create role-specific staff application forms, share an applicant link, and review responses from your server dashboard.
+- [Customize Niko's Server Profile](https://nikobot.cc/docs/dashboard-customization.md) — Personalize Niko's display name, profile images, bio, font, and name colors for one Discord server.
+
+### Developers
+
+- [Verified Applications and Shared Server Data](https://nikobot.cc/docs/verified-applications.md) — What a verified application is, what it may read or write, and the two separate approvals a developer needs: portal access first, then the bot.
+
+### Tips
+
+- [Practical Community Setup Tips](https://nikobot.cc/docs/tips-community-management.md) — A practical checklist for configuring Niko's current moderation, onboarding, leveling, and logging tools.
+- [Quick Start Guide](https://nikobot.cc/docs/tips-getting-started.md) — A current checklist for inviting Niko, verifying permissions, and enabling the features your server needs.
 
 ## Changelog
+
+Every release, newest first. The same notes are browsable at https://nikobot.cc/changelog.
 
 - [Premium: Longer Terms, Lower Monthly Prices](https://nikobot.cc/changelog/premium-terms-and-sales.md) — Niko Premium can now be bought for one, three, six or twelve months, and a longer term costs less per month. A configured sale window can take a percentage off a server's first term. Whatever the page shows, the amount is worked out on the server from the chosen term — the page can pick a length, never a price.
 - [The Music Room: DJs, Shared Playlists and a Real Player](https://nikobot.cc/changelog/music-room-update.md) — Music is now a shared room instead of one person's queue. A DJ role decides who may skip, stop and change the volume; collaborative playlists let a server build a queue together; the now-playing panel's **Open Player** button launches a Discord Activity with the controls in it; and members who link Last.fm can opt in to scrobbling the tracks they request.
@@ -95,3 +185,16 @@
 - [Database Migration to MongoDB](https://nikobot.cc/changelog/database-migration.md) — Every major system has been migrated from SQLite to MongoDB. The migration covered economy, leveling, moderation, tickets, birthdays, AFK, sticky messages, warns, mutes, and the blacklist — with a custom interpreter that translates SQLite-style writes to MongoDB operations.
 - [Ticket Transcripts & VoiceMaster](https://nikobot.cc/changelog/ticket-system-transcripts.md) — The ticket system gained a web-based transcript viewer that renders ticket conversations as styled HTML pages. The VoiceMaster was also improved with better reliability and database usage. Ticket transcripts can now be downloaded as HTML or viewed online.
 - [Website, Donation System & API](https://nikobot.cc/changelog/website-launch-donation.md) — The public website and documentation portal launched with a React + Vite frontend, documentation center with search, and a commands reference page. The donation system gained a dashboard customization page, and the Flask API backend was fixed to use proper database calls.
+
+## Optional
+
+- [Status](https://nikobot.cc/status) — Live uptime, latency, shard and cog health, and translation coverage.
+- [Team](https://nikobot.cc/team) — The owners, developers, moderators, support staff and creatives behind Niko.
+- [Global economy leaderboard](https://nikobot.cc/leaderboard) — Niko's global economy standings, ranked by net worth.
+- [Server leaderboard](https://nikobot.cc/levels) — Live leveling standings for a single Discord server.
+- [Support](https://nikobot.cc/support) — Answers, documentation and the community help routes.
+- [Partnerships](https://nikobot.cc/discord/partnership) — What partner servers and their members get, and how to apply.
+- [Privacy policy](https://nikobot.cc/privacy) — What Niko stores and how it is used.
+- [Terms of service](https://nikobot.cc/terms) — The terms that apply when a server uses Niko.
+- [Data removal](https://nikobot.cc/data-removal) — Request deletion of account data or a server, and the policy that protects moderation records.
+- [Community policy](https://nikobot.cc/community) — The expectations for every server using Niko.
