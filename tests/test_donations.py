@@ -94,6 +94,11 @@ class SqlitePool:
             """
         )
 
+    def documents(self, name):
+        from database.documents import SQLiteDocuments
+
+        return SQLiteDocuments(self, name)
+
     @staticmethod
     def _convert(query: str) -> str:
         return re.sub(r"\$\d+", lambda _match: "?", query)

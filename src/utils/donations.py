@@ -11,6 +11,7 @@ import json
 import os
 import secrets
 import time
+from datetime import datetime, timezone
 from urllib.parse import quote
 
 #: Currencies both checkouts offer. Kept in one place so the donation page, the
@@ -105,28 +106,26 @@ async def is_supporter(bot, user_id: int) -> bool:
     if not getattr(bot, "cxn", None):
         return False
     try:
-        row = await bot.cxn.fetchrow(
-            "SELECT 1 FROM donors WHERE user_id = $1", user_id
-        )
-        return row is not None
+        document = await bot.cxn.documents("donors").read_one({"user_id": int(user_id)})
+        return document is not None
     except Exception:
         return False
 
 
 async def add_donor(bot, user_id: int, amount: float, currency: str, track_id: str) -> None:
-    """Insert or update a donor record after a confirmed payment."""
+    """Credit a donor record after a confirmed payment."""
     if not getattr(bot, "cxn", None):
         return
-    await bot.cxn.execute(
-        """
-        INSERT INTO donors (user_id, total_donated, last_donation, last_track_id)
-        VALUES ($1, $2, datetime('now'), $3)
-        ON CONFLICT(user_id) DO UPDATE SET
-            total_donated = total_donated + $4,
-            last_donation  = datetime('now'),
-            last_track_id  = $5
-        """,
-        user_id, amount, track_id, amount, track_id,
+    await bot.cxn.documents("donors").update(
+        {"user_id": int(user_id)},
+        {
+            "$inc": {"total_donated": float(amount)},
+            "$set": {
+                "last_donation": datetime.now(timezone.utc),
+                "last_track_id": track_id,
+            },
+        },
+        upsert=True,
     )
 
 
@@ -233,7 +232,7 @@ async def get_donation_totals(bot) -> dict:
         count = await bot.cxn.fetchval(
             "SELECT COUNT(*) FROM donation_invoices WHERE status = 'Paid'"
         )
-        donors = await bot.cxn.fetchval("SELECT COUNT(*) FROM donors")
+        donors = await bot.cxn.documents("donors").count()
     except Exception:
         return totals
     totals["total_cents"] = int(round(float(paid or 0) * 100))
@@ -248,9 +247,9 @@ async def get_total_donated(bot, user_id: int) -> float:
     if not getattr(bot, "cxn", None):
         return 0.0
     try:
-        row = await bot.cxn.fetchrow(
-            "SELECT total_donated FROM donors WHERE user_id = $1", user_id
-        )
-        return float(row["total_donated"]) if row else 0.0
+        document = await bot.cxn.documents("donors").read_one({"user_id": int(user_id)})
+        if not document:
+            return 0.0
+        return float(document.get("total_donated") or 0.0)
     except Exception:
         return 0.0

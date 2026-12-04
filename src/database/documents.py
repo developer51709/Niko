@@ -503,6 +503,11 @@ class SQLiteDocuments:
             merged.update(
                 {column: value for column, value in (update.get("$set") or {}).items()}
             )
+            # An upserted counter starts at its increment, as SQL's
+            # INSERT ... ON CONFLICT DO UPDATE SET n = n + x would.
+            merged.update(
+                {column: value for column, value in (update.get("$inc") or {}).items()}
+            )
             if merged:
                 created = await self.write(merged)
                 return {

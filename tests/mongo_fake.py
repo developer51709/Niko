@@ -163,10 +163,14 @@ class Collection(_CollectionBase):
                 continue
             for key, value in (update.get("$set") or {}).items():
                 document[key] = value
+            for key, value in (update.get("$inc") or {}).items():
+                document[key] = (document.get(key) or 0) + value
             return
         if upsert:
             document = dict(update.get("$setOnInsert") or {})
             document.update(update.get("$set") or {})
+            for key, value in (update.get("$inc") or {}).items():
+                document[key] = (document.get(key) or 0) + value
             if document.get("_id") is not None:
                 self.documents[document["_id"]] = document
 
