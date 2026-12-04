@@ -123,6 +123,12 @@ class SQLitePool:
     async def fetchone(self, query: str, *args):
         return await self.fetchrow(query, *args)
 
+    def documents(self, name: str):
+        """The JSON document API over one of this database's tables."""
+        from database.documents import SQLiteDocuments
+
+        return SQLiteDocuments(self, name)
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 #  Primary-key conventions per table. Composite keys become a single "_id"
@@ -250,6 +256,92 @@ def _typed(value):
 
 def _composite_id(doc: dict, key_cols: tuple) -> str:
     return "_".join(str(doc.get(col)) for col in key_cols)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  Primary-key helpers shared by the legacy SQL surface and the JSON document
+#  API (``database.documents``).  Both address the same documents, so the
+#  mapping between a table's natural key and MongoDB's ``_id`` lives here once.
+# ─────────────────────────────────────────────────────────────────────────────
+def document_natural_key(collection: str, document: dict) -> dict | None:
+    """The primary-key columns a document carries, as an equality filter."""
+    primary = PRIMARY_KEYS.get(collection)
+    if primary is None:
+        return None
+    if isinstance(primary, tuple):
+        if any(document.get(column) is None for column in primary):
+            return None
+        return {column: document[column] for column in primary}
+    if document.get(primary) is None:
+        return None
+    return {primary: document[primary]}
+
+
+def document_id(collection: str, document: dict):
+    """The ``_id`` a document's primary key maps to, or ``None``."""
+    primary = PRIMARY_KEYS.get(collection)
+    if primary is None:
+        if "guild_id" in document and "user_id" in document:
+            return _composite_id(document, ("guild_id", "user_id"))
+        if "user_id" in document:
+            return document["user_id"]
+        if "id" in document:
+            return document["id"]
+        if "guild_id" in document:
+            return document["guild_id"]
+        return None
+    if isinstance(primary, tuple):
+        if any(document.get(column) is None for column in primary):
+            return None
+        return _composite_id(document, primary)
+    return document.get(primary)
+
+
+def primary_key_filter(collection: str, filter_dict: dict) -> dict:
+    """Collapse primary-key equality onto ``_id`` for the document API.
+
+    Single keys are matched in both their numeric and text form, because the
+    SQL translator keyed a row on the value it was given while newer
+    document-shaped call sites have written the same key as text; either way
+    the row is found without a collection scan.
+    """
+    primary = PRIMARY_KEYS.get(collection)
+    if not primary or not filter_dict:
+        return filter_dict
+    if isinstance(primary, tuple):
+        if any(column not in filter_dict for column in primary):
+            return filter_dict
+        if any(isinstance(filter_dict[column], dict) for column in primary):
+            return filter_dict
+        rest = {key: value for key, value in filter_dict.items() if key not in primary}
+        return {"_id": _composite_id(filter_dict, primary), **rest}
+
+    if primary not in filter_dict:
+        return filter_dict
+    value = filter_dict[primary]
+    if isinstance(value, dict) or value is None:
+        return filter_dict
+    rest = {key: value for key, value in filter_dict.items() if key != primary}
+    if isinstance(value, str):
+        ids = [value, int(value)] if value.isdigit() else [value]
+    else:
+        ids = [value, str(value)]
+    return {"_id": {"$in": ids}, **rest}
+
+
+def restore_primary_key_fields(collection: str, doc: dict, _id) -> dict:
+    """Ensure primary-key fields exist on documents read back from Mongo."""
+    primary = PRIMARY_KEYS.get(collection)
+    if isinstance(primary, tuple):
+        parts = str(_id).split("_") if _id is not None else []
+        if len(parts) == len(primary):
+            for column, part in zip(primary, parts):
+                if doc.get(column) is None:
+                    doc[column] = _typed(part)
+        return doc
+    if primary and doc.get(primary) is None and _id is not None:
+        doc[primary] = _typed(_id)
+    return doc
 
 
 class _ConditionParser:
@@ -521,6 +613,12 @@ class MongoPool:
         """Direct motor collection access for code that wants native Mongo."""
         return self._db[name]
 
+    def documents(self, name: str):
+        """The JSON document API over one collection."""
+        from database.documents import MongoDocuments
+
+        return MongoDocuments(name, self.collection(name))
+
     @property
     def client(self):
         return self._client
@@ -531,22 +629,7 @@ class MongoPool:
 
     # ───────────────────────────────────────────── primary-key mapping ──
     def _resolve_id(self, table: str, doc: dict):
-        pk = PRIMARY_KEYS.get(table)
-        if pk is None:
-            if "guild_id" in doc and "user_id" in doc:
-                return _composite_id(doc, ("guild_id", "user_id"))
-            if "user_id" in doc:
-                return doc["user_id"]
-            if "id" in doc:
-                return doc["id"]
-            if "guild_id" in doc:
-                return doc["guild_id"]
-            return None
-        if isinstance(pk, tuple):
-            if any(doc.get(col) is None for col in pk):
-                return None
-            return _composite_id(doc, pk)
-        return doc.get(pk)
+        return document_id(table, doc)
 
     def _apply_pk_filter(self, table: str, filter_dict: dict) -> dict:
         """Collapse primary-key equality filters onto _id for indexed lookups."""
@@ -563,18 +646,7 @@ class MongoPool:
         return filter_dict
 
     def _restore_pk_fields(self, table: str, doc: dict, _id) -> dict:
-        """Ensure primary-key fields exist on documents read back from Mongo."""
-        pk = PRIMARY_KEYS.get(table)
-        if isinstance(pk, tuple):
-            parts = str(_id).split("_") if _id is not None else []
-            if len(parts) == len(pk):
-                for col, part in zip(pk, parts):
-                    if doc.get(col) is None:
-                        doc[col] = _typed(part)
-            return doc
-        if pk and doc.get(pk) is None and _id is not None:
-            doc[pk] = _typed(_id)
-        return doc
+        return restore_primary_key_fields(table, doc, _id)
 
     # ─────────────────────────────────────────── JSON column handling ──
     def _encode_doc(self, table: str, doc: dict) -> dict:

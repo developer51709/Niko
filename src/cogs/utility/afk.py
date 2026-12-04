@@ -43,7 +43,7 @@ async def _db_load_all_afk(bot) -> Dict[int, AFKState]:
     """Load all AFK entries from the database into a dict."""
     cache: Dict[int, AFKState] = {}
     try:
-        rows = await bot.cxn.fetch("SELECT user_id, reason, since FROM afk_users")
+        rows = await bot.cxn.documents("afk_users").read()
         for row in rows:
             try:
                 uid = int(row["user_id"])
@@ -69,9 +69,8 @@ async def _db_set_afk(bot, user_id: int, reason: str, since: datetime) -> None:
     """Insert or replace an AFK entry in the database."""
     since_str = since.isoformat()
     try:
-        await bot.cxn.execute(
-            "INSERT OR REPLACE INTO afk_users (user_id, reason, since) VALUES ($1, $2, $3)",
-            user_id, reason, since_str,
+        await bot.cxn.documents("afk_users").write(
+            {"user_id": int(user_id), "reason": reason, "since": since_str}
         )
     except Exception as exc:
         log.error("AFK", f"Failed to save AFK for {user_id}: {exc}")
@@ -80,7 +79,7 @@ async def _db_set_afk(bot, user_id: int, reason: str, since: datetime) -> None:
 async def _db_remove_afk(bot, user_id: int) -> None:
     """Remove an AFK entry from the database."""
     try:
-        await bot.cxn.execute("DELETE FROM afk_users WHERE user_id = $1", user_id)
+        await bot.cxn.documents("afk_users").delete({"user_id": int(user_id)})
     except Exception as exc:
         log.error("AFK", f"Failed to remove AFK for {user_id}: {exc}")
 

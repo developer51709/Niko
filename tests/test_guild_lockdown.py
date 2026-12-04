@@ -92,6 +92,12 @@ class FakePool:
         row = cursor.fetchone()
         return None if row is None else row[0]
 
+    def documents(self, name):
+        """The JSON document API, as the real pool exposes it."""
+        from database.documents import SQLiteDocuments
+
+        return SQLiteDocuments(self, name)
+
     def value(self, query, *args):
         """Read one cell synchronously, for assertions."""
         cursor = self.db.execute(_convert_query(query), _serialize_args(list(args)))

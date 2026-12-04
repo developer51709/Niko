@@ -9,6 +9,8 @@ The child serves a token-authenticated loopback HTTP API, in two layers:
 
 * **JSON documents** (``/db/json/*``) — the modern surface.  Each call reads or
   writes plain JSON documents in a collection, with no SQL string involved.
+  ``database.documents`` serves it on both backends and keeps the shapes the
+  legacy SQL translator wrote readable.
 * **Legacy SQL** (``/db/query``) — ``execute``/``fetch``/``fetchrow``/
   ``fetchval``/``fetchone``, unchanged.  The SQLite backend is deprecated and
   scheduled for removal between December 1 and December 10, 2026, but callers
@@ -48,6 +50,7 @@ from aiohttp import web  # noqa: E402
 from utils import logging as bot_logging  # noqa: E402  (installs the console)
 import database  # noqa: E402
 from database import MongoPool  # noqa: E402
+from database.documents import MongoDocuments  # noqa: E402
 
 DATABASE_PATH = "data/database.db"
 TOKEN_ENV = "NIKO_INTERNAL_TOKEN"
@@ -126,10 +129,22 @@ def _collection(pool, name: Any):
     _require(isinstance(name, str) and bool(name), "collection must be a name")
     if getattr(pool, "db_type", None) != "mongodb":
         raise UnsupportedOperation(
-            "the JSON document API requires MongoDB; use /db/query for the "
-            "legacy SQL API on SQLite"
+            "direct collection access requires MongoDB; use /db/json for documents "
+            "or /db/query for the legacy SQL API on SQLite"
         )
     return pool.collection(name)
+
+
+def _documents(pool, name: Any):
+    """The document API for one collection, on whichever backend is attached."""
+    _require(isinstance(name, str) and bool(name), "collection must be a name")
+    factory = getattr(pool, "documents", None)
+    if callable(factory):
+        return factory(name)
+    # A pool that predates the document API (an older child build, or a test
+    # double) still exposes the native collection surface, which serves the
+    # same operations.
+    return MongoDocuments(name, _collection(pool, name))
 
 
 async def _body(request: web.Request) -> dict:
@@ -265,95 +280,73 @@ async def handle_collection(request: web.Request) -> web.Response:
 
 async def handle_json_read(request: web.Request) -> web.Response:
     payload = await _body(request)
-    collection = _collection(
+    documents = _documents(
         _pool_for(request.app, payload.get("database")), payload.get("collection")
     )
-    args: list[Any] = [payload.get("filter") or {}, payload.get("projection")]
-    options: dict[str, Any] = {}
-    for key in ("sort", "limit", "skip"):
-        if payload.get(key) is not None:
-            options[key] = payload[key]
-    args.append(options)
-    result = await _collection_op(collection, "find", args)
-    return _response({"documents": result["documents"]})
+    result = await documents.read(
+        payload.get("filter") or {},
+        projection=payload.get("projection"),
+        sort=payload.get("sort"),
+        limit=payload.get("limit"),
+        skip=payload.get("skip"),
+    )
+    return _response({"documents": result})
 
 
 async def handle_json_read_one(request: web.Request) -> web.Response:
     payload = await _body(request)
-    collection = _collection(
+    documents = _documents(
         _pool_for(request.app, payload.get("database")), payload.get("collection")
     )
-    result = await _collection_op(
-        collection, "find_one", [payload.get("filter") or {}, payload.get("projection")]
+    document = await documents.read_one(
+        payload.get("filter") or {}, payload.get("projection")
     )
-    return _response({"document": result["document"]})
+    return _response({"document": document})
 
 
 async def handle_json_write(request: web.Request) -> web.Response:
     payload = await _body(request)
-    collection = _collection(
+    documents = _documents(
         _pool_for(request.app, payload.get("database")), payload.get("collection")
     )
     document = payload.get("document")
     _require(isinstance(document, dict), "document must be an object")
     key = payload.get("key")
     key = str(key) if key is not None else None
-    document_id = document.get("_id")
-    if key:
-        document_id = document.get(key)
-    _require(document_id is not None, "document has no id; pass _id or key")
-
-    # The id is the filter, never part of the replacement: Mongo rejects a
-    # replacement whose _id disagrees with the filter, and an upsert fills it
-    # in from there.
-    replacement = {k: v for k, v in document.items() if k != "_id"}
-    result = await collection.replace_one(
-        {"_id": document_id}, replacement, upsert=True
-    )
-    return _response(
-        {
-            "id": document_id,
-            "created": getattr(result, "upserted_id", None) is not None,
-        }
-    )
+    return _response(await documents.write(document, key=key))
 
 
 async def handle_json_update(request: web.Request) -> web.Response:
     payload = await _body(request)
-    collection = _collection(
+    documents = _documents(
         _pool_for(request.app, payload.get("database")), payload.get("collection")
     )
     update = payload.get("update")
     _require(isinstance(update, dict), "update must be an object")
-    result = await collection.update_one(
-        payload.get("filter") or {}, update, upsert=bool(payload.get("upsert"))
-    )
     return _response(
-        {
-            "matched_count": int(getattr(result, "matched_count", 0) or 0),
-            "modified_count": int(getattr(result, "modified_count", 0) or 0),
-            "upserted_id": getattr(result, "upserted_id", None),
-        }
+        await documents.update(
+            payload.get("filter") or {}, update, upsert=bool(payload.get("upsert"))
+        )
     )
 
 
 async def handle_json_delete(request: web.Request) -> web.Response:
     payload = await _body(request)
-    collection = _collection(
+    documents = _documents(
         _pool_for(request.app, payload.get("database")), payload.get("collection")
     )
-    method = collection.delete_many if payload.get("many") else collection.delete_one
-    result = await method(payload.get("filter") or {})
-    return _response({"deleted_count": int(getattr(result, "deleted_count", 0) or 0)})
+    deleted = await documents.delete(
+        payload.get("filter") or {}, many=bool(payload.get("many"))
+    )
+    return _response({"deleted_count": int(deleted)})
 
 
 async def handle_json_count(request: web.Request) -> web.Response:
     payload = await _body(request)
-    collection = _collection(
+    documents = _documents(
         _pool_for(request.app, payload.get("database")), payload.get("collection")
     )
-    count = await collection.count_documents(payload.get("filter") or {})
-    return _response({"count": int(count)})
+    return _response({"count": int(await documents.count(payload.get("filter") or {}))})
 
 
 # ── health ────────────────────────────────────────────────────────────────

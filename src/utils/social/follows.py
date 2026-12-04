@@ -8,18 +8,18 @@ same rows are read and written from two places:
 * ``src/webapp/notifier_routes.py`` — the dashboard tab that manages the same
   rows over HTTP.
 
-Both go through this module so the SQL lives in exactly one place and the
+Both go through this module so the storage lives in exactly one place and the
 dashboard can never drift from what the poll loop expects.
 
-``bot.cxn`` speaks a small SQL dialect that is translated into MongoDB when a
-Mongo connection is configured, so statements here stay inside the shapes that
-translator supports:
+Storage uses the JSON document API (``cxn.documents``) rather than SQL:
 
-* ``INSERT OR REPLACE`` always lists every column, because the Mongo backend
-  replaces the whole document — a partial insert would silently drop a follow's
-  paused state.
-* partial edits use ``UPDATE … SET`` with an explicit column list, whose
-  placeholders are numbered before the ``WHERE`` ones.
+* every write carries the follow's whole document, because replacing a
+  document drops fields the new one does not name — a partial write would
+  silently clear a follow's paused state;
+* partial edits use ``$set`` on the follow's key, never a re-insert;
+* the key is ``(guild_id, platform, username)``, the same natural key the
+  ``follows`` table has always used, so rows written by the old SQL layer are
+  read and updated in place rather than duplicated.
 
 Everything that is not storage is pure Python, so the dashboard can render a
 follow without a Discord client.
@@ -225,38 +225,36 @@ def row_to_follow(row) -> dict:
 
 # ── Queries ──────────────────────────────────────────────────────────────────
 
+COLLECTION = "follows"
+CONFIG_COLLECTION = "notifier_config"
+
+
+def follow_key(guild_id, platform: str, username: str) -> dict:
+    """The natural key of one follow, as the document API filters on it."""
+    return {
+        "guild_id": int(guild_id),
+        "platform": platform,
+        "username": username,
+    }
+
+
 async def list_follows(cxn, guild_id=None) -> list[dict]:
     """Return every follow, optionally limited to one server."""
-    if guild_id is None:
-        rows = await cxn.fetch(
-            "SELECT guild_id, platform, username, channel_id, template, "
-            "last_post_id, enabled, ping_role_id, failures, last_checked_at FROM follows"
-        )
-    else:
-        rows = await cxn.fetch(
-            "SELECT guild_id, platform, username, channel_id, template, "
-            "last_post_id, enabled, ping_role_id, failures, last_checked_at "
-            "FROM follows WHERE guild_id = $1",
-            int(guild_id),
-        )
+    filter_doc = {} if guild_id is None else {"guild_id": int(guild_id)}
+    rows = await cxn.documents(COLLECTION).read(filter_doc)
     follows = []
     for row in rows:
         follow = row_to_follow(row)
-        follow["guild_id"] = _as_text(dict(row).get("guild_id"))
+        follow["guild_id"] = _as_text(row.get("guild_id"))
         follows.append(follow)
     follows.sort(key=lambda item: (PLATFORM_ORDER.index(item["platform"]) if item["platform"] in PLATFORM_ORDER else 99, item["display"].lower()))
     return follows
 
 
 async def get_follow(cxn, guild_id, platform: str, username: str) -> dict | None:
-    """Return one follow row, or ``None``."""
-    row = await cxn.fetchrow(
-        "SELECT guild_id, platform, username, channel_id, template, last_post_id, "
-        "enabled, ping_role_id, failures, last_checked_at FROM follows "
-        "WHERE guild_id = $1 AND platform = $2 AND username = $3",
-        int(guild_id),
-        platform,
-        username,
+    """Return one follow, or ``None``."""
+    row = await cxn.documents(COLLECTION).read_one(
+        follow_key(guild_id, platform, username)
     )
     return row_to_follow(row) if row else None
 
@@ -283,20 +281,18 @@ async def create_follow(
     enabled: bool = True,
 ) -> dict:
     """Insert a new follow, seeding the current post so nothing old is posted."""
-    await cxn.execute(
-        "INSERT OR REPLACE INTO follows "
-        "(guild_id, platform, username, channel_id, template, last_post_id, enabled, ping_role_id, failures, last_checked_at) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-        int(guild_id),
-        platform,
-        sanitize_username(username),
-        int(channel_id),
-        validate_template(template),
-        last_post_id,
-        1 if enabled else 0,
-        int(ping_role_id) if ping_role_id else None,
-        0,
-        None,
+    username = sanitize_username(username)
+    await cxn.documents(COLLECTION).write(
+        {
+            **follow_key(guild_id, platform, username),
+            "channel_id": int(channel_id),
+            "template": validate_template(template),
+            "last_post_id": last_post_id,
+            "enabled": 1 if enabled else 0,
+            "ping_role_id": int(ping_role_id) if ping_role_id else None,
+            "failures": 0,
+            "last_checked_at": None,
+        }
     )
     created = await get_follow(cxn, guild_id, platform, username)
     if created is None:
@@ -314,8 +310,7 @@ async def update_follow(cxn, *, guild_id, platform: str, username: str, **fields
         # count that paused it would pause it again on the very next hiccup, and
         # the panel would keep showing stale failed checks on a working account.
         updates["failures"] = 0
-    assignments = []
-    args: list = []
+    stored = {}
     for column, value in updates.items():
         if column in ("channel_id", "ping_role_id"):
             value = int(value) if value not in (None, "") else None
@@ -325,14 +320,9 @@ async def update_follow(cxn, *, guild_id, platform: str, username: str, **fields
             value = validate_template(value)
         elif column == "failures":
             value = int(value or 0)
-        assignments.append(f"{column} = ${len(args) + 1}")
-        args.append(value)
-    where_start = len(args)
-    args.extend([int(guild_id), platform, username])
-    await cxn.execute(
-        f"UPDATE follows SET {', '.join(assignments)} "
-        f"WHERE guild_id = ${where_start + 1} AND platform = ${where_start + 2} AND username = ${where_start + 3}",
-        *args,
+        stored[column] = value
+    await cxn.documents(COLLECTION).update(
+        follow_key(guild_id, platform, username), {"$set": stored}
     )
     return await get_follow(cxn, guild_id, platform, username)
 
@@ -342,13 +332,10 @@ async def delete_follow(cxn, *, guild_id, platform: str, username: str) -> bool:
     existing = await get_follow(cxn, guild_id, platform, username)
     if existing is None:
         return False
-    await cxn.execute(
-        "DELETE FROM follows WHERE guild_id = $1 AND platform = $2 AND username = $3",
-        int(guild_id),
-        platform,
-        username,
+    removed = await cxn.documents(COLLECTION).delete(
+        follow_key(guild_id, platform, username)
     )
-    return True
+    return removed > 0
 
 
 async def rename_follow(cxn, *, guild_id, platform: str, username: str, new_username: str) -> bool:
@@ -362,12 +349,11 @@ async def rename_follow(cxn, *, guild_id, platform: str, username: str, new_user
         return False
     if await get_follow(cxn, guild_id, platform, new_username) is not None:
         return False
-    await cxn.execute(
-        "UPDATE follows SET username = $1 WHERE guild_id = $2 AND platform = $3 AND username = $4",
-        new_username,
-        int(guild_id),
-        platform,
-        username,
+    # ``username`` is part of the key: the document API moves MongoDB's ``_id``
+    # with it, so the follow stays reachable under its corrected name.
+    await cxn.documents(COLLECTION).update(
+        follow_key(guild_id, platform, username),
+        {"$set": {"username": new_username}},
     )
     return await get_follow(cxn, guild_id, platform, new_username) is not None
 
@@ -413,10 +399,7 @@ def _config_from_row(row) -> dict:
 async def get_notifier_config(cxn, guild_id) -> dict:
     """Read one server's notifier settings, falling back to defaults."""
     try:
-        row = await cxn.fetchrow(
-            "SELECT enabled, default_channel_id, ping_role_id FROM notifier_config WHERE guild_id = $1",
-            int(guild_id),
-        )
+        row = await cxn.documents(CONFIG_COLLECTION).read_one({"guild_id": int(guild_id)})
     except Exception:
         return dict(DEFAULT_NOTIFIER_CONFIG)
     if row is None:
@@ -449,14 +432,14 @@ async def save_notifier_config(
     next_channel = resolve(default_channel_id, current["default_channel_id"])
     next_role = resolve(ping_role_id, current["ping_role_id"])
 
-    await cxn.execute(
-        "INSERT OR REPLACE INTO notifier_config "
-        "(guild_id, enabled, default_channel_id, ping_role_id, updated_at) "
-        "VALUES ($1, $2, $3, $4, datetime('now'))",
-        int(guild_id),
-        1 if next_enabled else 0,
-        int(next_channel) if next_channel else None,
-        int(next_role) if next_role else None,
+    await cxn.documents(CONFIG_COLLECTION).write(
+        {
+            "guild_id": int(guild_id),
+            "enabled": 1 if next_enabled else 0,
+            "default_channel_id": int(next_channel) if next_channel else None,
+            "ping_role_id": int(next_role) if next_role else None,
+            "updated_at": utc_now(),
+        }
     )
     return await get_notifier_config(cxn, guild_id)
 

@@ -11,8 +11,9 @@ Two APIs are exposed:
   ``fetchone``).  It keeps working on SQLite and MongoDB exactly as it did
   in-process, which is what the deprecation window requires.
 * A JSON document surface (:meth:`RemotePool.documents`) for new code that
-  wants documents rather than SQL strings.  It requires MongoDB; on SQLite the
-  legacy SQL API remains available until SQLite support is removed.
+  wants documents rather than SQL strings.  The child serves it on both
+  backends, and ``database.documents`` reads the shapes the legacy SQL layer
+  wrote, so migrating a call site does not orphan existing data.
 
 ``collection()`` is kept for the handful of modules that use native Mongo
 helpers, and returns a proxy with the small motor subset they need.
@@ -413,8 +414,10 @@ class RemoteDocuments:
     """JSON document reads and writes for one collection.
 
     This is the modern surface: callers pass and receive plain JSON documents
-    instead of SQL.  It is MongoDB-backed, because the document API is the
-    replacement for the SQL translation layer.
+    instead of SQL, and never learn which backend answered.  On MongoDB the
+    child maps the collection's primary key onto ``_id`` and keeps documents
+    written by the SQL translator readable; on SQLite it works the same table
+    through generated SQL.
     """
 
     def __init__(self, pool: RemotePool, name: str) -> None:

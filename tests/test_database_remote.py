@@ -247,12 +247,12 @@ def test_legacy_sql_round_trips_through_the_database_child(tmp_path):
             assert await remote.ping() == {"ok": True, "backend": "sqlite"}
 
             # The legacy child still refuses direct collection access on SQLite,
-            # and the document API explains why instead of pretending to work.
+            # but the document API serves the same table through generated SQL.
             with pytest.raises(RuntimeError):
                 remote.collection("settings")
-            with pytest.raises(DatabaseRequestError) as excinfo:
-                await remote.documents("settings").read()
-            assert "MongoDB" in str(excinfo.value)
+            documents = await remote.documents("settings").read()
+            assert [document["name"] for document in documents] == ["Niko"]
+            assert await remote.documents("settings").count() == 1
 
             async with aiohttp.ClientSession() as session:
                 async with session.get(f"http://127.0.0.1:{port}/db/health") as response:
@@ -278,17 +278,20 @@ def test_json_documents_are_read_and_written_through_the_child():
         try:
             documents = remote.documents("onboarding")
             created = await documents.write(
-                {"_id": "g1", "welcome": "hi", "roles": ["admin"]}
+                {"_id": "g1", "guild_id": "g1", "welcome": "hi", "roles": ["admin"]}
             )
             assert created == {"id": "g1", "created": True}
             assert await documents.read_one({"_id": "g1"}) == {
                 "_id": "g1",
+                "guild_id": "g1",
                 "welcome": "hi",
                 "roles": ["admin"],
             }
             assert await documents.count() == 1
 
-            replaced = await documents.write({"_id": "g1", "welcome": "hello"})
+            replaced = await documents.write(
+                {"_id": "g1", "guild_id": "g1", "welcome": "hello"}
+            )
             assert replaced["created"] is False
             assert (await documents.read_one({"_id": "g1"}))["welcome"] == "hello"
 

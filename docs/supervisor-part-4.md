@@ -105,8 +105,11 @@ loopback-only, token-authenticated HTTP API on an ephemeral port it reports in
 `api_listening`:
 
 - `POST /db/json/read`, `/read_one`, `/write`, `/update`, `/delete`, `/count` —
-  the JSON document API. New code passes documents, not SQL. It requires
-  MongoDB.
+  the JSON document API. New code passes documents, not SQL. It is served on
+  both backends by `database.documents`: MongoDB natively (reading the shapes
+  the SQL translator wrote, and keeping a row's existing `_id` so a migrated
+  call site never duplicates it), SQLite through generated SQL over the same
+  tables, so the two surfaces see one dataset while call sites move across.
 - `POST /db/query` — the legacy SQL surface (`execute`, `fetch`, `fetchrow`,
   `fetchval`, `fetchone`), unchanged for every existing call site. **SQLite
   keeps working here** until support is removed between December 1 and

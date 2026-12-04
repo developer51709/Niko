@@ -122,6 +122,12 @@ class LocalPool:
         row = cursor.fetchone()
         return None if row is None else row[0]
 
+    def documents(self, name):
+        """The JSON document API, as the real pool exposes it."""
+        from database.documents import SQLiteDocuments
+
+        return SQLiteDocuments(self, name)
+
 
 class BlacklistPool(LocalPool):
     """The notifier store plus the blacklist tables the real manager writes."""
