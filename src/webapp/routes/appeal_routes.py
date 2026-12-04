@@ -14,6 +14,24 @@ import uuid
 
 _APPEAL_LOCKS = {}
 
+#: Columns each appeal read returns; the storage `_id` stays out of API payloads.
+_APPEAL_STATUS_FIELDS = (
+    "appeal_id", "status", "appeal_text", "blacklist_reason", "created_at",
+    "reviewed_at", "staff_note",
+)
+_APPEAL_LIST_FIELDS = (
+    "appeal_id", "user_id", "guild_id", "username", "appeal_text",
+    "blacklist_reason", "blacklist_timestamp", "status", "created_at",
+    "reviewed_by", "reviewed_at", "staff_note",
+)
+
+
+def _appeal_row(document, fields=_APPEAL_STATUS_FIELDS):
+    """One stored appeal in the shape the API has always returned."""
+    if document is None:
+        return None
+    return {field: document.get(field) for field in fields}
+
 
 def _appeal_pool():
     if _discord_bot is None or not getattr(_discord_bot, "cxn", None):
@@ -59,13 +77,13 @@ def _handle_blacklist_appeal(guild_id=None):
                 entry = manager.get_guild_entry(guild_id)
 
                 async def read_guild_status():
-                    return await pool.fetchrow(
-                        "SELECT appeal_id, status, appeal_text, blacklist_reason, created_at, reviewed_at, staff_note FROM blacklist_appeals WHERE guild_id = $1 ORDER BY created_at DESC LIMIT 1",
-                        guild_id,
+                    rows = await pool.documents("blacklist_appeals").read(
+                        {"guild_id": guild_id}, sort=[("created_at", -1)], limit=1
                     )
+                    return _appeal_row(rows[0]) if rows else None
                 row = run_on_bot_loop(read_guild_status())
                 if row:
-                    result = dict(row)
+                    result = row
                     if result["status"] == "approved" and entry and entry.get("status") == "active":
                         return jsonify({
                             "status": "eligible",
@@ -83,10 +101,12 @@ def _handle_blacklist_appeal(guild_id=None):
                 return jsonify({"status": "eligible", "can_appeal": True, "reason": entry.get("reason") or "No reason recorded."})
 
             async def read_status():
-                return await pool.fetchrow(
-                    "SELECT appeal_id, status, appeal_text, blacklist_reason, created_at, reviewed_at, staff_note FROM blacklist_appeals WHERE user_id = $1 AND guild_id IS NULL ORDER BY created_at DESC LIMIT 1",
-                    user_id,
+                rows = await pool.documents("blacklist_appeals").read(
+                    {"user_id": user_id, "guild_id": None},
+                    sort=[("created_at", -1)],
+                    limit=1,
                 )
+                return _appeal_row(rows[0]) if rows else None
             row = run_on_bot_loop(read_status())
             entry = _current_user_blacklist_entry()
             if entry and not entry.get("appealable", True):
@@ -99,18 +119,17 @@ def _handle_blacklist_appeal(guild_id=None):
                 if not entry:
                     return jsonify({"status": "not_blacklisted", "can_appeal": False})
                 return jsonify({"status": "eligible", "can_appeal": True, "reason": entry.get("reason") or "No reason recorded."})
-            result = dict(row)
+            result = row
             if result["status"] == "approved" and entry:
                 active_appeal = None
                 if entry.get("appeal_id"):
                     async def read_active_appeal():
-                        return await pool.fetchrow(
-                            "SELECT appeal_id, status, appeal_text, blacklist_reason, created_at, reviewed_at, staff_note FROM blacklist_appeals WHERE appeal_id = $1",
-                            entry["appeal_id"],
-                        )
+                        return _appeal_row(await pool.documents("blacklist_appeals").read_one(
+                            {"appeal_id": entry["appeal_id"]}
+                        ))
                     active_appeal = run_on_bot_loop(read_active_appeal())
                 if active_appeal and active_appeal["status"] in {"pending", "denied"}:
-                    result = dict(active_appeal)
+                    result = active_appeal
                     result["can_appeal"] = False
                     return jsonify(result)
                 return jsonify({"status": "eligible", "can_appeal": True, "reason": entry.get("reason") or "No reason recorded.", "previous_appeal": result})
@@ -146,14 +165,20 @@ def _handle_blacklist_appeal(guild_id=None):
         async def create_appeal():
             lock = _APPEAL_LOCKS.setdefault(lock_key, asyncio.Lock())
             async with lock:
-                previous_query = "SELECT status FROM blacklist_appeals WHERE guild_id = $1 ORDER BY created_at DESC LIMIT 1" if guild_id is not None else "SELECT status FROM blacklist_appeals WHERE user_id = $1 AND guild_id IS NULL ORDER BY created_at DESC LIMIT 1"
-                previous = await pool.fetchrow(previous_query, guild_id if guild_id is not None else user_id)
-                if previous and previous["status"] in {"pending", "denied"}:
+                appeal_store = pool.documents("blacklist_appeals")
+                previous_filter = (
+                    {"guild_id": guild_id} if guild_id is not None
+                    else {"user_id": user_id, "guild_id": None}
+                )
+                previous_rows = await appeal_store.read(
+                    previous_filter, sort=[("created_at", -1)], limit=1
+                )
+                previous = previous_rows[0] if previous_rows else None
+                if previous and previous.get("status") in {"pending", "denied"}:
                     return "blocked"
                 if guild_id is not None:
-                    active = await pool.fetchrow(
-                        "SELECT id FROM blacklist_guilds WHERE id = $1 AND status = 'active'",
-                        guild_id,
+                    active = await pool.documents("blacklist_guilds").read_one(
+                        {"id": int(guild_id), "status": "active"}
                     )
                 else:
                     active = await pool.documents("blacklist_users").read_one(
@@ -163,12 +188,22 @@ def _handle_blacklist_appeal(guild_id=None):
                     return "no_active_blacklist"
                 appeal_id = uuid.uuid4().hex
                 created_at = time.time()
-                await pool.execute(
-                    "INSERT INTO blacklist_appeals (appeal_id, user_id, guild_id, username, appeal_text, blacklist_reason, blacklist_timestamp, blacklist_added_by, blacklist_expires_at, status, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending', $10)",
-                    appeal_id, user_id, guild_id,
-                    session.get("user", {}).get("global_name") or session.get("user", {}).get("username"),
-                    appeal_text, entry.get("reason"), entry.get("timestamp"), entry.get("added_by"), entry.get("expires_at"), created_at,
-                )
+                await appeal_store.write({
+                    "appeal_id": appeal_id,
+                    "user_id": user_id,
+                    "guild_id": guild_id,
+                    "username": (
+                        session.get("user", {}).get("global_name")
+                        or session.get("user", {}).get("username")
+                    ),
+                    "appeal_text": appeal_text,
+                    "blacklist_reason": entry.get("reason"),
+                    "blacklist_timestamp": entry.get("timestamp"),
+                    "blacklist_added_by": entry.get("added_by"),
+                    "blacklist_expires_at": entry.get("expires_at"),
+                    "status": "pending",
+                    "created_at": created_at,
+                })
                 return appeal_id
 
         result = run_on_bot_loop(create_appeal())
@@ -193,10 +228,10 @@ def api_staff_blacklist_appeals():
         return error
     try:
         async def fetch_appeals():
-            rows = await _appeal_pool().fetch(
-                "SELECT appeal_id, user_id, guild_id, username, appeal_text, blacklist_reason, blacklist_timestamp, status, created_at, reviewed_by, reviewed_at, staff_note FROM blacklist_appeals ORDER BY created_at DESC LIMIT 300"
+            rows = await _appeal_pool().documents("blacklist_appeals").read(
+                sort=[("created_at", -1)], limit=300
             )
-            appeals = [dict(row) for row in rows]
+            appeals = [_appeal_row(row, _APPEAL_LIST_FIELDS) for row in rows]
             appeals.sort(key=lambda appeal: (appeal.get("status") != "pending", -(appeal.get("created_at") or 0)))
             return appeals
         return jsonify({"appeals": run_on_bot_loop(fetch_appeals())})
@@ -226,24 +261,26 @@ def api_review_blacklist_appeal(appeal_id):
     try:
         async def review():
             pool = _appeal_pool()
-            appeal = await pool.fetchrow("SELECT * FROM blacklist_appeals WHERE appeal_id = $1", appeal_id)
+            store = pool.documents("blacklist_appeals")
+            appeal = await store.read_one({"appeal_id": appeal_id})
             if not appeal:
                 return False
             lock_key = ("guild", int(appeal["guild_id"])) if appeal.get("guild_id") is not None else ("user", int(appeal["user_id"]))
             lock = _APPEAL_LOCKS.setdefault(lock_key, asyncio.Lock())
             async with lock:
-                appeal = await pool.fetchrow("SELECT * FROM blacklist_appeals WHERE appeal_id = $1", appeal_id)
+                appeal = await store.read_one({"appeal_id": appeal_id})
                 if not appeal or appeal["status"] != "pending":
                     return False
                 if status == "approved":
                     guild_id = appeal.get("guild_id")
                     decided_guild["id"] = int(guild_id) if guild_id is not None else None
                     if guild_id is not None:
-                        await pool.execute(
-                            "UPDATE blacklist_guilds SET status = 'appealed', appeal_id = $1 WHERE id = $2 AND status = 'active'",
-                            appeal_id, int(guild_id),
+                        guild_store = pool.documents("blacklist_guilds")
+                        await guild_store.update(
+                            {"id": int(guild_id), "status": "active"},
+                            {"$set": {"status": "appealed", "appeal_id": appeal_id}},
                         )
-                        blacklist_row = await pool.fetchrow("SELECT status FROM blacklist_guilds WHERE id = $1", int(guild_id))
+                        blacklist_row = await guild_store.read_one({"id": int(guild_id)})
                     else:
                         user_store = pool.documents("blacklist_users")
                         await user_store.update(
@@ -253,14 +290,19 @@ def api_review_blacklist_appeal(appeal_id):
                         blacklist_row = await user_store.read_one(
                             {"id": int(appeal["user_id"])}
                         )
-                    if blacklist_row and blacklist_row["status"] != "appealed":
+                    if blacklist_row and blacklist_row.get("status") != "appealed":
                         raise RuntimeError("The active blacklist could not be marked as appealed.")
-                await pool.execute(
-                    "UPDATE blacklist_appeals SET status = $1, reviewed_by = $2, reviewed_at = $3, staff_note = $4 WHERE appeal_id = $5 AND status = 'pending'",
-                    status, reviewer_id, reviewed_at, note or None, appeal_id,
+                await store.update(
+                    {"appeal_id": appeal_id, "status": "pending"},
+                    {"$set": {
+                        "status": status,
+                        "reviewed_by": reviewer_id,
+                        "reviewed_at": reviewed_at,
+                        "staff_note": note or None,
+                    }},
                 )
-                saved = await pool.fetchrow("SELECT status, reviewed_by FROM blacklist_appeals WHERE appeal_id = $1", appeal_id)
-                if not saved or saved["status"] != status or str(saved["reviewed_by"]) != str(reviewer_id):
+                saved = await store.read_one({"appeal_id": appeal_id})
+                if not saved or saved.get("status") != status or str(saved.get("reviewed_by")) != str(reviewer_id):
                     return False
                 return True
         if not run_on_bot_loop(review()):

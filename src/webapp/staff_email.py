@@ -357,11 +357,6 @@ def _run(awaitable, timeout: float = 10):
 # suspended member's address answer with a pointer at support instead of
 # bouncing into a void.
 
-_ADDRESS_COLUMNS = (
-    "local, user_id, address, display_name, discord_username, status, "
-    "redirect_to, created_at, retired_at"
-)
-
 _address_sync_at = 0.0
 
 
@@ -372,50 +367,45 @@ def _address_state(status) -> str:
 
 
 async def _read_addresses(local: str | None = None) -> list[dict]:
-    pool = _pool()
+    store = _pool().documents("staff_email_addresses")
     if local:
-        row = await pool.fetchrow(
-            f"SELECT {_ADDRESS_COLUMNS} FROM staff_email_addresses WHERE local = $1", local
-        )
+        row = await store.read_one({"local": local})
         return [row] if row else []
-    return await pool.fetch(f"SELECT {_ADDRESS_COLUMNS} FROM staff_email_addresses") or []
+    return await store.read()
 
 
 async def _read_addresses_for_user(user_id: int) -> list[dict]:
-    return await _pool().fetch(
-        f"SELECT {_ADDRESS_COLUMNS} FROM staff_email_addresses WHERE user_id = $1", int(user_id)
-    ) or []
-
-
-async def _insert_address(row: dict) -> None:
-    await _pool().execute(
-        "INSERT INTO staff_email_addresses (local, user_id, address, display_name, "
-        "discord_username, status, redirect_to, created_at, retired_at) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-        row["local"],
-        int(row["user_id"]),
-        row["address"],
-        row.get("display_name"),
-        row.get("discord_username"),
-        _address_state(row.get("status")),
-        row.get("redirect_to"),
-        float(row["created_at"]),
-        row.get("retired_at"),
+    return await _pool().documents("staff_email_addresses").read(
+        {"user_id": int(user_id)}
     )
 
 
+async def _insert_address(row: dict) -> None:
+    await _pool().documents("staff_email_addresses").write({
+        "local": row["local"],
+        "user_id": int(row["user_id"]),
+        "address": row["address"],
+        "display_name": row.get("display_name"),
+        "discord_username": row.get("discord_username"),
+        "status": _address_state(row.get("status")),
+        "redirect_to": row.get("redirect_to"),
+        "created_at": float(row["created_at"]),
+        "retired_at": row.get("retired_at"),
+    })
+
+
 async def _update_address(row: dict) -> None:
-    await _pool().execute(
-        "UPDATE staff_email_addresses SET user_id = $1, address = $2, display_name = $3, "
-        "discord_username = $4, status = $5, redirect_to = $6, retired_at = $7 WHERE local = $8",
-        int(row["user_id"]),
-        row["address"],
-        row.get("display_name"),
-        row.get("discord_username"),
-        _address_state(row.get("status")),
-        row.get("redirect_to"),
-        row.get("retired_at"),
-        row["local"],
+    await _pool().documents("staff_email_addresses").update(
+        {"local": row["local"]},
+        {"$set": {
+            "user_id": int(row["user_id"]),
+            "address": row["address"],
+            "display_name": row.get("display_name"),
+            "discord_username": row.get("discord_username"),
+            "status": _address_state(row.get("status")),
+            "redirect_to": row.get("redirect_to"),
+            "retired_at": row.get("retired_at"),
+        }},
     )
 
 
@@ -733,26 +723,17 @@ def _attachment_list(raw) -> list[dict]:
     ]
 
 
-def _message_columns() -> str:
-    return (
-        "message_id, mailbox, direction, sender_address, sender_name, "
-        "recipient_address, subject, body, read_at, created_at, status, "
-        "delivered_at, opened_at, opened_count, thread_id, attachments, html, quoted"
-    )
-
-
 def list_messages(role: str | None, user_id: int | str | None = None, limit: int = 80) -> list[dict]:
     locals_ = mailbox_locals(role, user_id)
     if not locals_:
         return []
-    placeholders = ", ".join(f"${index + 1}" for index in range(len(locals_)))
-    query = (
-        f"SELECT {_message_columns()} FROM staff_emails "
-        f"WHERE mailbox IN ({placeholders}) ORDER BY created_at DESC LIMIT ${len(locals_) + 1}"
-    )
 
     async def read():
-        return await _pool().fetch(query, *locals_, max(1, min(int(limit), 200)))
+        return await _pool().documents("staff_emails").read(
+            {"mailbox": {"$in": list(locals_)}},
+            sort=[("created_at", -1)],
+            limit=max(1, min(int(limit), 200)),
+        )
 
     return [_serialize(row, preview=True) for row in (_run(read()) or [])]
 
@@ -764,25 +745,20 @@ def open_message(role: str | None, message_id: str, user_id: int | str | None = 
     allowed = mailbox_locals(role, user_id)
 
     async def read():
-        pool = _pool()
-        row = await pool.fetchrow(
-            f"SELECT {_message_columns()} FROM staff_emails WHERE message_id = $1",
-            message_id,
-        )
+        store = _pool().documents("staff_emails")
+        row = await store.read_one({"message_id": message_id})
         if row is None or str(row.get("mailbox") or "") not in allowed:
             return None
         thread_id = str(row.get("thread_id") or row.get("message_id") or "")
-        conversation = await pool.fetch(
-            f"SELECT {_message_columns()} FROM staff_emails WHERE thread_id = $1 "
-            "ORDER BY created_at ASC LIMIT $2",
-            thread_id,
-            THREAD_MAX_MESSAGES,
+        conversation = await store.read(
+            {"thread_id": thread_id},
+            sort=[("created_at", 1)],
+            limit=THREAD_MAX_MESSAGES,
         )
         if row.get("read_at") is None:
-            await pool.execute(
-                "UPDATE staff_emails SET read_at = $1 WHERE message_id = $2", time.time(), message_id
-            )
-            row["read_at"] = time.time()
+            read_at = time.time()
+            await store.update({"message_id": message_id}, {"$set": {"read_at": read_at}})
+            row["read_at"] = read_at
         return row, conversation or [row]
 
     stored = _run(read())
@@ -799,29 +775,25 @@ def open_message(role: str | None, message_id: str, user_id: int | str | None = 
 
 async def _insert(row: dict) -> dict:
     """Store one message, keeping the provider's ID as the dedupe key."""
-    await _pool().execute(
-        "INSERT INTO staff_emails (message_id, mailbox, direction, sender_address, "
-        "sender_name, recipient_address, subject, body, provider_id, staff_user_id, "
-        "read_at, created_at, thread_id, attachments, html, quoted, report_token) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
-        row["message_id"],
-        row["mailbox"],
-        row["direction"],
-        row["sender_address"],
-        row.get("sender_name"),
-        row["recipient_address"],
-        row["subject"],
-        row["body"],
-        row.get("provider_id"),
-        row.get("staff_user_id"),
-        row.get("read_at"),
-        row["created_at"],
-        row.get("thread_id") or row["message_id"],
-        row.get("attachments"),
-        row.get("html"),
-        row.get("quoted"),
-        row.get("report_token"),
-    )
+    await _pool().documents("staff_emails").write({
+        "message_id": row["message_id"],
+        "mailbox": row["mailbox"],
+        "direction": row["direction"],
+        "sender_address": row["sender_address"],
+        "sender_name": row.get("sender_name"),
+        "recipient_address": row["recipient_address"],
+        "subject": row["subject"],
+        "body": row["body"],
+        "provider_id": row.get("provider_id"),
+        "staff_user_id": row.get("staff_user_id"),
+        "read_at": row.get("read_at"),
+        "created_at": row["created_at"],
+        "thread_id": row.get("thread_id") or row["message_id"],
+        "attachments": row.get("attachments"),
+        "html": row.get("html"),
+        "quoted": row.get("quoted"),
+        "report_token": row.get("report_token"),
+    })
     return row
 
 
@@ -1306,11 +1278,8 @@ def _attachment_metadata(attachments: list[dict]) -> str:
 
 
 async def _thread_tail(thread_id: str, limit: int = 1) -> list[dict]:
-    return await _pool().fetch(
-        f"SELECT {_message_columns()} FROM staff_emails WHERE thread_id = $1 "
-        "ORDER BY created_at DESC LIMIT $2",
-        thread_id,
-        limit,
+    return await _pool().documents("staff_emails").read(
+        {"thread_id": thread_id}, sort=[("created_at", -1)], limit=limit
     ) or []
 
 
@@ -1653,30 +1622,29 @@ async def _thread_for(pool, headers: dict, mailbox: str, sender: str, subject: s
     counterpart and the subject with its ``Re:`` prefix off is enough to keep
     the exchange in one place.
     """
+    store = pool.documents("staff_emails")
     for parent in _reply_ids(headers):
-        row = await pool.fetchrow(
-            "SELECT thread_id FROM staff_emails WHERE provider_id = $1 "
-            "OR message_id = $2 OR message_id = $3 LIMIT 1",
-            parent,
-            parent,
-            f"in-{parent}",
-        )
+        row = await store.read_one({"$or": [
+            {"provider_id": parent},
+            {"message_id": parent},
+            {"message_id": f"in-{parent}"},
+        ]})
         if row and row.get("thread_id"):
             return str(row["thread_id"])
     wanted = _thread_subject(subject)
     if not wanted or not sender:
         return None
-    rows = await pool.fetch(
-        # The counterpart appears twice; it is passed twice because a numbered
-        # placeholder that is reused is not portable across both backends here.
-        "SELECT thread_id, subject FROM staff_emails WHERE mailbox = $1 "
-        "AND (sender_address = $2 OR recipient_address = $3) AND created_at >= $4 "
-        "ORDER BY created_at DESC LIMIT $5",
-        mailbox,
-        sender,
-        sender,
-        time.time() - THREAD_SUBJECT_WINDOW,
-        50,
+    rows = await store.read(
+        {
+            "mailbox": mailbox,
+            "$or": [
+                {"sender_address": sender},
+                {"recipient_address": sender},
+            ],
+            "created_at": {"$gte": time.time() - THREAD_SUBJECT_WINDOW},
+        },
+        sort=[("created_at", -1)],
+        limit=50,
     ) or []
     for row in rows:
         if row.get("thread_id") and _thread_subject(row.get("subject")) == wanted:
@@ -1860,8 +1828,8 @@ def receive_webhook(payload, domain: str | None = None) -> dict:
 
     async def store():
         pool = _pool()
-        existing = await pool.fetchrow(
-            "SELECT message_id FROM staff_emails WHERE message_id = $1", row["message_id"]
+        existing = await pool.documents("staff_emails").read_one(
+            {"message_id": row["message_id"]}
         )
         if existing:
             return False
@@ -2031,10 +1999,8 @@ async def _apply_event(event: dict) -> str:
     pool = _pool()
     message = None
     if event["provider_message_id"]:
-        message = await pool.fetchrow(
-            "SELECT message_id, mailbox, status, delivered_at, opened_at, opened_count "
-            "FROM staff_emails WHERE provider_id = $1",
-            event["provider_message_id"],
+        message = await pool.documents("staff_emails").read_one(
+            {"provider_id": event["provider_message_id"]}
         )
     mailbox = str((message or {}).get("mailbox") or "") or (
         mailbox_for_address(event["recipient"], email_domain()) or ""
@@ -2077,15 +2043,15 @@ async def _apply_event(event: dict) -> str:
     if event["event"] == "opened":
         opened_at = opened_at or event["occurred_at"]
         opened_count += 1
-    await pool.execute(
-        "UPDATE staff_emails SET status = $1, delivered_at = $2, opened_at = $3, "
-        "opened_count = $4, last_event_at = $5 WHERE message_id = $6",
-        state,
-        delivered_at,
-        opened_at,
-        opened_count,
-        event["occurred_at"],
-        message["message_id"],
+    await pool.documents("staff_emails").update(
+        {"message_id": message["message_id"]},
+        {"$set": {
+            "status": state,
+            "delivered_at": delivered_at,
+            "opened_at": opened_at,
+            "opened_count": opened_count,
+            "last_event_at": event["occurred_at"],
+        }},
     )
     return "linked"
 
@@ -2108,21 +2074,10 @@ def record_events(payload) -> dict:
 # ── The report queue ─────────────────────────────────────────────────────────
 
 
-REPORT_COLUMNS = (
-    "report_id, token, message_id, mailbox, reason, details, include_thread, "
-    "reporter_address, created_at, status, response, responded_at, responded_by"
-)
-
-
 def _report_message(token: str) -> dict | None:
     """The one sent message a report link belongs to."""
     async def read():
-        return await _pool().fetchrow(
-            "SELECT message_id, thread_id, mailbox, direction, subject, sender_address, "
-            "sender_name, recipient_address, created_at FROM staff_emails "
-            "WHERE report_token = $1 LIMIT 1",
-            token,
-        )
+        return await _pool().documents("staff_emails").read_one({"report_token": token})
 
     row = _run(read())
     if not row or str(row.get("direction") or "") != "outbound":
@@ -2132,11 +2087,10 @@ def _report_message(token: str) -> dict | None:
 
 def _thread_ids(thread_id: str) -> list[str]:
     async def read():
-        rows = await _pool().fetch(
-            "SELECT message_id FROM staff_emails WHERE thread_id = $1 "
-            "ORDER BY created_at ASC LIMIT $2",
-            thread_id,
-            THREAD_MAX_MESSAGES,
+        rows = await _pool().documents("staff_emails").read(
+            {"thread_id": thread_id},
+            sort=[("created_at", 1)],
+            limit=THREAD_MAX_MESSAGES,
         )
         return [str(row.get("message_id") or "") for row in rows or []]
 
@@ -2145,21 +2099,17 @@ def _thread_ids(thread_id: str) -> list[str]:
 
 def _message_row(message_id: str) -> dict | None:
     async def read():
-        return await _pool().fetchrow(
-            f"SELECT {_message_columns()} FROM staff_emails WHERE message_id = $1",
-            message_id,
-        )
+        return await _pool().documents("staff_emails").read_one({"message_id": message_id})
 
     return _run(read())
 
 
 def _thread_rows(thread_id: str) -> list[dict]:
     async def read():
-        return await _pool().fetch(
-            f"SELECT {_message_columns()} FROM staff_emails WHERE thread_id = $1 "
-            "ORDER BY created_at ASC LIMIT $2",
-            thread_id,
-            THREAD_MAX_MESSAGES,
+        return await _pool().documents("staff_emails").read(
+            {"thread_id": thread_id},
+            sort=[("created_at", 1)],
+            limit=THREAD_MAX_MESSAGES,
         )
 
     return _run(read()) or []
@@ -2198,10 +2148,8 @@ def submit_report(token: str, reason: str, details: str, include_thread: bool) -
     details = str(details or "").strip()[:MAX_REPORT_DETAILS]
 
     async def existing():
-        return await _pool().fetch(
-            "SELECT report_id FROM staff_email_reports WHERE token = $1 LIMIT $2",
-            token,
-            MAX_REPORTS_PER_MESSAGE + 1,
+        return await _pool().documents("staff_email_reports").read(
+            {"token": token}, limit=MAX_REPORTS_PER_MESSAGE + 1
         )
 
     if len(_run(existing()) or []) >= MAX_REPORTS_PER_MESSAGE:
@@ -2224,21 +2172,7 @@ def submit_report(token: str, reason: str, details: str, include_thread: bool) -
     }
 
     async def store():
-        await _pool().execute(
-            "INSERT INTO staff_email_reports (report_id, token, message_id, mailbox, reason, "
-            "details, include_thread, reporter_address, created_at, status) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
-            mail["report_id"],
-            mail["token"],
-            mail["message_id"],
-            mail["mailbox"],
-            mail["reason"],
-            mail["details"],
-            mail["include_thread"],
-            mail["reporter_address"],
-            mail["created_at"],
-            mail["status"],
-        )
+        await _pool().documents("staff_email_reports").write(mail)
 
     _run(store())
     return _report_payload(mail)
@@ -2271,9 +2205,8 @@ def list_reports(limit: int = 100) -> list[dict]:
     the report.
     """
     async def read():
-        return await _pool().fetch(
-            f"SELECT {REPORT_COLUMNS} FROM staff_email_reports ORDER BY created_at DESC LIMIT $1",
-            max(1, min(int(limit), 200)),
+        return await _pool().documents("staff_email_reports").read(
+            sort=[("created_at", -1)], limit=max(1, min(int(limit), 200))
         )
 
     reports: list[dict] = []
@@ -2297,9 +2230,8 @@ def list_reports(limit: int = 100) -> list[dict]:
 
 def _report_row(report_id: str) -> dict | None:
     async def read():
-        return await _pool().fetchrow(
-            f"SELECT {REPORT_COLUMNS} FROM staff_email_reports WHERE report_id = $1",
-            report_id,
+        return await _pool().documents("staff_email_reports").read_one(
+            {"report_id": report_id}
         )
 
     return _run(read())
@@ -2309,14 +2241,14 @@ def _close_report(report_id: str, owner_id: int | None, reply: str | None) -> di
     now = time.time()
 
     async def store():
-        await _pool().execute(
-            "UPDATE staff_email_reports SET status = $1, response = $2, responded_at = $3, "
-            "responded_by = $4 WHERE report_id = $5",
-            "replied" if reply else "resolved",
-            reply,
-            now,
-            str(owner_id or ""),
-            report_id,
+        await _pool().documents("staff_email_reports").update(
+            {"report_id": report_id},
+            {"$set": {
+                "status": "replied" if reply else "resolved",
+                "response": reply,
+                "responded_at": now,
+                "responded_by": str(owner_id or ""),
+            }},
         )
 
     _run(store())

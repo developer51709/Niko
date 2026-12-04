@@ -5,6 +5,7 @@ import logging
 import re
 import time
 import uuid
+from datetime import datetime, timezone
 from functools import wraps
 
 import discord
@@ -164,19 +165,32 @@ def _support_role_id(role_key):
     return str(role.id) if role else role_key
 
 
+def _sql_now() -> str:
+    """A timestamp in the format the table's ``datetime('now')`` defaults use."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
 def _ensure_fixed_openings():
+    store = _pool().documents("staff_team_openings")
     for role_key in TEAM_ROLE_APPLICATIONS:
         definition = TEAM_ROLE_APPLICATIONS[role_key]
-        run_on_bot_loop(_pool().execute(
-            "INSERT OR IGNORE INTO staff_team_openings "
-            "(id, role_id, title, description, questions, status, created_by) "
-            "VALUES ($1, $2, $3, $4, $5, 'closed', 'system')",
-            _application_id(role_key), _support_role_id(role_key), definition["title"],
-            definition["description"], definition["questions"],
-        ))
-        run_on_bot_loop(_pool().execute(
-            "UPDATE staff_team_openings SET role_id = $1 WHERE id = $2",
-            _support_role_id(role_key), _application_id(role_key),
+        opening_id = _application_id(role_key)
+        role_id = _support_role_id(role_key)
+        if run_on_bot_loop(store.read_one({"id": opening_id})) is None:
+            saved_at = _sql_now()
+            run_on_bot_loop(store.write({
+                "id": opening_id,
+                "role_id": role_id,
+                "title": definition["title"],
+                "description": definition["description"],
+                "questions": definition["questions"],
+                "status": "closed",
+                "created_by": "system",
+                "created_at": saved_at,
+                "updated_at": saved_at,
+            }))
+        run_on_bot_loop(store.update(
+            {"id": opening_id}, {"$set": {"role_id": role_id}},
         ))
 
 
@@ -365,9 +379,8 @@ def _membership_skipped():
 
 
 def _opening(opening_id):
-    row = run_on_bot_loop(_pool().fetchrow(
-        "SELECT id, role_id, title, description, questions, status, created_at "
-        "FROM staff_team_openings WHERE id = $1", opening_id,
+    row = run_on_bot_loop(_pool().documents("staff_team_openings").read_one(
+        {"id": opening_id},
     ))
     if row is None:
         return None
@@ -411,17 +424,17 @@ def team_recruitment_openings():
         if not _membership_skipped() and not _member_exists(user_id):
             return jsonify({"error": "Join the Niko support server to view team openings."}), 403
         _ensure_fixed_openings()
-        rows = run_on_bot_loop(_pool().fetch(
-            "SELECT id FROM staff_team_openings WHERE status = 'open' ORDER BY created_at DESC",
+        rows = run_on_bot_loop(_pool().documents("staff_team_openings").read(
+            {"status": "open"}, sort=[("created_at", -1)],
         ))
+        submissions = _pool().documents("staff_team_submissions")
         openings = []
         for row in rows:
             opening = _opening(row["id"])
             if opening is None:
                 continue
-            exists = run_on_bot_loop(_pool().fetchrow(
-                "SELECT user_id FROM staff_team_submissions WHERE opening_id = $1 AND user_id = $2",
-                opening["id"], user_id,
+            exists = run_on_bot_loop(submissions.read_one(
+                {"opening_id": opening["id"], "user_id": user_id},
             ))
             opening.update(already_submitted=exists is not None, eligible=True)
             openings.append(opening)
@@ -448,9 +461,8 @@ def team_recruitment_opening(opening_id):
             return jsonify({"error": "This Niko team opening is closed."}), 410
 
 
-        exists = run_on_bot_loop(_pool().fetchrow(
-            "SELECT user_id FROM staff_team_submissions WHERE opening_id = $1 AND user_id = $2",
-            opening_id, str(session["user"].get("id", "")),
+        exists = run_on_bot_loop(_pool().documents("staff_team_submissions").read_one(
+            {"opening_id": opening_id, "user_id": str(session["user"].get("id", ""))},
         ))
         opening.update(already_submitted=exists is not None, eligible=True)
         return jsonify(opening)
@@ -489,14 +501,23 @@ def submit_team_recruitment(opening_id):
             return jsonify({"error": "Please complete every required role question with a valid response."}), 400
         answers.extend(role_answers)
         receipt_id = uuid.uuid4().hex
-        run_on_bot_loop(_pool().execute(
-            "INSERT OR IGNORE INTO staff_team_submissions (opening_id, user_id, answers, receipt_id) "
-            "VALUES ($1, $2, $3, $4)", opening_id, user_id, answers, receipt_id,
-        ))
-        stored = run_on_bot_loop(_pool().fetchrow(
-            "SELECT receipt_id FROM staff_team_submissions WHERE opening_id = $1 AND user_id = $2",
-            opening_id, user_id,
-        ))
+        store = _pool().documents("staff_team_submissions")
+        key = {"opening_id": opening_id, "user_id": user_id}
+        # One response per member per opening: the existing document is never
+        # replaced, which is what the old INSERT OR IGNORE guaranteed.
+        if run_on_bot_loop(store.read_one(key)) is not None:
+            return jsonify({"error": "You have already submitted an application for this opening."}), 409
+        run_on_bot_loop(store.write({
+            "opening_id": opening_id,
+            "user_id": user_id,
+            "answers": answers,
+            "receipt_id": receipt_id,
+            "submitted_at": _sql_now(),
+            "review_status": "pending",
+            "reviewed_by": None,
+            "reviewed_at": None,
+        }))
+        stored = run_on_bot_loop(store.read_one(key))
         if not stored or stored.get("receipt_id") != receipt_id:
             return jsonify({"error": "You have already submitted an application for this opening."}), 409
         return jsonify({"ok": True, "message": "Your Niko team application has been submitted."}), 201
@@ -517,9 +538,11 @@ def staff_team_recruitment_settings():
             opening = _opening(_application_id(role_key))
             if opening is None:
                 continue
-            opening["submission_count"] = int(run_on_bot_loop(_pool().fetchval(
-                "SELECT COUNT(*) FROM staff_team_submissions WHERE opening_id = $1", opening["id"],
-            )) or 0)
+            opening["submission_count"] = int(run_on_bot_loop(
+                _pool().documents("staff_team_submissions").count(
+                    {"opening_id": opening["id"]},
+                )
+            ) or 0)
             openings.append(opening)
         return jsonify({"openings": openings})
     except Exception:
@@ -541,12 +564,13 @@ def set_staff_team_opening_status(opening_id):
     status = (request.get_json(silent=True) or {}).get("status")
     if status not in {"open", "closed"}:
         return jsonify({"error": "Opening status must be open or closed."}), 400
-    found = run_on_bot_loop(_pool().fetchrow("SELECT id FROM staff_team_openings WHERE id = $1", opening_id))
+    store = _pool().documents("staff_team_openings")
+    found = run_on_bot_loop(store.read_one({"id": opening_id}))
     if found is None:
         return jsonify({"error": "Team opening not found."}), 404
-    run_on_bot_loop(_pool().execute(
-        "UPDATE staff_team_openings SET status = $1, updated_at = datetime('now') WHERE id = $2",
-        status, opening_id,
+    run_on_bot_loop(store.update(
+        {"id": opening_id},
+        {"$set": {"status": status, "updated_at": _sql_now()}},
     ))
     return jsonify({"ok": True, "status": status})
 
@@ -559,12 +583,12 @@ def staff_team_submissions(opening_id):
         _ensure_fixed_openings()
         if not _is_fixed_application(opening_id) or _opening(opening_id) is None:
             return jsonify({"error": "Team opening not found."}), 404
-        rows = run_on_bot_loop(_pool().fetch(
-            "SELECT user_id, answers, submitted_at, review_status, reviewed_by, reviewed_at "
-            "FROM staff_team_submissions WHERE opening_id = $1 "
-            "ORDER BY CASE WHEN review_status = 'pending' THEN 0 ELSE 1 END, submitted_at DESC",
-            opening_id,
+        rows = run_on_bot_loop(_pool().documents("staff_team_submissions").read(
+            {"opening_id": opening_id},
         ))
+        # Undecided responses lead the queue, newest first inside each group.
+        rows.sort(key=lambda row: str(row.get("submitted_at") or ""), reverse=True)
+        rows.sort(key=lambda row: 0 if (row.get("review_status") or "pending") == "pending" else 1)
         return jsonify({"opening": _opening(opening_id), "submissions": _submissions(rows)})
     except Exception:
         return jsonify({"error": "Team application submissions are temporarily unavailable."}), 503
@@ -695,9 +719,9 @@ def review_staff_team_submission(opening_id, user_id):
     status = (request.get_json(silent=True) or {}).get("status")
     if status not in {"approved", "denied"}:
         return jsonify({"error": "Review status must be approved or denied."}), 400
-    found = run_on_bot_loop(_pool().fetchrow(
-        "SELECT user_id, review_status FROM staff_team_submissions WHERE opening_id = $1 AND user_id = $2",
-        opening_id, user_id,
+    submission_store = _pool().documents("staff_team_submissions")
+    found = run_on_bot_loop(submission_store.read_one(
+        {"opening_id": opening_id, "user_id": user_id},
     ))
     if found is None:
         return jsonify({"error": "Team application response not found."}), 404
@@ -745,10 +769,13 @@ def review_staff_team_submission(opening_id, user_id):
             run_on_bot_loop(_clear_staff_assignment(
                 user_id, role_key, int(session["user"].get("id", 0)),
             ))
-        run_on_bot_loop(_pool().execute(
-            "UPDATE staff_team_submissions SET review_status = $1, reviewed_by = $2, reviewed_at = datetime('now') "
-            "WHERE opening_id = $3 AND user_id = $4",
-            status, str(session["user"].get("id", "")), opening_id, user_id,
+        run_on_bot_loop(submission_store.update(
+            {"opening_id": opening_id, "user_id": user_id},
+            {"$set": {
+                "review_status": status,
+                "reviewed_by": str(session["user"].get("id", "")),
+                "reviewed_at": _sql_now(),
+            }},
         ))
     except discord.Forbidden:
         if role_was_added:

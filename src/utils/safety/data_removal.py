@@ -31,21 +31,26 @@ USER_DELETIONS: tuple[tuple[str, str], ...] = (
     ("roleplay_actions", "target_id"),
     ("roleplay_blocks", "blocker_id"),
     ("roleplay_blocks", "blocked_id"),
-    ("poll_votes", "user_id"),
     # Niko's per-server conversation memory is personal data (the deleted
     # ``memory.json`` equivalent), so an account request clears it everywhere.
     ("ai_memory", "user_id"),
-    ("participants", "user_id"),
     ("uwulock_config", "user_id"),
     ("voicemaster_channels", "owner_id"),
-    ("staff_application_submissions", "user_id"),
-    ("staff_team_submissions", "user_id"),
+)
+
+# (table, column) pairs removed through the document API, where the stored id
+# type differs from the others (staff applications are written by the web app
+# and key their member ids as text).
+USER_DOCUMENT_DELETIONS: tuple[tuple[str, str, type], ...] = (
+    ("poll_votes", "user_id", int),
+    ("participants", "user_id", int),
+    ("staff_application_submissions", "user_id", str),
+    ("staff_team_submissions", "user_id", str),
 )
 
 # References that keep server content usable but no longer identify the user.
 USER_ANONYMIZATIONS: tuple[tuple[str, str, str], ...] = (
     ("suggestions", "author_id", "0"),
-    ("giveaways", "host_id", "0"),
     ("sticky_messages", "created_by", "NULL"),
 )
 
@@ -78,6 +83,11 @@ GUILD_DELETIONS: tuple[str, ...] = (
     "uwulock_messages",
     "voicemaster_settings",
     "voicemaster_channels",
+)
+
+# Server-owned content removed through the document API before its children are
+# already gone; the parent rows go after this list runs.
+GUILD_DOCUMENT_DELETIONS: tuple[str, ...] = (
     "giveaways",
     "polls",
     "staff_applications",
@@ -194,15 +204,31 @@ async def execute_account_deletion(pool, user_id: int) -> dict:
     anonymized: list[str] = []
 
     for table, column in USER_DELETIONS:
-        # These two tables store Discord ids as TEXT because staff application
-        # records are written from the web app; everything else uses INTEGER.
-        value = str(user_id) if table in {"staff_application_submissions", "staff_team_submissions"} else user_id
-        if await _run_delete(pool, table, column, value, errors):
+        if await _run_delete(pool, table, column, user_id, errors):
             removed.append(table)
+
+    for table, column, id_type in USER_DOCUMENT_DELETIONS:
+        try:
+            await pool.documents(table).delete({column: id_type(user_id)}, many=True)
+            removed.append(table)
+        except Exception as exc:  # pragma: no cover - backend-specific wording
+            if not _MISSING_TABLE.search(str(exc)):
+                errors.append(f"{table}: {exc}")
 
     for table, column, replacement in USER_ANONYMIZATIONS:
         if await _run_anonymize(pool, table, column, replacement, column, user_id, errors):
             anonymized.append(table)
+
+    # A giveaway record stays for the winners, but its host id no longer names
+    # the deleted member.
+    try:
+        await pool.documents("giveaways").update(
+            {"host_id": int(user_id)}, {"$set": {"host_id": 0}}
+        )
+        anonymized.append("giveaways")
+    except Exception as exc:  # pragma: no cover - backend-specific wording
+        if not _MISSING_TABLE.search(str(exc)):
+            errors.append(f"giveaway host anonymisation: {exc}")
 
     # Suggestion votes are stored as a JSON map of user id to vote. Remove the
     # member's key so a removed account is not still visible in server content.
@@ -279,26 +305,30 @@ async def execute_account_deletion(pool, user_id: int) -> dict:
 async def _delete_child_rows(pool, guild_id: int, errors: list[str]) -> None:
     """Remove giveaway entries, poll votes, and staff submissions before parents."""
     try:
-        rows = await pool.fetch("SELECT message_id FROM giveaways WHERE guild_id = $1", guild_id)
+        rows = await pool.documents("giveaways").read({"guild_id": int(guild_id)})
         for row in rows:
-            await _run_delete(pool, "participants", "message_id", row["message_id"], errors)
+            await pool.documents("participants").delete(
+                {"message_id": row["message_id"]}, many=True
+            )
     except Exception as exc:
         if not _MISSING_TABLE.search(str(exc)):
             errors.append(f"giveaway entries: {exc}")
 
     try:
-        rows = await pool.fetch("SELECT message_id FROM polls WHERE guild_id = $1", guild_id)
+        rows = await pool.documents("polls").read({"guild_id": int(guild_id)})
         for row in rows:
-            await _run_delete(pool, "poll_votes", "message_id", row["message_id"], errors)
+            await pool.documents("poll_votes").delete(
+                {"message_id": row["message_id"]}, many=True
+            )
     except Exception as exc:
         if not _MISSING_TABLE.search(str(exc)):
             errors.append(f"poll votes: {exc}")
 
     try:
-        rows = await pool.fetch("SELECT id FROM staff_applications WHERE guild_id = $1", guild_id)
+        rows = await pool.documents("staff_applications").read({"guild_id": int(guild_id)})
         for row in rows:
-            await _run_delete(
-                pool, "staff_application_submissions", "application_id", row["id"], errors
+            await pool.documents("staff_application_submissions").delete(
+                {"application_id": row["id"]}, many=True
             )
     except Exception as exc:
         if not _MISSING_TABLE.search(str(exc)):
@@ -315,6 +345,14 @@ async def execute_guild_deletion(pool, guild_id: int) -> dict:
     for table in GUILD_DELETIONS:
         if await _run_delete(pool, table, "guild_id", guild_id, errors):
             removed.append(table)
+
+    for table in GUILD_DOCUMENT_DELETIONS:
+        try:
+            await pool.documents(table).delete({"guild_id": int(guild_id)}, many=True)
+            removed.append(table)
+        except Exception as exc:  # pragma: no cover - backend-specific wording
+            if not _MISSING_TABLE.search(str(exc)):
+                errors.append(f"{table}: {exc}")
 
     return {
         "scope": "server",

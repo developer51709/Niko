@@ -36,18 +36,46 @@ class FakeCollection:
         return True
 
     async def update_one(self, filter_dict, update, upsert=False):
-        key = filter_dict["_id"]
-        existing = self.documents.get(key)
-        if existing is not None:
-            if "$setOnInsert" in update:
+        for existing in self.documents.values():
+            if self._matches(existing, filter_dict):
+                existing.update(update.get("$set", {}))
                 return type("Result", (), {"upserted_id": None})()
-            existing.update(update.get("$set", {}))
-            return type("Result", (), {"upserted_id": None})()
         if upsert:
-            values = update.get("$setOnInsert", update.get("$set", {}))
+            values = dict(update.get("$setOnInsert", {}))
+            values.update(update.get("$set", {}))
+            key = values.get("_id")
+            if key is None:
+                return type("Result", (), {"upserted_id": None})()
             self.documents[key] = {"_id": key, **values}
             return type("Result", (), {"upserted_id": key})()
         return type("Result", (), {"upserted_id": None})()
+
+    async def find_one(self, filter_dict, projection=None):
+        for document in self.documents.values():
+            if self._matches(document, filter_dict):
+                return dict(document)
+        return None
+
+    async def count_documents(self, filter_dict):
+        return sum(
+            1 for document in self.documents.values() if self._matches(document, filter_dict)
+        )
+
+    async def replace_one(self, filter_dict, replacement, upsert=False):
+        for key, document in list(self.documents.items()):
+            if self._matches(document, filter_dict):
+                self.documents[key] = {"_id": key, **replacement}
+                return
+        if upsert:
+            key = replacement.get("_id") or replacement.get("id")
+            if key is not None:
+                self.documents[key] = {"_id": key, **replacement}
+
+    async def delete_one(self, filter_dict):
+        for key, document in list(self.documents.items()):
+            if self._matches(document, filter_dict):
+                del self.documents[key]
+                return
 
     async def delete_many(self, filter_dict):
         self.documents = {

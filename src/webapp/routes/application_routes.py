@@ -4,6 +4,7 @@ import json
 import secrets
 import sqlite3
 import uuid
+from datetime import datetime, timezone
 
 import requests as req
 from flask import jsonify, request, session
@@ -21,6 +22,11 @@ def _pool():
     if _discord_bot is None or not getattr(_discord_bot, "cxn", None):
         raise RuntimeError("The bot database is unavailable.")
     return _discord_bot.cxn
+
+
+def _sql_now() -> str:
+    """A timestamp in the format the table's ``datetime('now')`` defaults use."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
 
 
 def _json_value(value, fallback):
@@ -118,10 +124,8 @@ def _member_role_ids(guild_id, user_id):
 
 
 def _public_application(guild_id, application_id):
-    row = run_on_bot_loop(_pool().fetchrow(
-        "SELECT id, guild_id, role_id, title, description, questions, eligible_role_ids, status "
-        "FROM staff_applications WHERE id = $1 AND guild_id = $2",
-        application_id, int(guild_id),
+    row = run_on_bot_loop(_pool().documents("staff_applications").read_one(
+        {"id": application_id, "guild_id": int(guild_id)},
     ))
     if row is None:
         return None
@@ -138,16 +142,13 @@ def _public_application(guild_id, application_id):
 @require_guild_access
 def api_staff_applications(guild_id):
     try:
-        rows = run_on_bot_loop(_pool().fetch(
-            "SELECT * FROM staff_applications WHERE guild_id = $1 ORDER BY created_at DESC",
-            int(guild_id),
+        rows = run_on_bot_loop(_pool().documents("staff_applications").read(
+            {"guild_id": int(guild_id)}, sort=[("created_at", -1)],
         ))
         applications = [_application_dict(row) for row in rows]
+        submissions = _pool().documents("staff_application_submissions")
         for application in applications:
-            count = run_on_bot_loop(_pool().fetchval(
-                "SELECT COUNT(*) FROM staff_application_submissions WHERE application_id = $1",
-                application["id"],
-            ))
+            count = run_on_bot_loop(submissions.count({"application_id": application["id"]}))
             application["submission_count"] = int(count or 0)
         return jsonify(applications)
     except Exception:
@@ -188,13 +189,20 @@ def api_create_staff_application(guild_id):
 
     application_id = secrets.token_urlsafe(12)
     try:
-        run_on_bot_loop(_pool().execute(
-            "INSERT INTO staff_applications "
-            "(id, guild_id, role_id, title, description, questions, eligible_role_ids, status, created_by) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, 'open', $8)",
-            application_id, int(guild_id), role_id, title, description,
-            questions, eligible_role_ids, str(session["user"].get("id", "")),
-        ))
+        saved_at = _sql_now()
+        run_on_bot_loop(_pool().documents("staff_applications").write({
+            "id": application_id,
+            "guild_id": int(guild_id),
+            "role_id": role_id,
+            "title": title,
+            "description": description,
+            "questions": questions,
+            "eligible_role_ids": eligible_role_ids,
+            "status": "open",
+            "created_by": str(session["user"].get("id", "")),
+            "created_at": saved_at,
+            "updated_at": saved_at,
+        }))
     except Exception:
         return jsonify({"error": "This application could not be saved."}), 503
     return jsonify({
@@ -245,27 +253,31 @@ def api_update_staff_application(guild_id, application_id):
         return jsonify({"error": "The selected role does not belong to this server."}), 400
 
     try:
-        existing = run_on_bot_loop(_pool().fetchrow(
-            "SELECT id FROM staff_applications WHERE id = $1 AND guild_id = $2",
-            application_id, int(guild_id),
+        store = _pool().documents("staff_applications")
+        existing = run_on_bot_loop(store.read_one(
+            {"id": application_id, "guild_id": int(guild_id)},
         ))
         if existing is None:
             return jsonify({"error": "Application not found."}), 404
-        run_on_bot_loop(_pool().execute(
-            "UPDATE staff_applications SET role_id = $1, title = $2, description = $3, "
-            "questions = $4, eligible_role_ids = $5, updated_at = datetime('now') "
-            "WHERE id = $6 AND guild_id = $7",
-            role_id, title, description, questions, eligible_role_ids,
-            application_id, int(guild_id),
+        run_on_bot_loop(store.update(
+            {"id": application_id, "guild_id": int(guild_id)},
+            {"$set": {
+                "role_id": role_id,
+                "title": title,
+                "description": description,
+                "questions": questions,
+                "eligible_role_ids": eligible_role_ids,
+                "updated_at": _sql_now(),
+            }},
         ))
-        updated = _application_dict(run_on_bot_loop(_pool().fetchrow(
-            "SELECT * FROM staff_applications WHERE id = $1 AND guild_id = $2",
-            application_id, int(guild_id),
+        updated = _application_dict(run_on_bot_loop(store.read_one(
+            {"id": application_id, "guild_id": int(guild_id)},
         )))
-        updated["submission_count"] = int(run_on_bot_loop(_pool().fetchval(
-            "SELECT COUNT(*) FROM staff_application_submissions WHERE application_id = $1",
-            application_id,
-        )) or 0)
+        updated["submission_count"] = int(run_on_bot_loop(
+            _pool().documents("staff_application_submissions").count(
+                {"application_id": application_id},
+            )
+        ) or 0)
         return jsonify({"ok": True, "application": updated})
     except Exception:
         return jsonify({"error": "Application could not be updated."}), 503
@@ -277,20 +289,16 @@ def api_update_staff_application(guild_id, application_id):
 @require_csrf
 def api_delete_staff_application(guild_id, application_id):
     try:
-        application = run_on_bot_loop(_pool().fetchrow(
-            "SELECT id FROM staff_applications WHERE id = $1 AND guild_id = $2",
-            application_id, int(guild_id),
+        store = _pool().documents("staff_applications")
+        application = run_on_bot_loop(store.read_one(
+            {"id": application_id, "guild_id": int(guild_id)},
         ))
         if application is None:
             return jsonify({"error": "Application not found."}), 404
-        run_on_bot_loop(_pool().execute(
-            "DELETE FROM staff_application_submissions WHERE application_id = $1",
-            application_id,
+        run_on_bot_loop(_pool().documents("staff_application_submissions").delete(
+            {"application_id": application_id}, many=True,
         ))
-        run_on_bot_loop(_pool().execute(
-            "DELETE FROM staff_applications WHERE id = $1 AND guild_id = $2",
-            application_id, int(guild_id),
-        ))
+        run_on_bot_loop(store.delete({"id": application_id, "guild_id": int(guild_id)}))
         return jsonify({"ok": True})
     except Exception:
         return jsonify({"error": "Application and its responses could not be deleted."}), 503
@@ -306,16 +314,15 @@ def api_set_staff_application_status(guild_id, application_id):
     if status not in {"open", "closed"}:
         return jsonify({"error": "Application status must be open or closed."}), 400
     try:
-        row = run_on_bot_loop(_pool().fetchrow(
-            "SELECT id FROM staff_applications WHERE id = $1 AND guild_id = $2",
-            application_id, int(guild_id),
+        store = _pool().documents("staff_applications")
+        row = run_on_bot_loop(store.read_one(
+            {"id": application_id, "guild_id": int(guild_id)},
         ))
         if row is None:
             return jsonify({"error": "Application not found."}), 404
-        run_on_bot_loop(_pool().execute(
-            "UPDATE staff_applications SET status = $1, updated_at = datetime('now') "
-            "WHERE id = $2 AND guild_id = $3",
-            status, application_id, int(guild_id),
+        run_on_bot_loop(store.update(
+            {"id": application_id, "guild_id": int(guild_id)},
+            {"$set": {"status": status, "updated_at": _sql_now()}},
         ))
         return jsonify({"ok": True, "status": status})
     except Exception:
@@ -330,12 +337,12 @@ def api_staff_application_submissions(guild_id, application_id):
         application = _public_application(guild_id, application_id)
         if application is None:
             return jsonify({"error": "Application not found."}), 404
-        rows = run_on_bot_loop(_pool().fetch(
-            "SELECT user_id, answers, submitted_at, review_status, reviewed_by, reviewed_at "
-            "FROM staff_application_submissions WHERE application_id = $1 "
-            "ORDER BY CASE WHEN review_status = 'pending' THEN 0 ELSE 1 END, submitted_at DESC",
-            application_id,
+        rows = run_on_bot_loop(_pool().documents("staff_application_submissions").read(
+            {"application_id": application_id},
         ))
+        # Undecided responses lead the queue, newest first inside each group.
+        rows.sort(key=lambda row: str(row.get("submitted_at") or ""), reverse=True)
+        rows.sort(key=lambda row: 0 if (row.get("review_status") or "pending") == "pending" else 1)
         user_ids = {str(row.get("user_id")) for row in rows}
         metadata = get_runtime_member_metadata(guild_id, user_ids)
         submissions = []
@@ -370,16 +377,14 @@ def api_review_staff_application_submission(guild_id, application_id, user_id):
     if status not in {"approved", "denied"}:
         return jsonify({"error": "Review status must be approved or denied."}), 400
     try:
-        application = run_on_bot_loop(_pool().fetchrow(
-            "SELECT id FROM staff_applications WHERE id = $1 AND guild_id = $2",
-            application_id, int(guild_id),
+        application = run_on_bot_loop(_pool().documents("staff_applications").read_one(
+            {"id": application_id, "guild_id": int(guild_id)},
         ))
         if application is None:
             return jsonify({"error": "Application not found."}), 404
-        submission = run_on_bot_loop(_pool().fetchrow(
-            "SELECT user_id, review_status, reviewed_by, reviewed_at FROM staff_application_submissions "
-            "WHERE application_id = $1 AND user_id = $2",
-            application_id, user_id,
+        submissions = _pool().documents("staff_application_submissions")
+        submission = run_on_bot_loop(submissions.read_one(
+            {"application_id": application_id, "user_id": user_id},
         ))
         if submission is None:
             return jsonify({"error": "Application response not found."}), 404
@@ -393,15 +398,16 @@ def api_review_staff_application_submission(guild_id, application_id, user_id):
                 "reviewed_by": submission.get("reviewed_by"),
                 "reviewed_at": submission.get("reviewed_at"),
             })
-        run_on_bot_loop(_pool().execute(
-            "UPDATE staff_application_submissions SET review_status = $1, reviewed_by = $2, "
-            "reviewed_at = datetime('now') WHERE application_id = $3 AND user_id = $4",
-            status, str(session["user"].get("id", "")), application_id, user_id,
+        run_on_bot_loop(submissions.update(
+            {"application_id": application_id, "user_id": user_id},
+            {"$set": {
+                "review_status": status,
+                "reviewed_by": str(session["user"].get("id", "")),
+                "reviewed_at": _sql_now(),
+            }},
         ))
-        reviewed = run_on_bot_loop(_pool().fetchrow(
-            "SELECT review_status, reviewed_by, reviewed_at FROM staff_application_submissions "
-            "WHERE application_id = $1 AND user_id = $2",
-            application_id, user_id,
+        reviewed = run_on_bot_loop(submissions.read_one(
+            {"application_id": application_id, "user_id": user_id},
         ))
         return jsonify({
             "ok": True,
@@ -423,10 +429,9 @@ def api_public_staff_openings(guild_id):
         member_roles = _member_role_ids(guild_id, user_id)
         if member_roles is None:
             return jsonify({"error": "You must be a member of this server to apply."}), 403
-        rows = run_on_bot_loop(_pool().fetch(
-            "SELECT id, guild_id, role_id, title, description, questions, eligible_role_ids, status "
-            "FROM staff_applications WHERE guild_id = $1 AND status = 'open' ORDER BY created_at DESC",
-            int(guild_id),
+        rows = run_on_bot_loop(_pool().documents("staff_applications").read(
+            {"guild_id": int(guild_id), "status": "open"},
+            sort=[("created_at", -1)],
         ))
         openings = []
         guild = _discord_bot.get_guild(int(guild_id)) if _discord_bot is not None else None
@@ -441,11 +446,11 @@ def api_public_staff_openings(guild_id):
                 opening["already_submitted"] = False
             else:
                 opening["eligible"] = True
-                existing = run_on_bot_loop(_pool().fetchrow(
-                    "SELECT user_id FROM staff_application_submissions "
-                    "WHERE application_id = $1 AND user_id = $2",
-                    opening["id"], user_id,
-                ))
+                existing = run_on_bot_loop(
+                    _pool().documents("staff_application_submissions").read_one(
+                        {"application_id": opening["id"], "user_id": user_id},
+                    )
+                )
                 opening["already_submitted"] = existing is not None
             openings.append(opening)
         return jsonify({"openings": openings})
@@ -479,11 +484,11 @@ def api_public_staff_application(guild_id, application_id):
         return jsonify({"error": "You do not have a role required to apply for this opening."}), 403
 
     try:
-        existing = run_on_bot_loop(_pool().fetchrow(
-            "SELECT user_id FROM staff_application_submissions "
-            "WHERE application_id = $1 AND user_id = $2",
-            application_id, user_id,
-        ))
+        existing = run_on_bot_loop(
+            _pool().documents("staff_application_submissions").read_one(
+                {"application_id": application_id, "user_id": user_id},
+            )
+        )
     except Exception:
         return jsonify({"error": "Application status is temporarily unavailable."}), 503
     application["already_submitted"] = existing is not None
@@ -552,26 +557,29 @@ def api_submit_staff_application(guild_id, application_id):
             return jsonify({"error": f"Please answer: {question.get('prompt', 'each required question')}"}), 400
         answers.append({"question_id": question_id, "prompt": question.get("prompt", ""), "answer": answer})
     receipt_id = uuid.uuid4().hex
+    store = _pool().documents("staff_application_submissions")
+    key = {"application_id": application_id, "user_id": user_id}
     try:
-        run_on_bot_loop(_pool().execute(
-            "INSERT OR IGNORE INTO staff_application_submissions "
-            "(application_id, user_id, answers, receipt_id) VALUES ($1, $2, $3, $4)",
-            application_id, user_id, answers, receipt_id,
-        ))
-        stored = run_on_bot_loop(_pool().fetchrow(
-            "SELECT receipt_id FROM staff_application_submissions "
-            "WHERE application_id = $1 AND user_id = $2",
-            application_id, user_id,
-        ))
+        # One response per member per opening: the existing document is never
+        # replaced, which is what the old INSERT OR IGNORE guaranteed.
+        if run_on_bot_loop(store.read_one(key)) is not None:
+            return jsonify({"error": "You have already submitted an application for this opening."}), 409
+        run_on_bot_loop(store.write({
+            "application_id": application_id,
+            "user_id": user_id,
+            "answers": answers,
+            "receipt_id": receipt_id,
+            "submitted_at": _sql_now(),
+            "review_status": "pending",
+            "reviewed_by": None,
+            "reviewed_at": None,
+        }))
+        stored = run_on_bot_loop(store.read_one(key))
         if not stored or stored.get("receipt_id") != receipt_id:
             return jsonify({"error": "You have already submitted an application for this opening."}), 409
     except Exception:
         try:
-            stored = run_on_bot_loop(_pool().fetchrow(
-                "SELECT receipt_id FROM staff_application_submissions "
-                "WHERE application_id = $1 AND user_id = $2",
-                application_id, user_id,
-            ))
+            stored = run_on_bot_loop(store.read_one(key))
             if stored and stored.get("receipt_id") != receipt_id:
                 return jsonify({"error": "You have already submitted an application for this opening."}), 409
         except Exception:

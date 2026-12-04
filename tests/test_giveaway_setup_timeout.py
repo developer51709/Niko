@@ -81,12 +81,25 @@ class FakeChannel:
         return SimpleNamespace(send_messages=True)
 
 
+class FakeStore:
+    def __init__(self, name, rows):
+        self.name = name
+        self.rows = rows
+
+    async def write(self, document, **_kwargs):
+        self.rows.append((self.name, document))
+        return {"created": True}
+
+
 class FakeConnection:
     def __init__(self):
         self.rows = []
 
     async def execute(self, *args):
         self.rows.append(args)
+
+    def documents(self, name):
+        return FakeStore(name, self.rows)
 
 
 class FakeBot:

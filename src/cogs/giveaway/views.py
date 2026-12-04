@@ -55,9 +55,8 @@ async def _giveaway_banned(bot, guild_id, user_id) -> bool:
     """
     if guild_id is None:
         return False
-    row = await bot.cxn.fetchval(
-        "SELECT 1 FROM giveaway_bans WHERE guild_id = $1 AND user_id = $2",
-        int(guild_id), int(user_id),
+    row = await bot.cxn.documents("giveaway_bans").read_one(
+        {"guild_id": int(guild_id), "user_id": int(user_id)}
     )
     return row is not None
 
@@ -255,13 +254,12 @@ async def join_giveaway(interaction: discord.Interaction, message_id: int | None
         return
     user_id = interaction.user.id
 
-    giveaway = await bot.cxn.fetchrow(
-        "SELECT host_id, ended, requirements, locked FROM giveaways WHERE message_id = $1",
-        message_id,
+    giveaway = await bot.cxn.documents("giveaways").read_one(
+        {"message_id": message_id}
     )
     if not giveaway:
         return await interaction.response.send_message(f"{get_emoji('cross')} {msg(interaction, 'no_exist')}", ephemeral=True, allowed_mentions=ALLOWED_MENTIONS)
-    if giveaway["ended"]:
+    if giveaway.get("ended"):
         return await interaction.response.send_message(f"{get_emoji('cross')} {msg(interaction, 'join_ended')}", ephemeral=True, allowed_mentions=ALLOWED_MENTIONS)
     # Blacklisted servers keep their giveaway rows but cannot take entries.
     if _giveaway_paused(giveaway, interaction.guild_id):
@@ -283,16 +281,14 @@ async def join_giveaway(interaction: discord.Interaction, message_id: int | None
         if failure:
             return await interaction.response.send_message(failure, ephemeral=True, allowed_mentions=ALLOWED_MENTIONS)
 
-    existing = await bot.cxn.fetchval(
-        "SELECT 1 FROM participants WHERE message_id = $1 AND user_id = $2",
-        message_id, user_id
+    participants = bot.cxn.documents("participants")
+    existing = await participants.read_one(
+        {"message_id": message_id, "user_id": user_id}
     )
     if existing:
         return await interaction.response.send_message(msg(interaction, 'join_already'), ephemeral=True, allowed_mentions=ALLOWED_MENTIONS)
 
-    await bot.cxn.execute(
-        "INSERT INTO participants (message_id, user_id) VALUES ($1, $2)", message_id, user_id
-    )
+    await participants.write({"message_id": message_id, "user_id": user_id})
     await interaction.response.send_message(msg(interaction, 'join_success'), ephemeral=True, allowed_mentions=ALLOWED_MENTIONS)
 
 
@@ -304,13 +300,12 @@ async def open_manage_panel(interaction: discord.Interaction, message_id: int | 
     if message_id is None:
         return
 
-    giveaway = await bot.cxn.fetchrow(
-        "SELECT message_id, channel_id, guild_id, prize, winners_count, host_id, ended "
-        "FROM giveaways WHERE message_id = $1", message_id
+    giveaway = await bot.cxn.documents("giveaways").read_one(
+        {"message_id": message_id}
     )
     if not giveaway:
         return await interaction.response.send_message(msg(interaction, "no_exist"), ephemeral=True, allowed_mentions=ALLOWED_MENTIONS)
-    if giveaway["ended"]:
+    if giveaway.get("ended"):
         return await interaction.response.send_message(msg(interaction, "join_ended"), ephemeral=True, allowed_mentions=ALLOWED_MENTIONS)
     if _giveaway_paused(None, giveaway.get("guild_id")):
         return await interaction.response.send_message(paused_message(interaction), ephemeral=True, allowed_mentions=ALLOWED_MENTIONS)
@@ -393,16 +388,15 @@ class _MgmtSelectBtn(discord.ui.Button):
         self._message_id = message_id
 
     async def callback(self, interaction: discord.Interaction):
-        rows = await self._bot.cxn.fetch(
-            "SELECT user_id FROM participants WHERE message_id = $1", self._message_id
+        rows = await self._bot.cxn.documents("participants").read(
+            {"message_id": self._message_id}
         )
         participants = [row["user_id"] for row in rows]
         # A manual selection is still a draw, so a banned member cannot be
         # picked here either.
         if participants:
-            banned = await self._bot.cxn.fetch(
-                "SELECT user_id FROM giveaway_bans WHERE guild_id = $1",
-                interaction.guild_id,
+            banned = await self._bot.cxn.documents("giveaway_bans").read(
+                {"guild_id": interaction.guild_id}
             )
             banned_ids = {int(row["user_id"]) for row in banned}
             participants = [uid for uid in participants if int(uid) not in banned_ids]
@@ -439,8 +433,8 @@ class _MgmtParticipantsBtn(discord.ui.Button):
         self._message_id = message_id
 
     async def callback(self, interaction: discord.Interaction):
-        rows = await self._bot.cxn.fetch(
-            "SELECT user_id FROM participants WHERE message_id = $1", self._message_id
+        rows = await self._bot.cxn.documents("participants").read(
+            {"message_id": self._message_id}
         )
         if not rows:
             empty_view = discord.ui.LayoutView()
@@ -996,14 +990,17 @@ class _GiveawaySetupView(discord.ui.LayoutView):
         await sent.edit(view=active_view, allowed_mentions=ALLOWED_MENTIONS)
 
         # Step 3: persist everything to the DB, including requirements.
-        await self.bot.cxn.execute(
-            "INSERT INTO giveaways "
-            "(message_id, channel_id, guild_id, prize, winners_count, end_time, ended, host_id, requirements) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)",
-            sent.id, channel.id, guild.id,
-            s.prize, s.winners, end_time.isoformat(), False, self.host_id,
-            _dump_reqs(s.requirements),
-        )
+        await self.bot.cxn.documents("giveaways").write({
+            "message_id": sent.id,
+            "channel_id": channel.id,
+            "guild_id": guild.id,
+            "prize": s.prize,
+            "winners_count": s.winners,
+            "end_time": end_time.isoformat(),
+            "ended": False,
+            "host_id": self.host_id,
+            "requirements": _dump_reqs(s.requirements),
+        })
 
         # Step 4: collapse the setup panel.
         done_view = discord.ui.LayoutView()

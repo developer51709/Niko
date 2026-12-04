@@ -1,4 +1,9 @@
-"""Review-flow tests for server-managed staff applications."""
+"""Review-flow tests for server-managed staff applications.
+
+The review endpoints read and write the application and response documents, so
+these tests run them against an in-memory collection and check the stored
+document rather than the SQL that used to write it.
+"""
 
 import asyncio
 import contextlib
@@ -9,56 +14,103 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
 
-from webapp import app
-from webapp.routes import application_routes as routes
-from webapp import server as server_routes
+from database.documents import MongoDocuments  # noqa: E402
+from mongo_fake import Collection  # noqa: E402
+from webapp import app  # noqa: E402
+from webapp.routes import application_routes as routes  # noqa: E402
+from webapp import server as server_routes  # noqa: E402
 from webapp import auth  # noqa: E402
 
 REVIEW_URL = "/api/guild/123/applications/abc/submissions/123/review"
 SUBMISSIONS_URL = "/api/guild/123/applications/abc/submissions"
-UPDATE_SQL = (
-    "UPDATE staff_application_submissions SET review_status = $1, reviewed_by = $2, "
-    "reviewed_at = datetime('now') WHERE application_id = $3 AND user_id = $4"
-)
-PENDING_FIRST_SQL = "CASE WHEN review_status = 'pending' THEN 0 ELSE 1 END"
+
+
+class RecordedDocuments:
+    """One table as documents, recording every write for the assertion."""
+
+    def __init__(self, pool, name):
+        self.name = name
+        self.pool = pool
+        self.store = MongoDocuments(name, pool.collections.setdefault(name, Collection()))
+
+    async def read(self, *args, **kwargs):
+        return await self.store.read(*args, **kwargs)
+
+    async def read_one(self, filter_doc, projection=None):
+        return await self.store.read_one(filter_doc, projection)
+
+    async def count(self, filter_doc=None):
+        return await self.store.count(filter_doc)
+
+    async def write(self, document, *, key=None):
+        result = await self.store.write(document, key=key)
+        self.pool.writes.append((self.name, "write", document))
+        return result
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        result = await self.store.update(filter_doc, update, upsert=upsert)
+        self.pool.writes.append((self.name, "update", dict(filter_doc)))
+        return result
+
+    async def delete(self, filter_doc, *, many=False):
+        result = await self.store.delete(filter_doc, many=many)
+        self.pool.writes.append((self.name, "delete", dict(filter_doc)))
+        return result
 
 
 class FakePool:
-    """Answer the reads the review endpoints make and record every write."""
+    """The application and its responses as documents."""
 
     def __init__(self, stored_status="pending"):
-        self.stored_status = stored_status
-        self.executed = []
-        self.seen_queries = []
+        self.collections = {}
+        self.writes = []
+        self.seed_application()
+        self.seed_submission(stored_status=stored_status)
 
-    async def fetchrow(self, query, *params):
-        self.seen_queries.append(query)
-        if "FROM staff_applications" in query:
-            return {"id": "abc"}
-        if query.startswith("SELECT review_status"):
-            return {
-                "review_status": self.stored_status,
-                "reviewed_by": "42",
-                "reviewed_at": "2026-10-14 12:00:00",
-            }
-        decided = self.stored_status != "pending"
-        return {
-            "user_id": "123",
-            "review_status": self.stored_status,
+    def documents(self, name):
+        return RecordedDocuments(self, name)
+
+    def _store(self, name):
+        return MongoDocuments(name, self.collections.setdefault(name, Collection()))
+
+    def seed_application(self, application_id="abc", guild_id=123):
+        asyncio.run(self._store("staff_applications").write({
+            "id": application_id,
+            "guild_id": guild_id,
+            "role_id": "55",
+            "title": "Moderator",
+            "description": "Help us keep the server safe.",
+            "questions": [],
+            "eligible_role_ids": [],
+            "status": "open",
+            "created_by": "1",
+            "created_at": "2026-10-14 12:00:00",
+            "updated_at": "2026-10-14 12:00:00",
+        }))
+
+    def seed_submission(self, application_id="abc", user_id="123",
+                        stored_status="pending", submitted_at="2026-10-14 12:00:00"):
+        decided = stored_status != "pending"
+        asyncio.run(self._store("staff_application_submissions").write({
+            "application_id": application_id,
+            "user_id": user_id,
+            "answers": [],
+            "receipt_id": f"receipt-{user_id}",
+            "submitted_at": submitted_at,
+            "review_status": stored_status,
             "reviewed_by": "42" if decided else None,
             "reviewed_at": "2026-10-14 12:00:00" if decided else None,
-        }
+        }))
+        self.writes.clear()
 
-    async def fetch(self, query, *params):
-        self.seen_queries.append(query)
-        return []
-
-    async def execute(self, query, *params):
-        self.executed.append((query, params))
-        if query == UPDATE_SQL:
-            self.stored_status = params[0]
+    def submission(self, application_id="abc", user_id="123"):
+        return asyncio.run(self._store("staff_application_submissions").read_one(
+            {"application_id": application_id, "user_id": user_id},
+        ))
 
 
 class StaffApplicationReviewTests(unittest.TestCase):
@@ -108,12 +160,17 @@ class StaffApplicationReviewTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 200)
         body = response.get_json()
+
         self.assertTrue(body["ok"])
         self.assertEqual(body["review_status"], "approved")
         self.assertEqual(body["previous_status"], "pending")
         self.assertFalse(body["unchanged"])
-        self.assertEqual(body["reviewed_by"], "42")
-        self.assertEqual(pool.executed, [(UPDATE_SQL, ("approved", "4242", "abc", "123"))])
+        self.assertEqual(body["reviewed_by"], "4242")
+        stored = pool.submission()
+        self.assertEqual(stored["review_status"], "approved")
+        self.assertEqual(stored["reviewed_by"], "4242")
+        self.assertTrue(stored["reviewed_at"])
+        self.assertEqual([write[1] for write in pool.writes], ["update"])
 
     def test_denial_records_the_decision_without_touching_discord(self):
         pool = FakePool(stored_status="pending")
@@ -124,7 +181,8 @@ class StaffApplicationReviewTests(unittest.TestCase):
         self.assertEqual(body["review_status"], "denied")
         self.assertEqual(body["previous_status"], "pending")
         self.assertFalse(body["unchanged"])
-        self.assertEqual(pool.executed, [(UPDATE_SQL, ("denied", "4242", "abc", "123"))])
+        self.assertEqual(pool.submission()["review_status"], "denied")
+        self.assertEqual([write[1] for write in pool.writes], ["update"])
 
     def test_a_revised_decision_overwrites_the_recorded_one(self):
         pool = FakePool(stored_status="approved")
@@ -133,7 +191,8 @@ class StaffApplicationReviewTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_json()["previous_status"], "approved")
         self.assertFalse(response.get_json()["unchanged"])
-        self.assertEqual(pool.executed, [(UPDATE_SQL, ("denied", "4242", "abc", "123"))])
+        self.assertEqual(pool.submission()["review_status"], "denied")
+        self.assertEqual(pool.submission()["reviewed_by"], "4242")
 
     def test_repeating_a_recorded_decision_writes_nothing(self):
         pool = FakePool(stored_status="approved")
@@ -145,33 +204,40 @@ class StaffApplicationReviewTests(unittest.TestCase):
         self.assertEqual(body["previous_status"], "approved")
         self.assertEqual(body["reviewed_by"], "42")
         self.assertEqual(body["reviewed_at"], "2026-10-14 12:00:00")
-        self.assertEqual(pool.executed, [])
+        self.assertEqual(pool.writes, [])
+        self.assertEqual(pool.submission()["reviewed_at"], "2026-10-14 12:00:00")
 
     def test_unsupported_status_is_rejected(self):
         pool = FakePool(stored_status="pending")
         response = self.review(pool, "maybe")
 
         self.assertEqual(response.status_code, 400)
-        self.assertEqual(pool.executed, [])
+        self.assertEqual(pool.writes, [])
 
     def test_a_manager_without_guild_access_cannot_review(self):
         pool = FakePool(stored_status="pending")
         response = self.review(pool, "approved", guild_ids=())
 
         self.assertEqual(response.status_code, 403)
-        self.assertEqual(pool.executed, [])
+        self.assertEqual(pool.writes, [])
 
     def test_response_queue_keeps_pending_responses_first(self):
         pool = FakePool(stored_status="pending")
+        pool.seed_submission(user_id="1", stored_status="approved",
+                             submitted_at="2026-10-14 13:00:00")
+        pool.seed_submission(user_id="2", stored_status="pending",
+                             submitted_at="2026-10-14 11:00:00")
         client = self.signed_in_client()
         with self.environment(pool):
             response = client.get(SUBMISSIONS_URL)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()["submissions"], [])
-        queued = [query for query in pool.seen_queries if "FROM staff_application_submissions" in query]
-        self.assertEqual(len(queued), 1)
-        self.assertIn(PENDING_FIRST_SQL, queued[0])
+        queue = [
+            (entry["user_id"], entry["review_status"])
+            for entry in response.get_json()["submissions"]
+        ]
+        # Undecided responses lead the queue, newest first in each group.
+        self.assertEqual(queue, [("123", "pending"), ("2", "pending"), ("1", "approved")])
 
 
 if __name__ == "__main__":

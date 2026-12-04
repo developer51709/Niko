@@ -1490,7 +1490,14 @@ async def _create_tables(bot):
             await bot.cxn.execute(statement)
         except Exception:
             pass
-    await bot.cxn.execute("UPDATE blacklist_guilds SET status = 'active' WHERE status IS NULL OR status = ''")
+        guild_blacklist = bot.cxn.documents("blacklist_guilds")
+    for legacy in (
+        await guild_blacklist.read({"status": None})
+        + await guild_blacklist.read({"status": ""})
+    ):
+        await guild_blacklist.update(
+            {"id": int(legacy["id"])}, {"$set": {"status": "active"}}
+        )
     # What a blacklisted server had switched on, so an approved appeal can put
     # it back exactly as it was (see utils/guild_lockdown.py).
     await bot.cxn.execute("""

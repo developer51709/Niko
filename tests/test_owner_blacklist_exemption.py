@@ -92,6 +92,13 @@ class _UserDocuments:
         return removed
 
 
+class _GuildDocuments(_UserDocuments):
+    """The guild blacklist document store over the fake pool's guild rows."""
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        return [dict(row) for row in self.pool.guild_rows if self._matches(row, filter_doc)]
+
+
 class _Pool:
     """Records the SQL a fake pool is asked to run."""
 
@@ -102,6 +109,8 @@ class _Pool:
         self.writes = []
 
     def documents(self, name):
+        if name == "blacklist_guilds":
+            return _GuildDocuments(self)
         assert name == "blacklist_users", name
         return _UserDocuments(self)
 

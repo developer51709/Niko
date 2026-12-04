@@ -80,6 +80,128 @@ class _EventDocuments:
         return {"id": document["event_id"], "created": True}
 
 
+def _matches(row: dict, filter_doc: dict | None) -> bool:
+    """The subset of the document filter language the mailbox actually uses."""
+    for key, expected in (filter_doc or {}).items():
+        if key == "$or":
+            if not any(_matches(row, part) for part in expected):
+                return False
+            continue
+        actual = row.get(key)
+        if isinstance(expected, dict):
+            for operator, operand in expected.items():
+                if operator == "$in" and actual not in operand:
+                    return False
+                if operator == "$gte" and not (actual is not None and actual >= operand):
+                    return False
+        elif actual != expected:
+            return False
+    return True
+
+
+class _MessageDocuments:
+    """The mailbox as documents over the pool's stored message rows."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        rows = [dict(row) for row in self.pool.stored.values() if _matches(row, filter_doc)]
+        for column, direction in reversed(list(sort or [])):
+            rows.sort(key=lambda row: row.get(column) or 0, reverse=int(direction) < 0)
+        if skip:
+            rows = rows[int(skip):]
+        return rows[: int(limit)] if limit is not None else rows
+
+    async def read_one(self, filter_doc, projection=None):
+        rows = await self.read(filter_doc, limit=1)
+        return rows[0] if rows else None
+
+    async def count(self, filter_doc=None):
+        return sum(1 for row in self.pool.stored.values() if _matches(row, filter_doc))
+
+    async def write(self, document, *, key=None):
+        self.pool.stored[document["message_id"]] = dict(document)
+        return {"id": document["message_id"], "created": True}
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        matched = 0
+        for row in self.pool.stored.values():
+            if _matches(row, filter_doc):
+                row.update(update.get("$set") or {})
+                matched += 1
+        return {"matched_count": matched, "modified_count": matched}
+
+    async def delete(self, filter_doc, *, many=False):
+        doomed = [key for key, row in self.pool.stored.items() if _matches(row, filter_doc)]
+        for key in doomed[: None if many else 1]:
+            del self.pool.stored[key]
+        return len(doomed[: None if many else 1])
+
+
+class _AddressDocuments:
+    """The address book as documents over the pool's address rows."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        return [
+            dict(row)
+            for row in self.pool.addresses.values()
+            if _matches(row, filter_doc)
+        ]
+
+    async def read_one(self, filter_doc, projection=None):
+        rows = await self.read(filter_doc)
+        return rows[0] if rows else None
+
+    async def write(self, document, *, key=None):
+        self.pool.addresses[document["local"]] = dict(document)
+        return {"id": document["local"], "created": True}
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        matched = 0
+        for row in self.pool.addresses.values():
+            if _matches(row, filter_doc):
+                row.update(update.get("$set") or {})
+                matched += 1
+        return {"matched_count": matched, "modified_count": matched}
+
+
+class _ReportDocuments:
+    """The report queue as documents over the pool's stored report rows."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        rows = [
+            dict(row) for row in self.pool.reports.values() if _matches(row, filter_doc)
+        ]
+        for column, direction in reversed(list(sort or [])):
+            rows.sort(key=lambda row: row.get(column) or 0, reverse=int(direction) < 0)
+        if skip:
+            rows = rows[int(skip):]
+        return rows[: int(limit)] if limit is not None else rows
+
+    async def read_one(self, filter_doc, projection=None):
+        rows = await self.read(filter_doc, limit=1)
+        return rows[0] if rows else None
+
+    async def write(self, document, *, key=None):
+        self.pool.reports[document["report_id"]] = dict(document)
+        return {"id": document["report_id"], "created": True}
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        matched = 0
+        for row in self.pool.reports.values():
+            if _matches(row, filter_doc):
+                row.update(update.get("$set") or {})
+                matched += 1
+        return {"matched_count": matched, "modified_count": matched}
+
+
 class FakePool:
     """Enough of the shared pool to store messages, threads, and addresses."""
 
@@ -94,6 +216,12 @@ class FakePool:
     def documents(self, name):
         if name == "staff_members":
             return _StaffDocuments(self)
+        if name == "staff_emails":
+            return _MessageDocuments(self)
+        if name == "staff_email_addresses":
+            return _AddressDocuments(self)
+        if name == "staff_email_reports":
+            return _ReportDocuments(self)
         assert name == "staff_email_events", name
         return _EventDocuments(self)
 
@@ -419,8 +547,8 @@ def test_sending_posts_a_signed_form_to_the_domain(monkeypatch, pool):
     assert kwargs["files"] is None
     assert message["message_id"] in pool.stored
     assert message["direction"] == "outbound"
-    # provider_id is the eighth insert argument, with the angle brackets off.
-    assert pool.statements[0][1][8] == "20261101.1.abcd@nikobot.cc"
+    # provider_id is stored with the angle brackets off.
+    assert pool.stored[message["message_id"]]["provider_id"] == "20261101.1.abcd@nikobot.cc"
 
 
 def test_an_eu_domain_posts_to_the_eu_host(monkeypatch, pool):

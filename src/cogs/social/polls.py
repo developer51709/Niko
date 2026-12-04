@@ -102,13 +102,16 @@ def _build_poll_text(poll_row, counts: List[int], guild) -> str:
 
 
 async def _fetch_poll_counts(bot, message_id: int) -> tuple[dict | None, List[int], List[dict]]:
-    poll = await bot.cxn.fetchrow("SELECT * FROM polls WHERE message_id = $1", message_id)
+    poll = await bot.cxn.documents("polls").read_one({"message_id": int(message_id)})
     if not poll:
         return None, [], []
     options = _options_from_row(poll)
     counts = [0] * len(options)
-    # fetch all votes and tally in Python (avoids GROUP BY which MongoPool doesn't parse)
-    vote_rows = await bot.cxn.fetch("SELECT * FROM poll_votes WHERE message_id = $1", message_id)
+    # Tally in Python: one row per member per poll, so a count per option is
+    # just a walk over that poll's votes.
+    vote_rows = await bot.cxn.documents("poll_votes").read(
+        {"message_id": int(message_id)}
+    )
     for r in vote_rows:
         try:
             idx = int(r["option_idx"])
@@ -173,7 +176,7 @@ async def cast_vote(interaction: discord.Interaction, poll_id: int, idx: int) ->
     """Record (or toggle off) the member's vote and refresh the poll card."""
     bot = interaction.client
     # fetch poll
-    poll = await bot.cxn.fetchrow("SELECT * FROM polls WHERE message_id = $1", poll_id)
+    poll = await bot.cxn.documents("polls").read_one({"message_id": int(poll_id)})
     if not poll or poll.get("closed"):
         return await interaction.response.send_message(msg(interaction, "ended"), ephemeral=True)
     # Polls of a blacklisted server are locked rather than closed, so the tally
@@ -185,20 +188,23 @@ async def cast_vote(interaction: discord.Interaction, poll_id: int, idx: int) ->
     options = _options_from_row(poll)
     if idx >= len(options):
         return await interaction.response.send_message(msg(interaction, "not_found"), ephemeral=True)
-    # toggle vote
-    existing = await bot.cxn.fetchrow("SELECT option_idx FROM poll_votes WHERE message_id = $1 AND user_id = $2", poll_id, uid)
+    # toggle vote — one document per (poll, member), so a second click from the
+    # same option removes it and choosing another option moves it
+    votes = bot.cxn.documents("poll_votes")
+    vote_key = {"message_id": int(poll_id), "user_id": int(uid)}
+    existing = await votes.read_one(vote_key)
     added = False
     opt_name = options[idx]
     if existing is None:
-        await bot.cxn.execute("INSERT INTO poll_votes (message_id, user_id, option_idx) VALUES ($1, $2, $3)", poll_id, uid, idx)
+        await votes.write({**vote_key, "option_idx": int(idx)})
         added = True
     else:
         prev = int(existing["option_idx"])
         if prev == idx:
-            await bot.cxn.execute("DELETE FROM poll_votes WHERE message_id = $1 AND user_id = $2", poll_id, uid)
+            await votes.delete(vote_key)
             added = False
         else:
-            await bot.cxn.execute("UPDATE poll_votes SET option_idx = $1 WHERE message_id = $2 AND user_id = $3", idx, poll_id, uid)
+            await votes.update(vote_key, {"$set": {"option_idx": int(idx)}})
             added = True
     # rebuild view with fresh counts and edit message
     view = await _build_active_poll_view(bot, poll_id, interaction.guild)
@@ -521,11 +527,17 @@ class PollSetupView(discord.ui.LayoutView):
         stub_view = discord.ui.LayoutView()
         stub_view.add_item(discord.ui.Container(discord.ui.TextDisplay(content=stub_text), accent_colour=discord.Color.blurple()))
         sent = await channel.send(view=stub_view)
-        # persist to DB
-        await self.bot.cxn.execute(
-            "INSERT INTO polls (message_id, guild_id, channel_id, author_id, question, options, closed, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-            sent.id, guild.id, channel.id, self.host_id, question, json.dumps(options), 0, datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        )
+        # persist to DB (options is a JSON column, so the list is stored as is)
+        await self.bot.cxn.documents("polls").write({
+            "message_id": int(sent.id),
+            "guild_id": int(guild.id),
+            "channel_id": int(channel.id),
+            "author_id": int(self.host_id),
+            "question": question,
+            "options": options,
+            "closed": 0,
+            "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        })
         # build the real active view; its buttons carry the poll's custom ids
         active = await _build_active_poll_view(self.bot, sent.id, guild)
         if active:
@@ -615,24 +627,33 @@ class Polls(commands.Cog):
             for mid_str, poll in data.items():
                 try:
                     mid = int(mid_str)
-                    exists = await self.bot.cxn.fetchval("SELECT message_id FROM polls WHERE message_id = $1", mid)
-                    if exists:
+                    polls = self.bot.cxn.documents("polls")
+                    if await polls.read_one({"message_id": mid}):
                         continue
                     question = poll.get("question", "Poll")[:200]
                     options = poll.get("options", [])[:10]
                     votes = poll.get("votes", [])
                     closed = 1 if poll.get("closed") else 0
-                    await self.bot.cxn.execute(
-                        "INSERT INTO polls (message_id, guild_id, channel_id, author_id, question, options, closed, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)",
-                        mid, poll.get("guild_id"), poll.get("channel_id"), poll.get("author_id"), question, json.dumps(options), closed, datetime.datetime.now(datetime.timezone.utc).isoformat(),
-                    )
-                    # votes: list of lists of user_ids
+                    await polls.write({
+                        "message_id": mid,
+                        "guild_id": poll.get("guild_id"),
+                        "channel_id": poll.get("channel_id"),
+                        "author_id": poll.get("author_id"),
+                        "question": question,
+                        "options": [str(option) for option in options],
+                        "closed": closed,
+                        "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+                    })
+                    # votes: list of lists of user_ids, one document per member
+                    stored_votes = self.bot.cxn.documents("poll_votes")
                     for idx, voters in enumerate(votes):
                         if not isinstance(voters, list):
                             continue
                         for uid in voters:
                             try:
-                                await self.bot.cxn.execute("INSERT OR IGNORE INTO poll_votes (message_id, user_id, option_idx) VALUES ($1,$2,$3)", mid, int(uid), idx)
+                                key = {"message_id": mid, "user_id": int(uid)}
+                                if await stored_votes.read_one(key) is None:
+                                    await stored_votes.write({**key, "option_idx": idx})
                             except Exception:
                                 continue
                     migrated += 1
@@ -679,12 +700,13 @@ class Polls(commands.Cog):
             mid = int(message_id)
         except ValueError:
             return await ctx.send(msg(ctx, "not_found"))
-        poll = await self.bot.cxn.fetchrow("SELECT * FROM polls WHERE message_id = $1", mid)
+        polls = self.bot.cxn.documents("polls")
+        poll = await polls.read_one({"message_id": mid})
         if not poll:
             return await ctx.send(msg(ctx, "not_found"))
         if poll["author_id"] != ctx.author.id and not ctx.author.guild_permissions.manage_messages:
             return await ctx.send(msg(ctx, "not_owner"))
-        await self.bot.cxn.execute("UPDATE polls SET closed = 1 WHERE message_id = $1", mid)
+        await polls.update({"message_id": mid}, {"$set": {"closed": 1}})
         ch = ctx.guild.get_channel(poll["channel_id"])
         view = await _build_active_poll_view(self.bot, mid, ctx.guild)
         if ch and view:
@@ -708,7 +730,7 @@ class Polls(commands.Cog):
             mid = int(message_id)
         except ValueError:
             return await ctx.send(msg(ctx, "not_found"))
-        poll = await self.bot.cxn.fetchrow("SELECT * FROM polls WHERE message_id = $1", mid)
+        poll = await self.bot.cxn.documents("polls").read_one({"message_id": mid})
         if not poll:
             return await ctx.send(msg(ctx, "not_found"))
         view = await _build_active_poll_view(self.bot, mid, ctx.guild)

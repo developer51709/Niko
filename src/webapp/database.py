@@ -434,15 +434,18 @@ def get_team_openings(limit: int = 10, opening_id: str | None = None) -> list[di
 
     pool = getattr(runtime._discord_bot, "cxn", None) if runtime._discord_bot is not None else None
     if pool is not None:
-        where = "WHERE id = $1 " if opening_id else ""
-        args = (opening_id, limit) if opening_id else (limit,)
-
         async def read_openings():
-            return await pool.fetch(
-                f"SELECT {columns} FROM staff_team_openings "
-                f"{where}ORDER BY {order} LIMIT ${len(args)}",
-                *args,
+            documents = await pool.documents("staff_team_openings").read(
+                {"id": opening_id} if opening_id else None,
             )
+            # Hiring roles lead the preview, then alphabetical order.
+            documents.sort(key=lambda row: str(row.get("title") or ""))
+            documents.sort(
+                key=lambda row: 0
+                if str(row.get("status") or "").strip().lower() == "open"
+                else 1
+            )
+            return documents[:limit]
 
         try:
             return normalize(runtime.run_on_bot_loop(read_openings()))

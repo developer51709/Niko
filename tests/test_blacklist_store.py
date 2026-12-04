@@ -12,6 +12,8 @@ import sys
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 import aiosqlite
 
@@ -25,6 +27,8 @@ from database import SQLitePool  # noqa: E402
 from database.documents import MongoDocuments  # noqa: E402
 from mongo_fake import Collection  # noqa: E402
 from utils.moderation.manager import BlacklistManager  # noqa: E402
+from webapp import app  # noqa: E402
+from webapp.routes import appeal_routes  # noqa: E402
 
 OWNER = next(iter(OWNER_IDS))
 OTHER = 424242424242424242
@@ -83,9 +87,12 @@ class FakePool:
 
     def __init__(self):
         self.users = Collection()
+        self.guilds = Collection()
         self.statements = []
 
     def documents(self, name):
+        if name == "blacklist_guilds":
+            return MongoDocuments(name, self.guilds)
         assert name == "blacklist_users", name
         return MongoDocuments(name, self.users)
 
@@ -94,7 +101,7 @@ class FakePool:
 
     async def fetch(self, sql, *args):
         self.statements.append((" ".join(sql.split()), args))
-        return []  # No guild rows: this store test only covers users.
+        return []  # Guild rows are read through the document store.
 
     async def fetchrow(self, sql, *args):
         return None
@@ -200,6 +207,51 @@ class MongoShapeTests(_ManagerCase):
         self.assertFalse(manager.is_user_blacklisted(OWNER))
 
 
+class GuildMongoTests(_ManagerCase):
+    async def test_a_guild_is_added_edited_loaded_and_removed(self):
+        pool = self._install(FakePool())
+        manager = BlacklistManager()
+        await manager.load()
+
+        self.assertTrue(
+            await manager.add_guild(777, reason="abuse", added_by=42, lockdown=False)
+        )
+        document = pool.guilds.documents[777]
+        self.assertEqual(document["id"], 777)
+        self.assertEqual(document["reason"], "abuse")
+        self.assertEqual(document["added_by"], 42)
+        self.assertEqual(document["status"], "active")
+        self.assertIsNone(document["appeal_id"])
+
+        # The cache is rebuilt from the stored document on the next load.
+        manager.blacklist["guilds"] = []
+        manager._loaded = False
+        await manager.load()
+        self.assertEqual(manager.get_guild_entry(777)["reason"], "abuse")
+
+        self.assertTrue(await manager.update_guild_reason(777, "updated"))
+        self.assertEqual(pool.guilds.documents[777]["reason"], "updated")
+        self.assertEqual(manager.get_guild_entry(777)["reason"], "updated")
+
+        self.assertTrue(await manager.remove_guild(777, restore=False))
+        self.assertNotIn(777, pool.guilds.documents)
+        self.assertIsNone(manager.get_guild_entry(777))
+
+    async def test_only_active_guilds_load_and_a_legacy_row_counts_as_active(self):
+        pool = self._install(FakePool())
+        pool.guilds.documents[9] = {
+            "_id": 9, "id": 9, "reason": "legacy", "timestamp": 1.0, "added_by": None,
+        }
+        pool.guilds.documents[10] = {
+            "_id": 10, "id": 10, "reason": "appealed", "timestamp": 1.0,
+            "added_by": None, "status": "appealed", "appeal_id": "appeal-1",
+        }
+        manager = BlacklistManager()
+
+        await manager.load()
+
+        self.assertEqual([entry["id"] for entry in manager.get_guild_entries()], [9])
+
 class SQLiteTests(_ManagerCase):
     async def _pool(self):
         connection = await aiosqlite.connect(":memory:")
@@ -253,3 +305,177 @@ class SQLiteTests(_ManagerCase):
 
         self.assertTrue(await manager.remove_user(5))
         self.assertIsNone(await pool.fetchrow("SELECT id FROM blacklist_users WHERE id = $1", 5))
+
+    async def test_guild_add_and_remove_round_trip_on_sqlite(self):
+        _, pool = await self._pool()
+        manager = BlacklistManager()
+        await manager.load()
+
+        self.assertTrue(
+            await manager.add_guild(777, reason="abuse", added_by=42, lockdown=False)
+        )
+        row = await pool.fetchrow(
+            "SELECT reason, added_by, status, appeal_id FROM blacklist_guilds WHERE id = $1",
+            777,
+        )
+        self.assertEqual(row["reason"], "abuse")
+        self.assertEqual(row["added_by"], 42)
+        self.assertEqual(row["status"], "active")
+        self.assertIsNone(row["appeal_id"])
+
+        self.assertTrue(await manager.update_guild_reason(777, "updated"))
+        self.assertTrue(await manager.remove_guild(777, restore=False))
+        self.assertIsNone(
+            await pool.fetchrow("SELECT id FROM blacklist_guilds WHERE id = $1", 777)
+        )
+
+
+APPEAL_SCHEMA = (
+    """
+    CREATE TABLE blacklist_appeals (
+        appeal_id            TEXT PRIMARY KEY,
+        user_id              INTEGER NOT NULL,
+        guild_id             INTEGER,
+        username             TEXT,
+        appeal_text          TEXT NOT NULL,
+        blacklist_reason     TEXT,
+        blacklist_timestamp  REAL,
+        blacklist_added_by   INTEGER,
+        blacklist_expires_at REAL,
+        status               TEXT NOT NULL DEFAULT 'pending',
+        created_at           REAL NOT NULL,
+        reviewed_by          INTEGER,
+        reviewed_at          REAL,
+        staff_note           TEXT
+    )
+    """,
+)
+
+
+class AppealRouteTests(unittest.TestCase):
+    """One appeal per blacklist, through the public and staff routes."""
+
+    ENTRY = {
+        "id": 42,
+        "reason": "spam",
+        "timestamp": 1.0,
+        "added_by": None,
+        "expires_at": None,
+        "appealable": True,
+        "status": "active",
+    }
+
+    def setUp(self):
+        self.app = app
+        self.loop = asyncio.new_event_loop()
+        self.addCleanup(self.loop.close)
+        self.connection = self.loop.run_until_complete(aiosqlite.connect(":memory:"))
+        self.addCleanup(lambda: self.loop.run_until_complete(self.connection.close()))
+        self.pool = SQLitePool(self.connection)
+        for statement in SQLITE_SCHEMA + APPEAL_SCHEMA:
+            self.loop.run_until_complete(self.pool.execute(statement))
+        self.loop.run_until_complete(self.pool.execute(
+            "INSERT INTO blacklist_users (id, reason, timestamp, status) "
+            "VALUES ($1, $2, $3, 'active')",
+            42, "spam", 1.0,
+        ))
+        self._previous_pool = database._shared_pool
+        self._previous_manager = BlacklistManager._instance
+        database._shared_pool = self.pool
+        BlacklistManager._instance = None
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        database._shared_pool = self._previous_pool
+        BlacklistManager._instance = self._previous_manager
+
+    def _client(self, user_id="42"):
+        client = self.app.test_client()
+        with client.session_transaction() as flask_session:
+            flask_session["user"] = {"id": str(user_id), "username": "Tester"}
+            flask_session["access_token"] = "token"
+            flask_session["token_exp"] = time.time() + 3600
+            flask_session["csrf_token"] = "csrf"
+        return client
+
+    def _patches(self):
+        return (
+            mock.patch.object(appeal_routes, "_discord_bot", SimpleNamespace(cxn=self.pool)),
+            mock.patch.object(
+                appeal_routes, "run_on_bot_loop",
+                side_effect=self.loop.run_until_complete,
+            ),
+            mock.patch.object(
+                appeal_routes, "_current_user_blacklist_entry",
+                return_value=dict(self.ENTRY),
+            ),
+            mock.patch.object(appeal_routes, "_current_staff_role", return_value="owner"),
+        )
+
+    def _submit(self, client):
+        return client.post(
+            "/api/appeals/blacklist",
+            json={"appeal": "I have changed"},
+            headers={"X-CSRF-Token": "csrf"},
+        )
+
+    def test_a_member_can_submit_one_appeal_and_a_second_is_blocked(self):
+        client = self._client()
+        with self._patches()[0], self._patches()[1], self._patches()[2]:
+            first = self._submit(client)
+            second = self._submit(client)
+
+        self.assertEqual(first.status_code, 201)
+        appeal_id = first.get_json()["appeal_id"]
+        self.assertEqual(second.status_code, 409)
+        row = self.loop.run_until_complete(
+            self.pool.fetchrow(
+                "SELECT user_id, status, appeal_text, blacklist_reason FROM blacklist_appeals "
+                "WHERE appeal_id = $1",
+                appeal_id,
+            )
+        )
+        self.assertEqual(row["user_id"], 42)
+        self.assertEqual(row["status"], "pending")
+        self.assertEqual(row["appeal_text"], "I have changed")
+        self.assertEqual(row["blacklist_reason"], "spam")
+
+    def test_an_approval_marks_the_blacklist_appealed_and_the_appeal_approved(self):
+        member = self._client()
+        staff = self._client("99")
+        with self._patches()[0], self._patches()[1], self._patches()[2], self._patches()[3]:
+            appeal_id = self._submit(member).get_json()["appeal_id"]
+            response = staff.post(
+                f"/api/staff/blacklist-appeals/{appeal_id}/review",
+                json={"status": "approved", "note": "welcome back"},
+                headers={"X-CSRF-Token": "csrf"},
+            )
+
+        self.assertEqual(response.status_code, 200)
+        appeal = self.loop.run_until_complete(
+            self.pool.fetchrow(
+                "SELECT status, reviewed_by, staff_note FROM blacklist_appeals "
+                "WHERE appeal_id = $1",
+                appeal_id,
+            )
+        )
+        self.assertEqual(appeal["status"], "approved")
+        self.assertEqual(appeal["reviewed_by"], 99)
+        self.assertEqual(appeal["staff_note"], "welcome back")
+
+    def test_a_second_review_of_the_same_appeal_is_refused(self):
+        member = self._client()
+        staff = self._client("99")
+        with self._patches()[0], self._patches()[1], self._patches()[2], self._patches()[3]:
+            appeal_id = self._submit(member).get_json()["appeal_id"]
+            payload = {"status": "denied", "note": ""}
+            headers = {"X-CSRF-Token": "csrf"}
+            first = staff.post(
+                f"/api/staff/blacklist-appeals/{appeal_id}/review", json=payload, headers=headers
+            )
+            second = staff.post(
+                f"/api/staff/blacklist-appeals/{appeal_id}/review", json=payload, headers=headers
+            )
+
+        self.assertEqual(first.status_code, 200)
+        self.assertEqual(second.status_code, 409)

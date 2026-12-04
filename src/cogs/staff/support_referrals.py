@@ -112,19 +112,22 @@ async def join_with_referral(bot, user_id: int, referrer_id: int, access_token: 
     if referrer_id == user_id:
         return {"status": "joined"}
 
-    seen = await pool.fetchrow(
-        "SELECT referrer_id FROM support_referral_joins WHERE member_id = ?", user_id
-    )
-    if seen is not None:
+    store = pool.documents("support_referral_joins")
+    if await store.read_one({"member_id": user_id}) is not None:
         return {"status": "joined"}
 
-    # The claim row is written before the payout so two simultaneous clicks for
-    # the same member cannot both pay.
-    await pool.execute(
-        "INSERT OR IGNORE INTO support_referral_joins (member_id, referrer_id, joined_at, reward) "
-        "VALUES (?, ?, ?, 0)",
-        user_id, referrer_id, int(time.time()),
-    )
+    # The claim is written before the payout so two simultaneous clicks for the
+    # same member cannot both pay. The claim is read back before the payout, so
+    # whichever click's referrer is stored is the only one credited.
+    await store.write({
+        "member_id": user_id,
+        "referrer_id": referrer_id,
+        "joined_at": int(time.time()),
+        "reward": 0,
+    })
+    claim = await store.read_one({"member_id": user_id})
+    if claim is None or int(claim.get("referrer_id") or 0) != referrer_id:
+        return {"status": "joined"}
 
     from cogs.economy.referrals import pay_referral
 
@@ -132,13 +135,10 @@ async def join_with_referral(bot, user_id: int, referrer_id: int, access_token: 
     if result is None:
         # The account could not be credited, so the join is not counted either:
         # the ledger only holds paid referrals.
-        await pool.execute(
-            "DELETE FROM support_referral_joins WHERE member_id = ? AND reward = 0", user_id
-        )
+        await store.delete({"member_id": user_id, "reward": 0})
         return {"status": "joined"}
-    await pool.execute(
-        "UPDATE support_referral_joins SET reward = ? WHERE member_id = ?",
-        int(result["reward"]), user_id,
+    await store.update(
+        {"member_id": user_id}, {"$set": {"reward": int(result["reward"])}}
     )
     return {"status": "joined", "credited": True, "referrer_id": referrer_id, **result}
 
@@ -150,28 +150,20 @@ async def referral_standing(bot, user_id: int) -> dict:
     if pool is None:
         return standing
     try:
-        total = await pool.fetchrow(
-            "SELECT COUNT(*) AS invited, COALESCE(SUM(reward), 0) AS coins "
-            "FROM support_referral_joins WHERE referrer_id = ?",
-            int(user_id),
-        )
-        rows = await pool.fetch(
-            "SELECT member_id, joined_at, reward FROM support_referral_joins "
-            "WHERE referrer_id = ? ORDER BY joined_at DESC LIMIT 5",
-            int(user_id),
+        rows = await pool.documents("support_referral_joins").read(
+            {"referrer_id": int(user_id)}, sort=[("joined_at", -1)]
         )
     except Exception as exc:
         logging.error("Referrals", f"Could not read referrals for {user_id}: {exc}")
         return standing
-    if total is not None:
-        standing["invited"] = int(total.get("invited") or 0)
-        standing["coins"] = int(total.get("coins") or 0)
+    standing["invited"] = len(rows)
+    standing["coins"] = sum(int(row.get("reward") or 0) for row in rows)
     standing["recent"] = [
         {
             "member_id": str(row.get("member_id")),
             "joined_at": int(row.get("joined_at") or 0),
             "reward": int(row.get("reward") or 0),
         }
-        for row in rows or []
+        for row in rows[:5]
     ]
     return standing

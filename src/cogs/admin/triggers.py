@@ -49,6 +49,79 @@ def _partial(emoji_name: str) -> discord.PartialEmoji:
 VALID_MATCH_TYPES = ("contains", "exact", "startswith", "endswith")
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+#  STORE
+# ──────────────────────────────────────────────────────────────────────────────
+#
+# One document per trigger. The table's ``id`` is an AUTOINCREMENT integer, so
+# the next free value is picked here; the document API has no sequence to ask.
+
+def _store(bot):
+    return bot.cxn.documents("triggers")
+
+
+async def _next_id(store) -> int:
+    rows = await store.read(projection={"id": True})
+    return max((int(row.get("id") or 0) for row in rows), default=0) + 1
+
+
+async def list_triggers(bot, guild_id: int) -> list[dict]:
+    """Every trigger in a guild, oldest first."""
+    return await _store(bot).read({"guild_id": int(guild_id)}, sort=[("id", 1)])
+
+
+async def enabled_triggers(bot, guild_id: int) -> list[dict]:
+    """The triggers that may answer a message right now."""
+    return await _store(bot).read({"guild_id": int(guild_id), "enabled": 1})
+
+
+async def add_trigger(
+    bot, guild_id: int, trigger: str, response: str, match_type: str = "contains"
+) -> int:
+    """Create one trigger and return its id."""
+    store = _store(bot)
+    trigger_id = await _next_id(store)
+    await store.write({
+        "id": trigger_id,
+        "guild_id": int(guild_id),
+        "trigger": str(trigger),
+        "response": str(response),
+        "match_type": str(match_type),
+        "enabled": 1,
+    })
+    return trigger_id
+
+
+async def edit_trigger(
+    bot, guild_id: int, trigger_id: int, *, trigger: str, response: str,
+    match_type: str,
+) -> None:
+    """Replace the text of one guild's trigger."""
+    await _store(bot).update(
+        {"id": int(trigger_id), "guild_id": int(guild_id)},
+        {"$set": {
+            "trigger": str(trigger),
+            "response": str(response),
+            "match_type": str(match_type),
+        }},
+    )
+
+
+async def set_trigger_enabled(bot, guild_id: int, trigger_id: int, enabled: bool) -> None:
+    """Switch one guild's trigger on or off."""
+    await _store(bot).update(
+        {"id": int(trigger_id), "guild_id": int(guild_id)},
+        {"$set": {"enabled": 1 if enabled else 0}},
+    )
+
+
+async def delete_trigger(bot, guild_id: int, trigger_id: int) -> bool:
+    """Remove one guild's trigger; False when it was already gone."""
+    return bool(await _store(bot).delete(
+        {"id": int(trigger_id), "guild_id": int(guild_id)}
+    ))
+
+
 def _fmt_exc(error: Exception) -> str:
     """Return the full traceback as a plain string so it survives ConsoleFormatter."""
     return "".join(traceback.format_exception(type(error), error, error.__traceback__))
@@ -134,18 +207,14 @@ class _CreateTriggerModal(discord.ui.Modal):
         
         await interaction.response.defer()
 
-        await v.bot.cxn.execute(
-            "INSERT INTO triggers (guild_id, trigger, response, match_type, enabled) "
-            "VALUES ($1, $2, $3, $4, 1)",
+        await add_trigger(
+            v.bot,
             v.guild_id,
             self.trigger_input.value.strip(),
             self.response_input.value.strip(),
             mt,
         )
-        v.triggers = await v.bot.cxn.fetch(
-            "SELECT * FROM triggers WHERE guild_id = $1 ORDER BY id",
-            v.guild_id,
-        )
+        v.triggers = await list_triggers(v.bot, v.guild_id)
         v.current_page = len(v.triggers) - 1
         v._build()
         await interaction.message.edit(
@@ -193,19 +262,15 @@ class _EditTriggerModal(discord.ui.Modal):
         mt = self.match_type_select.values[0] if self.match_type_select.values else "contains"
         log.debug("Triggers", f"EditModal.on_submit — id={self._trigger_id}  mt={mt!r}")
 
-        await v.bot.cxn.execute(
-            "UPDATE triggers SET trigger = $1, response = $2, match_type = $3 "
-            "WHERE id = $4 AND guild_id = $5",
-            self.trigger_input.value.strip(),
-            self.response_input.value.strip(),
-            mt,
+        await edit_trigger(
+            v.bot,
+            v.guild_id,
             self._trigger_id,
-            v.guild_id,
+            trigger=self.trigger_input.value.strip(),
+            response=self.response_input.value.strip(),
+            match_type=mt,
         )
-        v.triggers = await v.bot.cxn.fetch(
-            "SELECT * FROM triggers WHERE guild_id = $1 ORDER BY id",
-            v.guild_id,
-        )
+        v.triggers = await list_triggers(v.bot, v.guild_id)
         v._build()
         await interaction.response.edit_message(
             view=v, allowed_mentions=discord.AllowedMentions.none()
@@ -298,15 +363,8 @@ class _ToggleButton(discord.ui.Button):
                 view=_permission_error_view(interaction), ephemeral=True
             )
         row     = v.triggers[v.current_page]
-        new_val = 0 if row["enabled"] else 1
-        await v.bot.cxn.execute(
-            "UPDATE triggers SET enabled = $1 WHERE id = $2 AND guild_id = $3",
-            new_val, row["id"], v.guild_id,
-        )
-        v.triggers = await v.bot.cxn.fetch(
-            "SELECT * FROM triggers WHERE guild_id = $1 ORDER BY id",
-            v.guild_id,
-        )
+        await set_trigger_enabled(v.bot, v.guild_id, row["id"], not row["enabled"])
+        v.triggers = await list_triggers(v.bot, v.guild_id)
         v._build()
         await interaction.response.edit_message(
             view=v, allowed_mentions=discord.AllowedMentions.none()
@@ -334,14 +392,8 @@ class _DeleteButton(discord.ui.Button):
                 view=_permission_error_view(interaction), ephemeral=True
             )
         row = v.triggers[v.current_page]
-        await v.bot.cxn.execute(
-            "DELETE FROM triggers WHERE id = $1 AND guild_id = $2",
-            row["id"], v.guild_id,
-        )
-        v.triggers = await v.bot.cxn.fetch(
-            "SELECT * FROM triggers WHERE guild_id = $1 ORDER BY id",
-            v.guild_id,
-        )
+        await delete_trigger(v.bot, v.guild_id, row["id"])
+        v.triggers = await list_triggers(v.bot, v.guild_id)
         if v.current_page >= len(v.triggers) and v.current_page > 0:
             v.current_page -= 1
         v._build()
@@ -566,10 +618,7 @@ class TriggersCog(commands.Cog, name="Triggers"):
     async def triggers_panel(self, ctx: commands.Context):
         log.debug("Triggers", f"triggers_panel invoked by {ctx.author} in guild {ctx.guild.id}")
         try:
-            rows = await self.bot.cxn.fetch(
-                "SELECT * FROM triggers WHERE guild_id = $1 ORDER BY id",
-                ctx.guild.id,
-            )
+            rows = await list_triggers(self.bot, ctx.guild.id)
             view = TriggersView(
                 bot=self.bot,
                 guild_id=ctx.guild.id,
@@ -603,10 +652,7 @@ class TriggersCog(commands.Cog, name="Triggers"):
             return
 
         try:
-            rows = await self.bot.cxn.fetch(
-                "SELECT * FROM triggers WHERE guild_id = $1 AND enabled = 1",
-                message.guild.id,
-            )
+            rows = await enabled_triggers(self.bot, message.guild.id)
         except Exception as exc:
             log.error("Triggers", f"on_message DB fetch failed: {exc}")
             return

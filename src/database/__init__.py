@@ -226,6 +226,7 @@ PRIMARY_KEYS: dict = {
     "staff_emails": "message_id",
     "staff_email_events": "event_id",
     "staff_email_addresses": "local",
+    "staff_email_reports": "report_id",
     "staff_broadcasts": "broadcast_id",
     "staff_broadcast_media": "media_id",
     "staff_broadcast_targets": ("broadcast_id", "guild_id"),

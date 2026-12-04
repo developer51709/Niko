@@ -8,8 +8,12 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT / "tests"))
 
+from database.documents import MongoDocuments  # noqa: E402
+from mongo_fake import Collection  # noqa: E402
 from config.ids import OWNER_IDS
 from webapp import app
 from webapp import server as server_routes
@@ -52,19 +56,82 @@ class _StaffDocuments:
         return {"matched_count": 0, "modified_count": 0}
 
 
+class _RecordingDocuments:
+    """One recruitment table as documents, recording every write for a test."""
+
+    def __init__(self, pool, name):
+        self.name = name
+        self.pool = pool
+        self.documents = MongoDocuments(name, pool.collections.setdefault(name, Collection()))
+
+    async def read(self, *args, **kwargs):
+        return await self.documents.read(*args, **kwargs)
+
+    async def read_one(self, filter_doc, projection=None):
+        return await self.documents.read_one(filter_doc, projection)
+
+    async def count(self, filter_doc=None):
+        return await self.documents.count(filter_doc)
+
+    async def write(self, document, *, key=None):
+        result = await self.documents.write(document, key=key)
+        self.pool.recruitment_written(self.name, document, None)
+        return result
+
+    async def update(self, filter_doc, update, *, upsert=False):
+        result = await self.documents.update(filter_doc, update, upsert=upsert)
+        self.pool.recruitment_written(self.name, filter_doc, update)
+        return result
+
+    async def delete(self, filter_doc, *, many=False):
+        result = await self.documents.delete(filter_doc, many=many)
+        self.pool.recruitment_written(self.name, filter_doc, None)
+        return result
+
+
 class _StaffPool:
-    """A pool fake: staff_members documents plus whatever SQL a test needs."""
+    """A pool fake: staff_members plus the recruitment tables as documents."""
 
     def __init__(self):
         self.staff = {}
         self.staff_writes = []
+        self.collections = {}
+        self.recruitment_writes = []
 
     def documents(self, name):
-        assert name == "staff_members", name
-        return _StaffDocuments(self)
+        if name == "staff_members":
+            return _StaffDocuments(self)
+        return _RecordingDocuments(self, name)
 
     def staff_written(self, filter_doc, update):
         self.staff_writes.append((filter_doc, update))
+
+    def recruitment_written(self, name, filter_doc, update):
+        self.recruitment_writes.append((name, filter_doc, update))
+
+    def seed_submission(self, review_status="pending", user_id="123",
+                        opening_id="team-moderator"):
+        # Straight to the collection: seeding is not a write the test observes.
+        store = MongoDocuments(
+            "staff_team_submissions",
+            self.collections.setdefault("staff_team_submissions", Collection()),
+        )
+        asyncio.run(store.write({
+            "opening_id": opening_id,
+            "user_id": user_id,
+            "answers": [],
+            "receipt_id": "seeded",
+            "submitted_at": "2026-10-14 12:00:00",
+            "review_status": review_status,
+            "reviewed_by": "42" if review_status != "pending" else None,
+            "reviewed_at": "2026-10-14 12:00:00" if review_status != "pending" else None,
+        }))
+        self.recruitment_writes.clear()
+
+    def submission(self, user_id="123", opening_id="team-moderator"):
+        return asyncio.run(self.documents("staff_team_submissions").read_one(
+            {"opening_id": opening_id, "user_id": user_id},
+        ))
 
 
 class StaffIdentityFallbackTests(unittest.TestCase):
@@ -189,12 +256,14 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
                 return FakeGuild()
 
         class FakePool(_StaffPool):
-            async def fetchrow(self, query, *params):
-                return {"user_id": params[-1]}
+            def __init__(self):
+                super().__init__()
+                self.seed_submission()
 
-            async def execute(self, query, *params):
-                saved_updates.append(params)
-                events.append(("saved", params))
+            def recruitment_written(self, name, filter_doc, update):
+                super().recruitment_written(name, filter_doc, update)
+                saved_updates.append(update)
+                events.append(("saved", update))
 
             def staff_written(self, filter_doc, update):
                 super().staff_written(filter_doc, update)
@@ -223,8 +292,10 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
         self.assertTrue(response.get_json()["dm_sent"])
         self.assertEqual(len([event for event in events if event[0] == "dm"]), 1)
         self.assertEqual(len(saved_updates), 1)
-        self.assertEqual(saved_updates[0][0], "approved")
-        self.assertEqual(str(saved_updates[0][1]), str(next(iter(OWNER_IDS))))
+        self.assertEqual(saved_updates[0]["$set"]["review_status"], "approved")
+        self.assertEqual(
+            saved_updates[0]["$set"]["reviewed_by"], str(next(iter(OWNER_IDS)))
+        )
         staff_update = [
             event[1]
             for event in events
@@ -281,10 +352,12 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
                 return FakeGuild()
 
         class FakePool(_StaffPool):
-            async def fetchrow(self, query, *params):
-                return {"user_id": params[-1]}
+            def __init__(self):
+                super().__init__()
+                self.seed_submission()
 
-            async def execute(self, query, *params):
+            def recruitment_written(self, name, filter_doc, update):
+                super().recruitment_written(name, filter_doc, update)
                 events.append("review-saved")
 
             def staff_written(self, filter_doc, update):
@@ -357,11 +430,9 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
                 return FakeGuild()
 
         class FakePool(_StaffPool):
-            async def fetchrow(self, query, *params):
-                return {"user_id": params[-1]}
-
-            async def execute(self, query, *params):
-                events.append("review-saved")
+            def __init__(self):
+                super().__init__()
+                self.seed_submission()
 
             def staff_written(self, filter_doc, update):
                 events.append("staff-write-failed")
@@ -426,11 +497,13 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
                 return FakeUser()
 
         class FakePool(_StaffPool):
-            async def fetchrow(self, query, *params):
-                return {"user_id": params[-1]}
+            def __init__(self):
+                super().__init__()
+                self.seed_submission()
 
-            async def execute(self, query, *params):
-                events.append((query, params))
+            def recruitment_written(self, name, filter_doc, update):
+                super().recruitment_written(name, filter_doc, update)
+                events.append(("review-saved", update))
 
             def staff_written(self, filter_doc, update):
                 events.append(("staff-saved", update))
@@ -456,13 +529,10 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             [event[0] if isinstance(event, tuple) else event for event in events],
-            [
-                "staff-saved",
-                "UPDATE staff_team_submissions SET review_status = $1, reviewed_by = $2, reviewed_at = datetime('now') WHERE opening_id = $3 AND user_id = $4",
-                "dm",
-            ],
+            ["staff-saved", "review-saved", "dm"],
         )
         self.assertEqual(events[0][1]["$set"]["role"], "moderator")
+        self.assertEqual(events[1][1]["$set"]["review_status"], "approved")
         self.assertIn(role, member.roles)
 
     def test_review_rolls_back_new_role_when_decision_dm_fails(self):
@@ -507,10 +577,12 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
                 return FakeGuild()
 
         class FakePool(_StaffPool):
-            async def fetchrow(self, query, *params):
-                return {"user_id": params[-1]}
+            def __init__(self):
+                super().__init__()
+                self.seed_submission()
 
-            async def execute(self, query, *params):
+            def recruitment_written(self, name, filter_doc, update):
+                super().recruitment_written(name, filter_doc, update)
                 events.append("saved")
 
             def staff_written(self, filter_doc, update):
@@ -556,10 +628,12 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
                 raise AssertionError("Denials must not look up or assign a staff role")
 
         class FakePool(_StaffPool):
-            async def fetchrow(self, query, *params):
-                return {"user_id": params[-1]}
+            def __init__(self):
+                super().__init__()
+                self.seed_submission()
 
-            async def execute(self, query, *params):
+            def recruitment_written(self, name, filter_doc, update):
+                super().recruitment_written(name, filter_doc, update)
                 events.append("saved")
 
         client = app.test_client()
@@ -622,11 +696,13 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
                 return FakeUser()
 
         class FakePool(_StaffPool):
-            async def fetchrow(self, query, *params):
-                return {"user_id": params[1], "review_status": "approved"}
+            def __init__(self):
+                super().__init__()
+                self.seed_submission("approved")
 
-            async def execute(self, query, *params):
-                events.append((query, params))
+            def recruitment_written(self, name, filter_doc, update):
+                super().recruitment_written(name, filter_doc, update)
+                events.append(("review-saved", update))
 
             def staff_written(self, filter_doc, update):
                 events.append(("staff-cleared", update))
@@ -668,10 +744,12 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
         self.assertEqual(
             cleared["$set"]["status_reason"], "Team application approval reversed"
         )
-        self.assertIn(
-            "UPDATE staff_team_submissions SET review_status = $1, reviewed_by = $2, reviewed_at = datetime('now') WHERE opening_id = $3 AND user_id = $4",
-            statements,
-        )
+        saved = [
+            event[1]
+            for event in events
+            if isinstance(event, tuple) and event[0] == "review-saved"
+        ][0]
+        self.assertEqual(saved["$set"]["review_status"], "denied")
 
     def test_repeating_a_recorded_decision_changes_nothing(self):
         events = []
@@ -684,10 +762,12 @@ class TeamRecruitmentAuthorizationTests(unittest.TestCase):
                 raise AssertionError("A repeated decision must not send another DM")
 
         class FakePool(_StaffPool):
-            async def fetchrow(self, query, *params):
-                return {"user_id": params[1], "review_status": "approved"}
+            def __init__(self):
+                super().__init__()
+                self.seed_submission("approved")
 
-            async def execute(self, *args, **kwargs):
+            def recruitment_written(self, name, filter_doc, update):
+                super().recruitment_written(name, filter_doc, update)
                 events.append("saved")
 
         client = app.test_client()
@@ -767,12 +847,11 @@ def test_suspended_staff_cannot_be_reapproved_until_the_hold_is_lifted():
                 "role": "moderator",
                 "staff_status": "suspended",
             }
+            self.seed_submission()
 
-        async def fetchrow(self, query, *params):
-            return {"user_id": params[-1], "review_status": "pending"}
-
-        async def execute(self, *args, **kwargs):
-            writes.append(args)
+        def recruitment_written(self, name, filter_doc, update):
+            super().recruitment_written(name, filter_doc, update)
+            writes.append((name, filter_doc, update))
 
     class FakeBot:
         def get_guild(self, guild_id):

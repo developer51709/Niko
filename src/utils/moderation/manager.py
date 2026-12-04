@@ -118,9 +118,9 @@ class BlacklistManager:
             # A legacy row has no status at all, so it counts as active.
             user_rows = await user_store.read({"status": "active"})
             user_rows += await user_store.read({"status": None})
-            guild_rows = await pool.fetch(
-                "SELECT id, reason, timestamp, added_by, status FROM blacklist_guilds WHERE status = 'active' OR status IS NULL"
-            )
+            guild_store = pool.documents("blacklist_guilds")
+            guild_rows = await guild_store.read({"status": "active"})
+            guild_rows += await guild_store.read({"status": None})
         except Exception as e:
             logging.error("blacklist_manager", f"Failed to load blacklist from database: {e}")
             self._loaded = True
@@ -297,14 +297,19 @@ class BlacklistManager:
                 "added_by": added_by,
             }
             try:
-                await pool.execute(
-                    "INSERT OR REPLACE INTO blacklist_guilds (id, reason, timestamp, added_by, status, appeal_id) VALUES ($1, $2, $3, $4, 'active', NULL)",
-                    *self._entry_to_row(entry),
+                store = pool.documents("blacklist_guilds")
+                await store.update(
+                    {"id": guild_id},
+                    {"$set": {
+                        "reason": entry.get("reason"),
+                        "timestamp": entry.get("timestamp"),
+                        "added_by": entry.get("added_by"),
+                        "status": "active",
+                        "appeal_id": None,
+                    }},
+                    upsert=True,
                 )
-                saved = await pool.fetchrow(
-                    "SELECT id, reason, timestamp, added_by, status FROM blacklist_guilds WHERE id = $1",
-                    guild_id,
-                )
+                saved = await store.read_one({"id": guild_id})
                 if not saved:
                     logging.error("blacklist_manager", f"Guild {guild_id} blacklist write did not persist.")
                     return False
@@ -495,10 +500,8 @@ class BlacklistManager:
         reason_text = f"Echo warning {count}: {reason or 'message removed after report'}"
         appealable = True
         if permanent:
-            prior = await pool.fetchrow(
-                "SELECT 1 AS found FROM blacklist_appeals "
-                "WHERE user_id = $1 AND guild_id IS NULL AND status = 'approved' LIMIT 1",
-                int(user_id),
+            prior = await pool.documents("blacklist_appeals").read_one(
+                {"user_id": int(user_id), "guild_id": None, "status": "approved"}
             )
             appealable = prior is None
 
@@ -566,11 +569,9 @@ class BlacklistManager:
                 logging.error("blacklist_manager", "Cannot remove guild from blacklist without a database pool.")
                 return False
             try:
-                await pool.execute("DELETE FROM blacklist_guilds WHERE id = $1", guild_id)
-                remaining = await pool.fetchrow(
-                    "SELECT id FROM blacklist_guilds WHERE id = $1",
-                    guild_id,
-                )
+                store = pool.documents("blacklist_guilds")
+                await store.delete({"id": guild_id})
+                remaining = await store.read_one({"id": guild_id})
                 if remaining:
                     logging.error("blacklist_manager", f"Guild {guild_id} blacklist removal did not persist.")
                     return False
@@ -623,16 +624,10 @@ class BlacklistManager:
             logging.error("blacklist_manager", "Cannot update guild blacklist without a database pool.")
             return False
         try:
-            await pool.execute(
-                "UPDATE blacklist_guilds SET reason = $1 WHERE id = $2",
-                reason,
-                int(guild_id),
-            )
-            saved = await pool.fetchrow(
-                "SELECT reason FROM blacklist_guilds WHERE id = $1",
-                int(guild_id),
-            )
-            if not saved or saved["reason"] != reason:
+            store = pool.documents("blacklist_guilds")
+            await store.update({"id": int(guild_id)}, {"$set": {"reason": reason}})
+            saved = await store.read_one({"id": int(guild_id)})
+            if not saved or saved.get("reason") != reason:
                 logging.error("blacklist_manager", f"Guild {guild_id} blacklist reason update did not persist.")
                 return False
         except Exception as e:

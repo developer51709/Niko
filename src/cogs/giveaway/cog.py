@@ -7,10 +7,14 @@ from utils.command_locales import command_texts
 CMDS = command_texts(__package__)
 
 
-# SQLite accepts 0 and FALSE interchangeably, while MongoDB keeps booleans
-# distinct from numbers. Query both representations so old and new rows are
-# discovered regardless of which backend wrote them.
-_ACTIVE_GIVEAWAY_FILTER = "(ended = 0 OR ended = FALSE)"
+def _is_active(giveaway) -> bool:
+    """Whether a stored giveaway is still running.
+
+    SQLite writes ``0`` and Mongo writes ``False`` for the same flag, and rows
+    written before the column existed carry no value at all, so the flag is
+    read for truthiness rather than compared to one backend's spelling.
+    """
+    return not (giveaway or {}).get("ended")
 
 
 def _reply_card(*, ok: bool, title: str, body: str) -> discord.ui.LayoutView:
@@ -83,10 +87,14 @@ class Giveaway(commands.Cog):
             pass
 
         # Sanitise rows with unparseable end_time
-        await self.bot.cxn.execute(
-            "UPDATE giveaways SET ended = 1 WHERE "
-            f"{_ACTIVE_GIVEAWAY_FILTER} AND end_time NOT LIKE '____-%'"
-        )
+        giveaways = self.bot.cxn.documents("giveaways")
+        for giveaway in await giveaways.read():
+            if not _is_active(giveaway) or giveaway.get("end_time") is None:
+                continue
+            if not re.match(r"^.{4}-", str(giveaway.get("end_time"))):
+                await giveaways.update(
+                    {"message_id": giveaway["message_id"]}, {"$set": {"ended": 1}}
+                )
 
     @commands.Cog.listener()
     async def on_interaction(self, interaction: discord.Interaction):
@@ -151,20 +159,20 @@ class Giveaway(commands.Cog):
     @commands.has_permissions(manage_guild=True)
     async def reroll(self, ctx, message_id: int):
         """Reroll a finished giveaway to pick a new winner."""
-        giveaway = await self.bot.cxn.fetchrow(
-            "SELECT prize, winners_count, ended FROM giveaways WHERE message_id = $1", message_id
+        giveaway = await self.bot.cxn.documents("giveaways").read_one(
+            {"message_id": message_id}
         )
         if not giveaway:
             return await ctx.send(
                 msg(ctx, "reroll_not_found"), allowed_mentions=ALLOWED_MENTIONS
             )
-        if not giveaway["ended"]:
+        if _is_active(giveaway):
             return await ctx.send(
                 msg(ctx, "reroll_not_ended"), allowed_mentions=ALLOWED_MENTIONS
             )
 
-        rows = await self.bot.cxn.fetch(
-            "SELECT user_id FROM participants WHERE message_id = $1", message_id
+        rows = await self.bot.cxn.documents("participants").read(
+            {"message_id": message_id}
         )
         participants = [row["user_id"] for row in rows]
         banned = await self._banned_user_ids(ctx.guild.id if ctx.guild else None)
@@ -235,30 +243,29 @@ class Giveaway(commands.Cog):
         """
         if guild_id is None:
             return set()
-        rows = await self.bot.cxn.fetch(
-            "SELECT user_id FROM giveaway_bans WHERE guild_id = $1", guild_id
+        rows = await self.bot.cxn.documents("giveaway_bans").read(
+            {"guild_id": guild_id}
         )
         return {int(row["user_id"]) for row in rows}
 
     async def _clear_entries(self, guild_id, user_id) -> int:
         """Remove the entries a banned member still holds in active giveaways."""
-        active = await self.bot.cxn.fetch(
-            "SELECT message_id FROM giveaways WHERE guild_id = $1 AND "
-            f"{_ACTIVE_GIVEAWAY_FILTER}",
-            guild_id,
-        )
+        active = [
+            row
+            for row in await self.bot.cxn.documents("giveaways").read()
+            if int(row.get("guild_id") or 0) == int(guild_id) and _is_active(row)
+        ]
+        participants_store = self.bot.cxn.documents("participants")
         cleared = 0
         for row in active:
             message_id = row["message_id"]
-            held = await self.bot.cxn.fetchval(
-                "SELECT 1 FROM participants WHERE message_id = $1 AND user_id = $2",
-                message_id, user_id,
+            held = await participants_store.read_one(
+                {"message_id": message_id, "user_id": user_id}
             )
             if held is None:
                 continue
-            await self.bot.cxn.execute(
-                "DELETE FROM participants WHERE message_id = $1 AND user_id = $2",
-                message_id, user_id,
+            await participants_store.delete(
+                {"message_id": message_id, "user_id": user_id}
             )
             cleared += 1
         return cleared
@@ -273,9 +280,9 @@ class Giveaway(commands.Cog):
             ), allowed_mentions=ALLOWED_MENTIONS)
 
         guild_id = ctx.guild.id
-        existing = await self.bot.cxn.fetchval(
-            "SELECT 1 FROM giveaway_bans WHERE guild_id = $1 AND user_id = $2",
-            guild_id, member.id,
+        bans = self.bot.cxn.documents("giveaway_bans")
+        existing = await bans.read_one(
+            {"guild_id": guild_id, "user_id": member.id}
         )
         if existing is not None:
             return await ctx.send(view=_reply_card(
@@ -283,12 +290,14 @@ class Giveaway(commands.Cog):
                 body=msg(ctx, "ban_already", user=member.display_name),
             ), allowed_mentions=ALLOWED_MENTIONS)
 
-        await self.bot.cxn.execute(
-            "INSERT INTO giveaway_bans (guild_id, user_id, banned_by, created_at) "
-            "VALUES ($1, $2, $3, $4)",
-            guild_id, member.id, ctx.author.id,
-            datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-        )
+        await bans.write({
+            "guild_id": guild_id,
+            "user_id": member.id,
+            "banned_by": ctx.author.id,
+            "created_at": datetime.datetime.now(datetime.timezone.utc).isoformat(
+                timespec="seconds"
+            ),
+        })
         # Existing entries would still be eligible at the draw, so a ban also
         # removes what the member already holds.
         cleared = await self._clear_entries(guild_id, member.id)
@@ -303,9 +312,9 @@ class Giveaway(commands.Cog):
     async def unban(self, ctx, member: discord.Member):
         """Lift a giveaway ban so the member can enter again."""
         guild_id = ctx.guild.id
-        existing = await self.bot.cxn.fetchval(
-            "SELECT 1 FROM giveaway_bans WHERE guild_id = $1 AND user_id = $2",
-            guild_id, member.id,
+        bans = self.bot.cxn.documents("giveaway_bans")
+        existing = await bans.read_one(
+            {"guild_id": guild_id, "user_id": member.id}
         )
         if existing is None:
             return await ctx.send(view=_reply_card(
@@ -313,10 +322,7 @@ class Giveaway(commands.Cog):
                 body=msg(ctx, "unban_not_banned", user=member.display_name),
             ), allowed_mentions=ALLOWED_MENTIONS)
 
-        await self.bot.cxn.execute(
-            "DELETE FROM giveaway_bans WHERE guild_id = $1 AND user_id = $2",
-            guild_id, member.id,
-        )
+        await bans.delete({"guild_id": guild_id, "user_id": member.id})
         await ctx.send(view=_reply_card(
             ok=True, title=msg(ctx, "unban_card_title"),
             body=msg(ctx, "unban_success", user=member.display_name),
@@ -329,11 +335,10 @@ class Giveaway(commands.Cog):
     async def check_giveaways(self):
         try:
             now  = datetime.datetime.now(datetime.timezone.utc)
-            rows = await self.bot.cxn.fetch(
-                "SELECT message_id, channel_id, guild_id, prize, winners_count, end_time, host_id, locked "
-                "FROM giveaways WHERE "
-                f"{_ACTIVE_GIVEAWAY_FILTER}"
-            )
+            rows = [
+                row for row in await self.bot.cxn.documents("giveaways").read()
+                if _is_active(row)
+            ]
             blacklist = BlacklistManager()
             for row in rows:
                 message_id   = row["message_id"]
@@ -347,8 +352,8 @@ class Giveaway(commands.Cog):
                     if end_time.tzinfo is None:
                         end_time = end_time.replace(tzinfo=datetime.timezone.utc)
                 except (TypeError, ValueError):
-                    await self.bot.cxn.execute(
-                        "UPDATE giveaways SET ended = 1 WHERE message_id = $1", message_id
+                    await self.bot.cxn.documents("giveaways").update(
+                        {"message_id": message_id}, {"$set": {"ended": 1}}
                     )
                     continue
 
@@ -378,8 +383,8 @@ class Giveaway(commands.Cog):
         return (prefixes or ["."])[0]
 
     async def end_giveaway(self, message_id, channel_id, guild_id, prize, winners_count, host_id):
-        await self.bot.cxn.execute(
-            "UPDATE giveaways SET ended = 1 WHERE message_id = $1", message_id
+        await self.bot.cxn.documents("giveaways").update(
+            {"message_id": message_id}, {"$set": {"ended": 1}}
         )
 
         channel = self.bot.get_channel(channel_id)
@@ -396,8 +401,8 @@ class Giveaway(commands.Cog):
         except Exception:
             giveaway_msg = None
 
-        rows         = await self.bot.cxn.fetch(
-            "SELECT user_id FROM participants WHERE message_id = $1", message_id
+        rows         = await self.bot.cxn.documents("participants").read(
+            {"message_id": message_id}
         )
         participants = [row["user_id"] for row in rows]
         # A ban is authoritative at the draw: a member banned mid-giveaway must
