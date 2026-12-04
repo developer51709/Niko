@@ -1609,6 +1609,8 @@ async def _migrate_starboard_data(bot):
             raise ValueError("starboard.json must contain an object")
 
         migrated_configs = 0
+        config_store = bot.cxn.documents("starboard_config")
+        known_configs = {doc.get("guild_id") for doc in await config_store.read()}
         for raw_guild_id, config in (data.get("guilds", {}) or {}).items():
             try:
                 guild_id = int(raw_guild_id)
@@ -1630,16 +1632,17 @@ async def _migrate_starboard_data(bot):
                 channel_id = int(config["channel_id"]) if config.get("channel_id") else None
             except (TypeError, ValueError):
                 channel_id = None
-            await bot.cxn.execute(
-                "INSERT OR IGNORE INTO starboard_config "
-                "(guild_id, channel_id, threshold, emoji, ignored_channels) "
-                "VALUES ($1, $2, $3, $4, $5)",
-                guild_id,
-                channel_id,
-                threshold,
-                str(config.get("emoji") or "⭐"),
-                json.dumps(ignored),
-            )
+            # A guild that already has settings keeps them, as INSERT OR IGNORE did.
+            if guild_id in known_configs:
+                continue
+            await config_store.write({
+                "guild_id": guild_id,
+                "channel_id": channel_id,
+                "threshold": threshold,
+                "emoji": str(config.get("emoji") or "⭐"),
+                "ignored_channels": ignored,
+            })
+            known_configs.add(guild_id)
             migrated_configs += 1
 
         migrated_posts = 0

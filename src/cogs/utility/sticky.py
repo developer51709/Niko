@@ -252,10 +252,12 @@ class StickyCog(commands.Cog, name="Sticky"):
     async def _is_feature_channel(self, guild_id: int, channel_id: int) -> bool:
         """Check whether the channel is configured for a Niko message feature."""
         configured_channels = (
-            await self.bot.cxn.fetchval(
-                "SELECT channel_id FROM starboard_config WHERE guild_id = $1",
-                guild_id,
-            ),
+            (
+                await self.bot.cxn.documents("starboard_config").read_one(
+                    {"guild_id": guild_id}
+                )
+                or {}
+            ).get("channel_id"),
             (
                 await self.bot.cxn.documents("level_config").read_one(
                     {"guild_id": guild_id}

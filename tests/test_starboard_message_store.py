@@ -45,16 +45,15 @@ CREATE TABLE starboard_messages (
 class FakePool:
     db_type = "mongodb"
 
-    def __init__(self, documents=None):
+    def __init__(self, documents=None, configs=None):
         self.collection = Collection(documents)
-
-    async def fetch(self, *_args, **_kwargs):
-        # The config store is still read through SQL in cog_load.
-        return []
+        self.configs = Collection(configs)
 
     def documents(self, name):
-        assert name == "starboard_messages"
-        return MongoDocuments(name, self.collection)
+        if name == "starboard_messages":
+            return MongoDocuments(name, self.collection)
+        assert name == "starboard_config"
+        return MongoDocuments(name, self.configs)
 
 
 def _cog(pool):

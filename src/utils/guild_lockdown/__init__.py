@@ -216,12 +216,9 @@ async def _step_social(pool, guild_id: int) -> dict:
 
 async def _step_starboard(pool, guild_id: int, bot=None) -> dict:
     """Clear the starboard channel, keeping the rest of its settings."""
+    store = pool.documents("starboard_config")
     try:
-        row = await pool.fetchrow(
-            "SELECT channel_id, threshold, emoji, ignored_channels "
-            "FROM starboard_config WHERE guild_id = $1",
-            int(guild_id),
-        )
+        row = await store.read_one({"guild_id": int(guild_id)})
     except Exception as exc:
         return _result("starboard", "failed", f"Starboard settings could not be read: {exc}")
     if not row or row.get("channel_id") in (None, ""):
@@ -230,22 +227,17 @@ async def _step_starboard(pool, guild_id: int, bot=None) -> dict:
     channel_id = int(row["channel_id"])
     threshold = row.get("threshold") or _STARBOARD_FALLBACK_THRESHOLD
     emoji = row.get("emoji") or _STARBOARD_FALLBACK_EMOJI
-    ignored = row.get("ignored_channels") or "[]"
-    if isinstance(ignored, list):
-        ignored = json.dumps(ignored)
+    ignored = _starboard_ignored(row)
     try:
         # The cleared channel is what the starboard cog reads as "off", so the
         # feature stays off after a restart without any new column.
-        await pool.execute(
-            "INSERT OR REPLACE INTO starboard_config "
-            "(guild_id, channel_id, threshold, emoji, ignored_channels) "
-            "VALUES ($1, $2, $3, $4, $5)",
-            int(guild_id),
-            None,
-            threshold,
-            emoji,
-            ignored,
-        )
+        await store.write({
+            "guild_id": int(guild_id),
+            "channel_id": None,
+            "threshold": threshold,
+            "emoji": emoji,
+            "ignored_channels": ignored,
+        })
         await record_lock(
             pool,
             guild_id,
@@ -454,29 +446,33 @@ async def _restore_starboard(bot, pool, guild_id: int, lock: dict) -> dict:
     if not channel_id:
         await clear_lock(pool, guild_id, "starboard")
         return _result("starboard", "skipped", "No saved starboard channel to restore.")
-    row = await pool.fetchrow(
-        "SELECT channel_id, threshold, emoji, ignored_channels FROM starboard_config WHERE guild_id = $1",
-        int(guild_id),
-    )
+    store = pool.documents("starboard_config")
+    row = await store.read_one({"guild_id": int(guild_id)})
     if row and row.get("channel_id") not in (None, ""):
         # Someone re-configured the starboard during the blacklist: keep theirs.
         await clear_lock(pool, guild_id, "starboard")
         return _result("starboard", "skipped", "The starboard was reconfigured during the blacklist, so its own channel was kept.")
-    ignored = (row or {}).get("ignored_channels") or "[]"
-    if isinstance(ignored, list):
-        ignored = json.dumps(ignored)
-    await pool.execute(
-        "INSERT OR REPLACE INTO starboard_config "
-        "(guild_id, channel_id, threshold, emoji, ignored_channels) VALUES ($1, $2, $3, $4, $5)",
-        int(guild_id),
-        int(channel_id),
-        (row or {}).get("threshold") or _STARBOARD_FALLBACK_THRESHOLD,
-        (row or {}).get("emoji") or _STARBOARD_FALLBACK_EMOJI,
-        ignored,
-    )
+    await store.write({
+        "guild_id": int(guild_id),
+        "channel_id": int(channel_id),
+        "threshold": (row or {}).get("threshold") or _STARBOARD_FALLBACK_THRESHOLD,
+        "emoji": (row or {}).get("emoji") or _STARBOARD_FALLBACK_EMOJI,
+        "ignored_channels": _starboard_ignored(row or {}),
+    })
     _remember_starboard_channel(bot, guild_id, int(channel_id))
     await clear_lock(pool, guild_id, "starboard")
     return _result("starboard", "done", f"Starboard channel <#{int(channel_id)}> restored.")
+
+
+def _starboard_ignored(row: dict) -> list:
+    """The ignored-channel list of a stored config, however it was written."""
+    ignored = row.get("ignored_channels") or []
+    if isinstance(ignored, str):
+        try:
+            ignored = json.loads(ignored)
+        except (TypeError, ValueError):
+            ignored = []
+    return ignored if isinstance(ignored, list) else []
 
 
 def _remember_starboard_channel(bot, guild_id: int, channel_id: int) -> None:

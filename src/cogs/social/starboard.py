@@ -30,7 +30,9 @@ CMDS = command_texts(__package__)
 DEFAULT_THRESHOLD = 3
 DEFAULT_EMOJI = "⭐"
 
-#: One document per (guild, message) pair that has a starboard post.
+#: One settings document per guild, and one document per (guild, message)
+#: pair that has a starboard post.
+STARBOARD = "starboard_config"
 STARRED = "starboard_messages"
 
 
@@ -55,19 +57,19 @@ class Starboard(commands.Cog):
 
     async def cog_load(self):
         """Load settings and active post IDs from the primary database."""
-        configs = await self.bot.cxn.fetch(
-            "SELECT guild_id, channel_id, threshold, emoji, ignored_channels "
-            "FROM starboard_config"
-        )
+        configs = await self.bot.cxn.documents(STARBOARD).read()
         for row in configs:
-            try:
-                ignored = json.loads(row["ignored_channels"] or "[]")
-            except (TypeError, ValueError):
-                ignored = []
+            ignored = row.get("ignored_channels") or []
+            # Documents written by the SQL translator kept the list as text.
+            if isinstance(ignored, str):
+                try:
+                    ignored = json.loads(ignored)
+                except (TypeError, ValueError):
+                    ignored = []
             self.data["guilds"][str(row["guild_id"])] = {
-                "channel_id": row["channel_id"],
-                "threshold": row["threshold"],
-                "emoji": row["emoji"],
+                "channel_id": row.get("channel_id"),
+                "threshold": row.get("threshold") or DEFAULT_THRESHOLD,
+                "emoji": row.get("emoji") or DEFAULT_EMOJI,
                 "ignored_channels": ignored if isinstance(ignored, list) else [],
             }
 
@@ -79,16 +81,13 @@ class Starboard(commands.Cog):
 
     async def _save_config(self, guild_id: int):
         config = self._g(guild_id)
-        await self.bot.cxn.execute(
-            "INSERT OR REPLACE INTO starboard_config "
-            "(guild_id, channel_id, threshold, emoji, ignored_channels) "
-            "VALUES ($1, $2, $3, $4, $5)",
-            guild_id,
-            config["channel_id"],
-            config["threshold"],
-            config["emoji"],
-            json.dumps(config["ignored_channels"]),
-        )
+        await self.bot.cxn.documents(STARBOARD).write({
+            "guild_id": int(guild_id),
+            "channel_id": config["channel_id"],
+            "threshold": config["threshold"],
+            "emoji": config["emoji"],
+            "ignored_channels": list(config["ignored_channels"]),
+        })
 
     async def _save_starred(self, guild_id: int, message_id: int, starboard_message_id: int):
         await self.bot.cxn.documents(STARRED).write({

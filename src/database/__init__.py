@@ -22,6 +22,7 @@ JSON_COLUMNS = {
     "suggestions": ("voters", "verdict"),
     "prefix_config": ("prefixes",),
     "onboarding": ("data",),
+    "starboard_config": ("ignored_channels",),
     "logging_config": ("data",),
     "logging_snapshots": ("payload",),
     "staff_applications": ("questions", "eligible_role_ids"),
