@@ -25,6 +25,9 @@ from utils import logging
 from utils.i18n import get_lang
 from utils.locales import load_locales
 
+#: The snapshot store: one document per restore state, keyed on its id.
+SNAPSHOTS = "logging_snapshots"
+
 #: A snapshot only has to outlive the log entry that offers its button, so old
 #: rows are pruned whenever a new one is written instead of growing forever.
 SNAPSHOT_TTL = timedelta(days=30)
@@ -67,12 +70,13 @@ async def save_snapshot(guild_id: int, kind: str, payload: dict) -> str | None:
     snapshot_id = secrets.token_hex(6)
     now = datetime.now(timezone.utc)
     try:
-        await pool.execute(
-            "INSERT OR REPLACE INTO logging_snapshots "
-            "(snapshot_id, guild_id, kind, payload, created_at) "
-            "VALUES ($1, $2, $3, $4, $5)",
-            snapshot_id, int(guild_id), kind, json.dumps(payload), now.isoformat(),
-        )
+        await pool.documents(SNAPSHOTS).write({
+            "snapshot_id": snapshot_id,
+            "guild_id": int(guild_id),
+            "kind": kind,
+            "payload": payload,
+            "created_at": now.isoformat(),
+        })
         await _prune(pool, now)
     except Exception as error:  # noqa: BLE001 - the log entry still has to post
         logging.warning("logging_cog", f"Could not store a '{kind}' snapshot: {error}")
@@ -86,9 +90,9 @@ async def _prune(pool, now: datetime) -> None:
     if time.monotonic() - _last_prune < PRUNE_INTERVAL:
         return
     _last_prune = time.monotonic()
-    await pool.execute(
-        "DELETE FROM logging_snapshots WHERE created_at < $1",
-        (now - SNAPSHOT_TTL).isoformat(),
+    await pool.documents(SNAPSHOTS).delete(
+        {"created_at": {"$lt": (now - SNAPSHOT_TTL).isoformat()}},
+        many=True,
     )
 
 
@@ -98,22 +102,28 @@ async def load_snapshot(snapshot_id: str) -> dict | None:
     if pool is None:
         return None
     try:
-        row = await pool.fetchrow(
-            "SELECT guild_id, kind, payload FROM logging_snapshots WHERE snapshot_id = $1",
-            snapshot_id,
+        document = await pool.documents(SNAPSHOTS).read_one(
+            {"snapshot_id": snapshot_id}
         )
     except Exception as error:  # noqa: BLE001 - a stale button must not raise
         logging.warning("logging_cog", f"Could not read snapshot {snapshot_id}: {error}")
         return None
-    if row is None:
+    if document is None:
         return None
-    try:
-        payload = json.loads(row["payload"])
-    except (TypeError, ValueError):
-        return None
+    payload = document.get("payload")
+    # Documents written by the SQL translator kept the payload as JSON text.
+    if isinstance(payload, str):
+        try:
+            payload = json.loads(payload)
+        except (TypeError, ValueError):
+            return None
     if not isinstance(payload, dict):
         return None
-    return {"guild_id": int(row["guild_id"]), "kind": row["kind"], "payload": payload}
+    return {
+        "guild_id": int(document["guild_id"]),
+        "kind": document["kind"],
+        "payload": payload,
+    }
 
 
 async def drop_snapshot(snapshot_id: str) -> None:
@@ -122,8 +132,7 @@ async def drop_snapshot(snapshot_id: str) -> None:
     if pool is None:
         return
     try:
-        await pool.execute(
-            "DELETE FROM logging_snapshots WHERE snapshot_id = $1", snapshot_id)
+        await pool.documents(SNAPSHOTS).delete({"snapshot_id": snapshot_id})
     except Exception:  # noqa: BLE001 - cleanup is never allowed to fail a click
         pass
 

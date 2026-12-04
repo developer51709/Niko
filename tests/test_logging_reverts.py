@@ -22,6 +22,8 @@ sys.path.insert(0, str(ROOT / "src"))
 import database  # noqa: E402
 from cogs.logging import cog as logging_cog  # noqa: E402
 from cogs.logging import formatters, revert  # noqa: E402
+from database.documents import MongoDocuments  # noqa: E402
+from mongo_fake import Collection  # noqa: E402
 
 GUILD_ID = 111
 
@@ -95,31 +97,16 @@ class _Guild:
 
 
 class _Snapshots:
-    """The handful of SQL statements the snapshot store issues."""
+    """The snapshot collection behind the document API."""
+
+    db_type = "mongodb"
 
     def __init__(self):
-        self.rows = {}
+        self.collection = Collection()
 
-    async def execute(self, query, *args):
-        statement = " ".join(query.split())
-        if statement.startswith("INSERT"):
-            snapshot_id, guild_id, kind, payload, created_at = args
-            self.rows[snapshot_id] = {
-                "guild_id": guild_id, "kind": kind,
-                "payload": payload, "created_at": created_at,
-            }
-        elif statement.startswith("DELETE"):
-            if "snapshot_id = $1" in statement:
-                self.rows.pop(args[0], None)
-            else:
-                cutoff = args[0]
-                self.rows = {
-                    key: row for key, row in self.rows.items()
-                    if row["created_at"] >= cutoff
-                }
-
-    async def fetchrow(self, _query, *args):
-        return self.rows.get(args[0])
+    def documents(self, name):
+        assert name == "logging_snapshots"
+        return MongoDocuments(name, self.collection)
 
 
 @pytest.fixture
