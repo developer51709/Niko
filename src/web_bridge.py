@@ -51,10 +51,17 @@ FORWARDED_PUBLIC_PREFIX = "/verify/"
 #: gateway presence behind its status, and the member's avatar. The dashboard
 #: child has none of those — it was rendering every member except the seeded
 #: owner as "This profile is not public right now." — so the card is rendered
-#: where the data lives. The bot's own ``/bot/card.svg`` is deliberately not
-#: forwarded: it reads ``bot_stats.json`` and has to survive the same restart.
+#: where the data lives.
 STAFF_CARD_PREFIX = "/staff/"
 STAFF_CARD_SUFFIX = "/card.svg"
+
+#: Public images that are drawn from the live bot: the bot's own README card
+#: carries the avatar, the gateway presence and the latency, and the dashboard
+#: child has no gateway, so answering it there produced an offline card with a
+#: letter instead of the avatar. These paths are forwarded when the bot child is
+#: serving, but unlike an API call they fall back to the local app (and its
+#: startup snapshot) instead of a 503 when it is restarting.
+BEST_EFFORT_PATHS = frozenset({"/bot/card.svg"})
 
 #: Headers that describe one hop rather than the request or its response.
 HOP_BY_HOP = {
@@ -82,6 +89,8 @@ def should_forward(path: str) -> bool:
         # or its trailing-slash alias.
         return path.rstrip("/") != "/verify"
     if path.startswith(STAFF_CARD_PREFIX) and path.endswith(STAFF_CARD_SUFFIX):
+        return True
+    if path in BEST_EFFORT_PATHS:
         return True
     if not path.startswith("/api/"):
         return False
@@ -145,15 +154,17 @@ class BotBridge:
         self.route = route
 
     def __call__(self, environ, start_response):
-        if not should_forward(environ.get("PATH_INFO") or ""):
+        path = environ.get("PATH_INFO") or ""
+        if not should_forward(path):
             return self.application(environ, start_response)
 
         port = self.route.port()
         if port is None:
+            if path in BEST_EFFORT_PATHS:
+                return self.application(environ, start_response)
             return unavailable(start_response, "the bot child is not serving")
 
         method = environ.get("REQUEST_METHOD", "GET")
-        path = environ.get("PATH_INFO", "/")
         query = environ.get("QUERY_STRING", "")
         target = path + (f"?{query}" if query else "")
 
@@ -198,6 +209,8 @@ class BotBridge:
             payload = upstream.read()
         except (ConnectionError, OSError, socket.timeout):
             self.route.invalidate()
+            if path in BEST_EFFORT_PATHS:
+                return self.application(environ, start_response)
             return unavailable(start_response, "the bot child is not serving")
         finally:
             connection.close()

@@ -57,6 +57,9 @@ class _Upstream(BaseHTTPRequestHandler):
         if parts.path.startswith("/verify/"):
             self._reply(200, b"<html>challenge" + parts.path.encode() + b"</html>", "text/html")
             return
+        if parts.path == "/bot/card.svg":
+            self._reply(200, b"<svg>bot" + parts.query.encode() + b"</svg>", "image/svg+xml")
+            return
         self.send_response(404)
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -127,10 +130,32 @@ def test_staff_readme_cards_are_drawn_by_the_bot_child():
     # called every member except the seeded owner "not public".
     assert should_forward("/staff/42/card.svg") is True
     assert should_forward("/staff/soren.xd/card.svg") is True
-    # The bot's own README card reads bot_stats.json and has to keep answering
-    # while the bot child restarts, so it stays local.
-    assert should_forward("/bot/card.svg") is False
+    # The bot's own README card needs the same gateway data — its avatar,
+    # presence and latency — so the dashboard child forwards it too.
+    assert should_forward("/bot/card.svg") is True
     assert should_forward("/team/soren.xd") is False
+
+
+def test_the_bot_card_is_drawn_by_the_bot_child_when_it_is_serving():
+    server, port = _serve_upstream()
+    try:
+        client = Client(BotBridge(_local_app, BotRoute(env_port=port)), Response)
+        response = client.get("/bot/card.svg?theme=dark")
+        assert response.status_code == 200
+        assert response.mimetype == "image/svg+xml"
+        assert response.get_data(as_text=True) == "<svg>bottheme=dark</svg>"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_the_bot_card_falls_back_to_the_dashboard_while_the_bot_is_down():
+    # A README should never get a 503: the local card still has the snapshot
+    # counts and uptime, just without the live avatar and presence.
+    client = Client(BotBridge(_local_app, BotRoute(env_port=_closed_port())), Response)
+    response = client.get("/bot/card.svg")
+    assert response.status_code == 200
+    assert response.get_data(as_text=True) == "local:/bot/card.svg"
 
 
 def test_a_forwarded_challenge_page_keeps_its_status_and_body():
