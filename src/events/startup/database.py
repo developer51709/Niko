@@ -1643,6 +1643,11 @@ async def _migrate_starboard_data(bot):
             migrated_configs += 1
 
         migrated_posts = 0
+        post_store = bot.cxn.documents("starboard_messages")
+        known_posts = {
+            (doc.get("guild_id"), doc.get("message_id"))
+            for doc in await post_store.read()
+        }
         for raw_guild_id, posts in (data.get("starred", {}) or {}).items():
             try:
                 guild_id = int(raw_guild_id)
@@ -1656,11 +1661,15 @@ async def _migrate_starboard_data(bot):
                     starboard_message_id = int(raw_starboard_id)
                 except (TypeError, ValueError):
                     continue
-                await bot.cxn.execute(
-                    "INSERT OR IGNORE INTO starboard_messages "
-                    "(guild_id, message_id, starboard_message_id) VALUES ($1, $2, $3)",
-                    guild_id, message_id, starboard_message_id,
-                )
+                # A pair that already has a post keeps it, as INSERT OR IGNORE did.
+                if (guild_id, message_id) in known_posts:
+                    continue
+                await post_store.write({
+                    "guild_id": guild_id,
+                    "message_id": message_id,
+                    "starboard_message_id": starboard_message_id,
+                })
+                known_posts.add((guild_id, message_id))
                 migrated_posts += 1
 
         backup_path = path + ".migrated"

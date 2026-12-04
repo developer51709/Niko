@@ -30,6 +30,9 @@ CMDS = command_texts(__package__)
 DEFAULT_THRESHOLD = 3
 DEFAULT_EMOJI = "⭐"
 
+#: One document per (guild, message) pair that has a starboard post.
+STARRED = "starboard_messages"
+
 
 MESSAGES = load_locales("cogs.social", "starboard")
 
@@ -68,9 +71,7 @@ class Starboard(commands.Cog):
                 "ignored_channels": ignored if isinstance(ignored, list) else [],
             }
 
-        posts = await self.bot.cxn.fetch(
-            "SELECT guild_id, message_id, starboard_message_id FROM starboard_messages"
-        )
+        posts = await self.bot.cxn.documents(STARRED).read()
         for row in posts:
             self.data["starred"].setdefault(str(row["guild_id"]), {})[
                 str(row["message_id"])
@@ -90,16 +91,15 @@ class Starboard(commands.Cog):
         )
 
     async def _save_starred(self, guild_id: int, message_id: int, starboard_message_id: int):
-        await self.bot.cxn.execute(
-            "INSERT OR REPLACE INTO starboard_messages "
-            "(guild_id, message_id, starboard_message_id) VALUES ($1, $2, $3)",
-            guild_id, message_id, starboard_message_id,
-        )
+        await self.bot.cxn.documents(STARRED).write({
+            "guild_id": int(guild_id),
+            "message_id": int(message_id),
+            "starboard_message_id": int(starboard_message_id),
+        })
 
     async def _delete_starred(self, guild_id: int, message_id: int):
-        await self.bot.cxn.execute(
-            "DELETE FROM starboard_messages WHERE guild_id = $1 AND message_id = $2",
-            guild_id, message_id,
+        await self.bot.cxn.documents(STARRED).delete(
+            {"guild_id": int(guild_id), "message_id": int(message_id)}
         )
 
     def _g(self, gid: int) -> dict:
