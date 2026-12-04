@@ -232,13 +232,14 @@ async def execute_account_deletion(pool, user_id: int) -> dict:
 
     # Gift attribution is personal data; the subscription and payment records
     # themselves are financial records and stay.
-    await _run(
-        pool,
-        "UPDATE premium_subscriptions SET gifted_by = NULL, gifted_by_name = NULL "
-        "WHERE gifted_by = $1",
-        user_id,
-        errors=errors,
-    )
+    try:
+        await pool.documents("premium_subscriptions").update(
+            {"gifted_by": int(user_id)},
+            {"$set": {"gifted_by": None, "gifted_by_name": None}},
+        )
+    except Exception as exc:  # pragma: no cover - backend-specific wording
+        if not _MISSING_TABLE.search(str(exc)):
+            errors.append(f"premium subscription gift attribution: {exc}")
 
     await _delete_music_data(user_id, errors)
 

@@ -1840,11 +1840,13 @@ async def _migrate_premium_users(bot):
             except (TypeError, ValueError):
                 continue
 
+        user_store = bot.cxn.documents("premium_users")
+        known = {int(document["user_id"]) for document in await user_store.read()}
         for user_id in user_ids:
-            await bot.cxn.execute(
-                "INSERT OR IGNORE INTO premium_users (user_id) VALUES ($1)",
-                user_id,
-            )
+            if user_id in known:
+                continue
+            await user_store.write({"user_id": user_id})
+            known.add(user_id)
 
         os.rename(path, path + ".migrated")
         logging.success("DB", f"Migrated {len(user_ids)} premium grants from JSON to database")

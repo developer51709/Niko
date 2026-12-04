@@ -305,13 +305,7 @@ def _require_pool(pool):
 
 async def get_subscription(pool, guild_id: int) -> dict | None:
     pool = _require_pool(pool)
-    row = await pool.fetchrow(
-        "SELECT guild_id, plan, status, price_cents, currency, started_at, expires_at, "
-        "source, gifted_by, gifted_by_name, owner_id, reminder_sent_at, updated_at "
-        "FROM premium_subscriptions WHERE guild_id = $1",
-        int(guild_id),
-    )
-    return dict(row) if row else None
+    return await pool.documents("premium_subscriptions").read_one({"guild_id": int(guild_id)})
 
 
 async def is_premium(pool, guild_id: int) -> bool:
@@ -352,26 +346,36 @@ async def activate_subscription(
         # if the server has no recorded owner.
         keep_owner = keep_owner or int(payer_id)
 
+    store = pool.documents("premium_subscriptions")
     if current is None:
-        await pool.execute(
-            "INSERT INTO premium_subscriptions "
-            "(guild_id, plan, status, price_cents, currency, started_at, expires_at, "
-            " source, gifted_by, gifted_by_name, owner_id, reminder_sent_at, updated_at) "
-            "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NULL, $12)",
-            guild_id, PREMIUM_PLAN, STATUS_ACTIVE, PREMIUM_PRICE_CENTS, PREMIUM_CURRENCY,
-            started_at, expires_at, source, gifted_by, gifted_by_name,
-            owner_id if owner_id is not None else keep_owner, to_iso(moment),
-        )
+        await store.write({
+            "guild_id": guild_id,
+            "plan": PREMIUM_PLAN,
+            "status": STATUS_ACTIVE,
+            "price_cents": PREMIUM_PRICE_CENTS,
+            "currency": PREMIUM_CURRENCY,
+            "started_at": started_at,
+            "expires_at": expires_at,
+            "source": source,
+            "gifted_by": gifted_by,
+            "gifted_by_name": gifted_by_name,
+            "owner_id": owner_id if owner_id is not None else keep_owner,
+            "reminder_sent_at": None,
+            "updated_at": to_iso(moment),
+        })
     else:
-        await pool.execute(
-            "UPDATE premium_subscriptions SET status = $1, expires_at = $2, source = $3, "
-            "gifted_by = $4, gifted_by_name = $5, owner_id = $6, reminder_sent_at = NULL, "
-            "updated_at = $7 WHERE guild_id = $8",
-            STATUS_ACTIVE, expires_at, source,
-            gifted_by if gifted_by is not None else keep_gifted_by,
-            gifted_by_name if gifted_by_name is not None else keep_gifted_by_name,
-            owner_id if owner_id is not None else keep_owner,
-            to_iso(moment), guild_id,
+        await store.update(
+            {"guild_id": guild_id},
+            {"$set": {
+                "status": STATUS_ACTIVE,
+                "expires_at": expires_at,
+                "source": source,
+                "gifted_by": gifted_by if gifted_by is not None else keep_gifted_by,
+                "gifted_by_name": gifted_by_name if gifted_by_name is not None else keep_gifted_by_name,
+                "owner_id": owner_id if owner_id is not None else keep_owner,
+                "reminder_sent_at": None,
+                "updated_at": to_iso(moment),
+            }},
         )
 
     return await get_subscription(pool, guild_id) or {}
@@ -379,9 +383,9 @@ async def activate_subscription(
 
 async def set_subscription_status(pool, guild_id: int, status: str, now: datetime | None = None) -> bool:
     pool = _require_pool(pool)
-    await pool.execute(
-        "UPDATE premium_subscriptions SET status = $1, updated_at = $2 WHERE guild_id = $3",
-        status, to_iso(now or utcnow()), int(guild_id),
+    await pool.documents("premium_subscriptions").update(
+        {"guild_id": int(guild_id)},
+        {"$set": {"status": status, "updated_at": to_iso(now or utcnow())}},
     )
     return True
 
@@ -390,17 +394,15 @@ async def expire_lapsed(pool, now: datetime | None = None) -> list[dict]:
     """Mark subscriptions past their term as expired; return those that changed."""
     pool = _require_pool(pool)
     moment = now or utcnow()
-    rows = await pool.fetch(
-        "SELECT guild_id, expires_at FROM premium_subscriptions WHERE status = $1",
-        STATUS_ACTIVE,
-    )
+    store = pool.documents("premium_subscriptions")
+    rows = await store.read({"status": STATUS_ACTIVE})
     changed = []
     for row in rows:
         expires = parse_ts(row.get("expires_at"))
         if expires is not None and expires <= moment:
-            await pool.execute(
-                "UPDATE premium_subscriptions SET status = $1, updated_at = $2 WHERE guild_id = $3",
-                STATUS_EXPIRED, to_iso(moment), int(row["guild_id"]),
+            await store.update(
+                {"guild_id": int(row["guild_id"])},
+                {"$set": {"status": STATUS_EXPIRED, "updated_at": to_iso(moment)}},
             )
             changed.append(dict(row))
     return changed
@@ -408,20 +410,15 @@ async def expire_lapsed(pool, now: datetime | None = None) -> list[dict]:
 
 async def subscriptions_due_for_reminder(pool, now: datetime | None = None, days: int = PREMIUM_REMINDER_DAYS) -> list[dict]:
     pool = _require_pool(pool)
-    rows = await pool.fetch(
-        "SELECT guild_id, plan, status, expires_at, owner_id, reminder_sent_at, source, "
-        "gifted_by, gifted_by_name, price_cents, currency FROM premium_subscriptions "
-        "WHERE status = $1",
-        STATUS_ACTIVE,
-    )
+    rows = await pool.documents("premium_subscriptions").read({"status": STATUS_ACTIVE})
     return [dict(row) for row in rows if reminder_due(dict(row), now=now, days=days)]
 
 
 async def mark_reminder_sent(pool, guild_id: int, now: datetime | None = None) -> None:
     pool = _require_pool(pool)
-    await pool.execute(
-        "UPDATE premium_subscriptions SET reminder_sent_at = $1 WHERE guild_id = $2",
-        to_iso(now or utcnow()), int(guild_id),
+    await pool.documents("premium_subscriptions").update(
+        {"guild_id": int(guild_id)},
+        {"$set": {"reminder_sent_at": to_iso(now or utcnow())}},
     )
 
 
@@ -447,39 +444,42 @@ async def record_payment(
 ) -> None:
     """Persist a checkout before the payer is sent to their wallet."""
     pool = _require_pool(pool)
-    await pool.execute(
-        "INSERT INTO premium_payments "
-        "(order_id, track_id, guild_id, payer_id, kind, months, amount_cents, currency, "
-        " pay_currency, address, pay_amount, qr_code, status, created_at, expires_at, "
-        " list_cents, promo) "
-        "VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)",
-        str(order_id), str(track_id), int(guild_id), int(payer_id), kind, int(months),
-        int(amount_cents), currency, pay_currency, address, pay_amount, qr_code,
-        status, now_iso(), expires_at,
-        int(list_cents if list_cents is not None else amount_cents), promo or None,
-    )
+    await pool.documents("premium_payments").write({
+        "order_id": str(order_id),
+        "track_id": str(track_id),
+        "guild_id": int(guild_id),
+        "payer_id": int(payer_id),
+        "kind": kind,
+        "months": int(months),
+        "amount_cents": int(amount_cents),
+        "currency": currency,
+        "pay_currency": pay_currency,
+        "address": address,
+        "pay_amount": pay_amount,
+        "qr_code": qr_code,
+        "status": status,
+        "created_at": now_iso(),
+        "paid_at": None,
+        "expires_at": expires_at,
+        "list_cents": int(list_cents if list_cents is not None else amount_cents),
+        "promo": promo or None,
+    })
 
 
 async def get_payment(pool, *, order_id: str | None = None, track_id: str | None = None) -> dict | None:
     pool = _require_pool(pool)
+    store = pool.documents("premium_payments")
     if order_id:
-        row = await pool.fetchrow(
-            "SELECT * FROM premium_payments WHERE order_id = $1", str(order_id)
-        )
-    elif track_id:
-        row = await pool.fetchrow(
-            "SELECT * FROM premium_payments WHERE track_id = $1", str(track_id)
-        )
-    else:
-        return None
-    return dict(row) if row else None
+        return await store.read_one({"order_id": str(order_id)})
+    if track_id:
+        return await store.read_one({"track_id": str(track_id)})
+    return None
 
 
 async def update_payment_status(pool, track_id: str, status: str) -> None:
     pool = _require_pool(pool)
-    await pool.execute(
-        "UPDATE premium_payments SET status = $1 WHERE track_id = $2",
-        status, str(track_id),
+    await pool.documents("premium_payments").update(
+        {"track_id": str(track_id)}, {"$set": {"status": status}}
     )
 
 
@@ -495,9 +495,9 @@ async def confirm_payment(pool, track_id: str) -> tuple[dict | None, bool]:
         return None, False
     if str(payment.get("status", "")).lower() in PAID_STATUSES:
         return payment, False
-    await pool.execute(
-        "UPDATE premium_payments SET status = 'Paid', paid_at = $1 WHERE track_id = $2",
-        now_iso(), str(track_id),
+    await pool.documents("premium_payments").update(
+        {"track_id": str(track_id)},
+        {"$set": {"status": "Paid", "paid_at": now_iso()}},
     )
     refreshed = await get_payment(pool, track_id=track_id) or payment
     return refreshed, True
@@ -505,14 +505,9 @@ async def confirm_payment(pool, track_id: str) -> tuple[dict | None, bool]:
 
 async def recent_payments(pool, limit: int = 50) -> list[dict]:
     pool = _require_pool(pool)
-    rows = await pool.fetch(
-        "SELECT order_id, track_id, guild_id, payer_id, kind, months, amount_cents, currency, "
-        "pay_currency, address, pay_amount, status, issue_status, issue_note, resolved_by, "
-        "resolved_at, created_at, paid_at, expires_at, list_cents, promo FROM premium_payments "
-        "ORDER BY created_at DESC, order_id DESC LIMIT $1",
-        int(limit),
+    return await pool.documents("premium_payments").read(
+        sort=[("created_at", -1), ("order_id", -1)], limit=int(limit)
     )
-    return [dict(row) for row in rows]
 
 
 async def save_payment_note(pool, *, order_id: str, note: str) -> None:
@@ -522,9 +517,8 @@ async def save_payment_note(pool, *, order_id: str, note: str) -> None:
     or resolving, so a note is never lost by not pressing a decision button.
     """
     pool = _require_pool(pool)
-    await pool.execute(
-        "UPDATE premium_payments SET issue_note = $1 WHERE order_id = $2",
-        note, str(order_id),
+    await pool.documents("premium_payments").update(
+        {"order_id": str(order_id)}, {"$set": {"issue_note": note}}
     )
 
 
@@ -544,36 +538,47 @@ async def resolve_payment(
     is what makes an undo real. Nothing here touches the payment itself.
     """
     pool = _require_pool(pool)
+    store = pool.documents("premium_payments")
     if status is None:
-        await pool.execute(
-            "UPDATE premium_payments SET issue_status = NULL, issue_note = $1, "
-            "resolved_by = NULL, resolved_at = NULL WHERE order_id = $2",
-            note, str(order_id),
+        await store.update(
+            {"order_id": str(order_id)},
+            {"$set": {
+                "issue_status": None,
+                "issue_note": note,
+                "resolved_by": None,
+                "resolved_at": None,
+            }},
         )
         return True
-    await pool.execute(
-        "UPDATE premium_payments SET issue_status = $1, issue_note = $2, resolved_by = $3, "
-        "resolved_at = $4 WHERE order_id = $5",
-        status, note, staff_id, now_iso(), str(order_id),
+    await store.update(
+        {"order_id": str(order_id)},
+        {"$set": {
+            "issue_status": status,
+            "issue_note": note,
+            "resolved_by": staff_id,
+            "resolved_at": now_iso(),
+        }},
     )
     return True
 
 
 async def list_subscriptions(pool, limit: int = 100) -> list[dict]:
     pool = _require_pool(pool)
-    rows = await pool.fetch(
-        "SELECT guild_id, plan, status, price_cents, currency, started_at, expires_at, "
-        "source, gifted_by, gifted_by_name, owner_id, reminder_sent_at, updated_at "
-        "FROM premium_subscriptions ORDER BY expires_at DESC LIMIT $1",
-        int(limit),
+    return await pool.documents("premium_subscriptions").read(
+        sort=[("expires_at", -1)], limit=int(limit)
     )
-    return [dict(row) for row in rows]
 
 
 async def billing_totals(pool) -> dict:
     """Small revenue summary for the owner billing tab."""
     pool = _require_pool(pool)
-    rows = await pool.fetch("SELECT amount_cents FROM premium_payments WHERE paid_at IS NOT NULL")
+    # Filtered in Python: a null comparison is not portable across the document
+    # backends, and a null ``paid_at`` simply means the payment never landed.
+    rows = [
+        row
+        for row in await pool.documents("premium_payments").read()
+        if row.get("paid_at") is not None
+    ]
     total = sum(int(row.get("amount_cents", 0) or 0) for row in rows)
     return {"paid_count": len(rows), "paid_cents": total}
 
@@ -592,8 +597,8 @@ class BetaAccess:
     async def is_granted(cls, pool, user_id: int) -> bool:
         """Return whether *user_id* has been granted beta access."""
         pool = _require_pool(pool)
-        return await pool.fetchval(
-            "SELECT user_id FROM premium_users WHERE user_id = $1", int(user_id)
+        return await pool.documents("premium_users").read_one(
+            {"user_id": int(user_id)}
         ) is not None
 
     @classmethod
@@ -603,9 +608,7 @@ class BetaAccess:
         user_id = int(user_id)
         if await cls.is_granted(pool, user_id):
             return False
-        await pool.execute(
-            "INSERT OR IGNORE INTO premium_users (user_id) VALUES ($1)", user_id
-        )
+        await pool.documents("premium_users").write({"user_id": user_id})
         return True
 
     @classmethod
@@ -615,14 +618,12 @@ class BetaAccess:
         user_id = int(user_id)
         if not await cls.is_granted(pool, user_id):
             return False
-        await pool.execute(
-            "DELETE FROM premium_users WHERE user_id = $1", user_id
-        )
+        await pool.documents("premium_users").delete({"user_id": user_id})
         return True
 
     @classmethod
     async def list_users(cls, pool) -> list[int]:
         """Return every granted user ID."""
         pool = _require_pool(pool)
-        rows = await pool.fetch("SELECT user_id FROM premium_users ORDER BY user_id")
+        rows = await pool.documents("premium_users").read(sort=[("user_id", 1)])
         return [int(row["user_id"]) for row in rows]
