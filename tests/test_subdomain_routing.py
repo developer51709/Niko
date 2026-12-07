@@ -467,6 +467,9 @@ def test_a_sign_in_that_completes_lands_on_the_section_host(subdomains, monkeypa
     monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
     monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://nikobot.cc/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
+    # A completed sign-in needs a key to sign its session cookie; a blank secret
+    # is its own configuration screen, covered by its own tests.
+    monkeypatch.setattr(config, "SESSION_SECRET", "test-secret")
     monkeypatch.setattr(
         auth_routes,
         "discord_request",

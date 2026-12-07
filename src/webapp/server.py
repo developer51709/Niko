@@ -34,6 +34,8 @@ from datetime import timedelta
 
 from flask import Flask, jsonify, request, send_from_directory
 
+from utils import logging as app_logging
+
 from . import config, runtime, social
 from .api_errors import error_response
 
@@ -72,7 +74,19 @@ from .staff import STAFF_PRIORITY, _current_staff_role, _find_staff_member, _is_
 # ── Flask application ─────────────────────────────────────────────────────────
 
 app = Flask(__name__, static_folder=WEB_DIST_DIR, static_url_path="")
-app.secret_key = os.environ.get("SESSION_SECRET", secrets.token_hex(32))
+# A blank SESSION_SECRET used to be handed to Flask as-is, which cannot sign a
+# cookie: the OAuth callback raised while saving the session and the visitor got
+# a 500 instead of the sign-in they had just completed. The fallback keeps the
+# application importable (and a signed-out site working) while
+# ``require_session_configuration`` answers the signed-in pages with the real
+# problem, which a deployment cannot fix by itself.
+app.secret_key = config.SESSION_SECRET or secrets.token_hex(32)
+if not config.session_secret_configured():
+    app_logging.warning(
+        "Config",
+        "SESSION_SECRET is blank: dashboard sign-ins cannot be kept. "
+        "Set SESSION_SECRET to a long random value and restart the site.",
+    )
 # A new name for the session cookie, deliberately. The cookie used to be called
 # "session" and was host-only; when the site started sharing it on the whole
 # domain, browsers kept *both* — the old host-only one and the new domain one —
@@ -168,6 +182,35 @@ def route_section_subdomain():
             response.status_code = 404
             return response
     return None
+
+
+#: Shown when a sign-in cannot be kept because the deployment has no session
+#: secret. Written for the person who just signed in, not for the server log.
+#: ``/auth/callback`` answers with this instead of writing a session it cannot
+#: sign, which is where a blank secret used to turn a completed sign-in into a
+#: 500 from inside Flask.
+_SESSION_SECRET_MESSAGE = (
+    "The website cannot keep you signed in because <code>SESSION_SECRET</code> "
+    "is blank on this deployment. An administrator has to set it to a long "
+    "random value and restart the site. Your Discord account is fine — this is "
+    "a server configuration problem."
+)
+
+
+def session_configuration_response():
+    """The configuration error screen for a signed-in visitor."""
+    from .verification_page import notice_page
+
+    body, status = notice_page(
+        "Configuration required",
+        _SESSION_SECRET_MESSAGE + ' <a class="guild" href="/auth/logout">Sign out</a>',
+        tone="blocked",
+        ad=False,
+        status=503,
+    )
+    response = Response(body, status=status, mimetype="text/html")
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.after_request

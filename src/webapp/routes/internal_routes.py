@@ -18,6 +18,11 @@ says so. The endpoint is authenticated with the supervisor's per-run
 cannot be driven from the public internet even in a deployment whose dashboard
 is reachable directly, and a request that reaches the dashboard cannot borrow
 the bot's loopback API beyond this one call.
+
+One more call travels this hop: an error report. The dashboard child has no
+report database of its own, so a website or API failure is posted here as the
+report document it built and the bot child saves it in the collection the staff
+page and ``.staff getreport`` read.
 """
 
 from .. import server as _server
@@ -103,3 +108,35 @@ def internal_discord_request():
         "headers": headers,
         "body": body,
     })
+
+
+@app.route("/api/internal/error-report", methods=["POST"])
+def internal_error_report():
+    """Store a website or API report the dashboard child could not save itself."""
+    if not _authorized():
+        return jsonify({"error": "This endpoint is only for the bot child."}), 403
+    if runtime._discord_bot is None:
+        return jsonify({"error": "This process has no report database."}), 503
+
+    payload = request.get_json(silent=True)
+    document = payload.get("report") if isinstance(payload, dict) else None
+    if not isinstance(document, dict):
+        return jsonify({"error": "Expected a report document."}), 400
+
+    async def store():
+        from utils.error_reports import save_error_report_document
+
+        return await save_error_report_document(document, runtime._discord_bot)
+
+    try:
+        saved = run_on_bot_loop(store(), timeout=10)
+    except Exception as error:
+        logging.error(
+            "WebErrors",
+            f"Could not store a relayed error report: {type(error).__name__}: {error}",
+        )
+        return jsonify({"error": "The report could not be stored."}), 503
+    if not saved:
+        return jsonify({"error": "Expected a report document."}), 400
+    code, _ = saved
+    return jsonify({"code": code})

@@ -903,6 +903,50 @@ def build_error_report(
     }
 
 
+def report_from_payload(payload: dict | None) -> dict | None:
+    """Build a clean report document from what another process captured.
+
+    The dashboard child runs without the bot, so it has no report pool of its
+    own: it sends the document it built over the loopback relay instead of an
+    exception object, which cannot cross a process boundary.  Everything is
+    re-checked here rather than trusted, because the store must not depend on
+    the sender having bounded its strings or picked a known source.
+    """
+    if not isinstance(payload, dict):
+        return None
+    raw_exception = payload.get("exception")
+    exception = raw_exception if isinstance(raw_exception, dict) else {}
+    type_name = (str(exception.get("type") or "") or "Exception")[:300]
+    name = (str(exception.get("name") or "") or type_name.rsplit(".", 1)[-1] or "Exception")[:200]
+    message = str(exception.get("message") or "")[:4000]
+    traceback_text = str(exception.get("traceback") or "")[:40000]
+    summary = str(payload.get("summary") or "").strip()[:600]
+    if not summary:
+        summary = f"{name}: {message}" if message else name
+    classification = str(payload.get("classification") or "").strip().lower()
+    if classification not in {"user_error", "system"}:
+        classification = _classify_type(type_name)
+    source = str(payload.get("source") or "").strip().lower()[:40] or "unknown"
+    raw_context = payload.get("context")
+    raw_environment = payload.get("environment")
+    return {
+        "version": REPORT_VERSION,
+        "code": "pending",
+        "created_at": str(payload.get("created_at") or "") or _utcnow(),
+        "source": source,
+        "classification": classification,
+        "summary": summary,
+        "exception": {
+            "type": type_name,
+            "name": name,
+            "message": message,
+            "traceback": traceback_text,
+        },
+        "context": _json_safe(raw_context if isinstance(raw_context, dict) else {}),
+        "environment": _json_safe(raw_environment if isinstance(raw_environment, dict) else {}),
+    }
+
+
 def _legacy_source(value: str | None) -> str:
     return _LEGACY_SOURCES.get(str(value or "").strip().lower(), "legacy")
 
@@ -1147,6 +1191,20 @@ async def save_error_report(
         _REPORT_CACHE[code] = report
         logging.error("ErrorReports", f"Could not persist report {code}: {storage_error}")
         return code, report
+
+
+async def save_error_report_document(payload: dict | None, bot=None) -> tuple[str, dict] | None:
+    """Persist a report another process built; None when it is unusable.
+
+    This is the receiving half of the dashboard child's relay: the document is
+    rebuilt through :func:`report_from_payload` and saved in the same collection
+    the staff page and ``.staff getreport`` read, so a website or API failure is
+    reported exactly where a bot failure is.
+    """
+    report = report_from_payload(payload)
+    if report is None:
+        return None
+    return await _REPORT_DATABASE.save(report, report["created_at"], bot)
 
 
 def _valid_code(code: str) -> str | None:

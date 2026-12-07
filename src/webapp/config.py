@@ -5,6 +5,16 @@ import os
 from urllib.parse import urlparse
 
 
+def session_secret_configured() -> bool:
+    """Whether this process can sign a session cookie at all.
+
+    Every path that would keep a sign-in asks this first, so a deployment with a
+    blank ``SESSION_SECRET`` shows a configuration error instead of serving
+    sessions that cannot survive a restart.
+    """
+    return bool(SESSION_SECRET)
+
+
 def _flag(name: str) -> bool:
     """A switch that reads 1/true/yes/on as on and everything else as off."""
     return (os.environ.get(name) or "").strip().lower() in {"1", "true", "yes", "on"}
@@ -13,6 +23,13 @@ def _flag(name: str) -> bool:
 DISCORD_CLIENT_ID     = os.environ.get("DISCORD_CLIENT_ID", "1520558530472448170")
 
 DISCORD_CLIENT_SECRET = os.environ.get("DISCORD_CLIENT_SECRET", "")
+
+#: REQUIRED in practice. Signs the dashboard session cookie and the sign-in
+#: ``state``. A blank value is not a missing default: Flask cannot sign a
+#: cookie with it, so a sign-in either fails inside the callback or is signed
+#: with a per-process random key and lost on the next restart (and immediately
+#: in the supervisor split, where the other child has a key of its own).
+SESSION_SECRET = (os.environ.get("SESSION_SECRET") or "").strip()
 
 DISCORD_BOT_TOKEN     = os.environ.get("DISCORD_BOT_TOKEN", "")
 

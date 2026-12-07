@@ -3,13 +3,21 @@
 The bot's command and gateway handlers already call ``save_error_report``.
 This module is the web equivalent: Flask hands every otherwise-unhandled
 exception to one handler, which captures the request context (with credentials
-and tokens removed), stores the report through the bot loop, and answers the
-visitor without exposing the traceback.
+and tokens removed), stores the report, and answers the visitor without
+exposing the traceback.
+
+Storing it is the subtle part.  The dashboard child of the supervisor split is
+a process without the bot, so it has no report pool: writing one locally put it
+in a SQLite file the bot never reads, which is why website and API failures
+were missing from the staff page.  A report is therefore posted to the bot
+child over the supervisor's loopback relay, and only a deployment with neither
+a bot loop nor a bot child falls back to its own store.
 """
 
 from __future__ import annotations
 
 import asyncio
+import os
 import traceback
 from urllib.parse import urlsplit, urlunsplit
 
@@ -17,8 +25,18 @@ from flask import Response, jsonify, make_response, request, session
 from werkzeug.exceptions import HTTPException
 
 from utils import logging
-from utils.error_reports import save_error_report
+from utils.error_reports import build_error_report, save_error_report
 from . import runtime, social
+
+#: Loopback route the dashboard child posts a report to when it has no bot of
+#: its own. ``webapp/routes/internal_routes.py`` answers it in the bot child,
+#: which owns the report database the staff page and ``.staff getreport`` read.
+RELAY_PATH = "/api/internal/error-report"
+RELAY_TOKEN_ENV = "NIKO_RELAY_TOKEN"
+RELAY_TOKEN_HEADER = "X-Internal-Token"
+
+#: Resolved once and cached; a restarted bot child reports a new port.
+_relay_route = None
 
 
 #: Query, form, and JSON keys whose values must never reach the report
@@ -127,22 +145,101 @@ def _request_context() -> dict:
     return context
 
 
+def _relay_target():
+    """The bot child's loopback port and relay credential, or None without one.
+
+    Only supervised children receive ``NIKO_RELAY_TOKEN``, so a single-process
+    deployment, a dashboard run by hand and the test suite all keep the local
+    path they had before.
+    """
+    token = (os.environ.get(RELAY_TOKEN_ENV) or "").strip()
+    if not token:
+        return None
+    global _relay_route
+    try:
+        if _relay_route is None:
+            from web_bridge import BotRoute
+
+            _relay_route = BotRoute()
+        port = _relay_route.port()
+    except Exception:
+        return None
+    if not isinstance(port, int) or not 0 < port < 65536:
+        return None
+    return port, token
+
+
+def _relay_report(document: dict) -> str | None:
+    """Have the bot child save one report in its own database.
+
+    Returns None when there is no bot child to ask, or when it could not take
+    the report, so the caller can still store it locally instead of losing it.
+    """
+    target = _relay_target()
+    if target is None:
+        return None
+    port, token = target
+    try:
+        import requests
+
+        response = requests.post(
+            f"http://127.0.0.1:{port}{RELAY_PATH}",
+            json={"report": document},
+            headers={RELAY_TOKEN_HEADER: token},
+            timeout=8,
+        )
+        if response.status_code != 200:
+            logging.warning(
+                "WebErrors",
+                f"The bot child refused an error report ({response.status_code}); "
+                "storing it locally instead.",
+            )
+            return None
+        code = str((response.json() or {}).get("code") or "").strip()
+        return code or None
+    except Exception as error:
+        # A replaced bot child has a new port: drop the cache so the next report
+        # asks the supervisor instead of retrying a dead address.
+        try:
+            _relay_route.invalidate()
+        except Exception:
+            pass
+        logging.warning(
+            "WebErrors",
+            f"Could not hand the error report to the bot child "
+            f"({type(error).__name__}: {error}); storing it locally instead.",
+        )
+        return None
+
+
 def _persist(error: BaseException, context: dict, source: str, summary: str) -> str | None:
-    """Save a web report on the bot loop when it is available.
+    """Save a web report where the staff page will find it.
 
     The Flask request runs in a worker thread while the report database lives on
-    the bot's event loop.  If the bot is not running, the report is still worth
-    trying on a private loop rather than dropping it.
+    the bot's event loop, so a bot in this process is asked first.  The split
+    dashboard child has no bot and its own database would be invisible to staff,
+    so the report takes the relay hop to the bot child.  Only when neither is
+    available (development, tests) is a private loop used, which is still better
+    than dropping the report.
     """
     bot = runtime._discord_bot
-    coroutine = save_error_report(
-        error, context, bot, source=source, summary=summary
-    )
     loop = getattr(bot, "loop", None) if bot is not None else None
     if loop is not None and loop.is_running():
-        code, _ = runtime.run_on_bot_loop(coroutine, timeout=10)
-    else:
-        code, _ = asyncio.run(coroutine)
+        code, _ = runtime.run_on_bot_loop(
+            save_error_report(error, context, bot, source=source, summary=summary),
+            timeout=10,
+        )
+        return code
+
+    code = _relay_report(
+        build_error_report(error, source=source, context=context, summary=summary)
+    )
+    if code:
+        return code
+
+    code, _ = asyncio.run(
+        save_error_report(error, context, bot, source=source, summary=summary)
+    )
     return code
 
 

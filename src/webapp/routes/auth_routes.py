@@ -256,6 +256,13 @@ def auth_callback():
     except Exception:
         return _drop_legacy_session_cookie(redirect("/?error=user_fetch_failed"))
 
+    # Discord has authorised the visitor, but a blank SESSION_SECRET cannot sign
+    # the cookie that would keep them signed in. Writing the session here is
+    # what raised out of Flask before, turning a finished sign-in into a 500;
+    # the configuration screen says what the deployment has to set instead.
+    if not config.session_secret_configured():
+        return _server.session_configuration_response()
+
     session["user"]         = user
     session["access_token"] = access_token
     session["refresh_token"] = token_data.get("refresh_token")

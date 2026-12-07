@@ -249,7 +249,151 @@ export function ErrorReportIncidentControls({
   );
 }
 
+/** Sources that came from an HTTP request instead of a Discord invocation. */
+const WEB_SOURCES = new Set(["website", "api"]);
+
+function FieldList({ fields }: { fields: [string, unknown][] }) {
+  if (fields.length === 0) return null;
+  return (
+    <dl className="staff-report-field-list">
+      {fields.map(([label, value]) => (
+        <div className="staff-report-field" key={label}>
+          <dt>{humanise(label)}</dt>
+          <dd><ValueView value={value} /></dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/**
+ * A website or API report is the record of one HTTP request: the method and
+ * path, the route that answered, the visitor and their browser, and the request
+ * data. None of the bot report's command, event, guild or channel sections
+ * apply, so those are not rendered empty — this layout replaces them.
+ */
+function WebErrorReportDocument({ report }: { report: StaffErrorReport }) {
+  const document = report.report;
+  const exception = document.exception || { type: "", name: "Exception", message: "", traceback: "" };
+  const context = document.context || {};
+  const request = isRecord(context.request) ? context.request : {};
+  const apiError = isRecord(context.api_error) ? context.api_error : null;
+  const user = isRecord(context.user) ? context.user : null;
+  const traceback = exception.traceback || "";
+  const frameCount = (traceback.match(/^\s+File "/gm) || []).length;
+  const userError = document.classification === "user_error";
+  const method = typeof request.method === "string" ? request.method.toUpperCase() : "";
+  const path = typeof request.path === "string" ? request.path : "";
+
+  const routing: [string, unknown][] = [
+    ["Route", request.route],
+    ["Endpoint", request.endpoint],
+    ["Content type", request.content_type],
+  ].filter(([, value]) => hasValue(value)) as [string, unknown][];
+  const client: [string, unknown][] = [
+    ["Address", request.remote_addr],
+    ["Referrer", request.referer],
+    ["User agent", request.user_agent],
+  ].filter(([, value]) => hasValue(value)) as [string, unknown][];
+  const identityFields: [string, unknown][] = [
+    ["Name", user?.name || user?.username],
+    ["Username", user?.username],
+    ["ID", user?.id],
+  ].filter(([, value]) => hasValue(value)) as [string, unknown][];
+  const data: [string, unknown][] = [
+    ["Query", request.query],
+    ["Body", request.body],
+    ["Form fields", request.form_fields],
+    ["File fields", request.file_fields],
+  ].filter(([, value]) => hasValue(value)) as [string, unknown][];
+  const hasDetails = routing.length + client.length + identityFields.length + data.length > 0;
+
+  return (
+    <>
+      <section className="staff-report-hero">
+        <span className="panel-kicker">{document.source === "api" ? "API request" : "Website request"}</span>
+        <h4>{exception.name || "Unknown exception"}</h4>
+        <p>{exception.message || "No exception message was captured."}</p>
+        <code>{exception.type || "unknown type"}</code>
+      </section>
+
+      <div className="staff-report-requestline">
+        <strong>{method || "REQUEST"}</strong>
+        <code>{path || "unknown path"}</code>
+        <small>{formatDate(document.created_at || report.created_at)}</small>
+      </div>
+
+      <div className={`staff-report-classification${userError ? " is-user-error" : ""}`}>
+        <strong>{userError ? "User error" : "System error"}</strong>
+        <span>{userError ? "Internal support context only; it cannot become a public incident." : "Eligible for an owner-published incident and maintenance pause."}</span>
+      </div>
+
+      {hasDetails && (
+        <section className="staff-report-section">
+          <div className="staff-report-section-heading">
+            <div><span className="panel-kicker">HTTP</span><h3>Request details</h3></div>
+          </div>
+          <div className="staff-report-context">
+            {routing.length > 0 && (
+              <section className="staff-report-context-group"><h4>Route</h4><FieldList fields={routing} /></section>
+            )}
+            {client.length > 0 && (
+              <section className="staff-report-context-group"><h4>Client</h4><FieldList fields={client} /></section>
+            )}
+            {identityFields.length > 0 && (
+              <section className="staff-report-context-group"><h4>Signed-in user</h4><FieldList fields={identityFields} /></section>
+            )}
+            {data.length > 0 && (
+              <section className="staff-report-context-group"><h4>Request data</h4><FieldList fields={data} /></section>
+            )}
+          </div>
+        </section>
+      )}
+
+      {apiError && (
+        <section className="staff-report-section">
+          <div className="staff-report-section-heading">
+            <div><span className="panel-kicker">API failure</span><h3>{String(apiError.code || "Error response")}</h3></div>
+          </div>
+          <div className="staff-report-context">
+            <section className="staff-report-context-group"><h4>Details</h4><ValueView value={apiError.details ?? apiError} /></section>
+          </div>
+        </section>
+      )}
+
+      <details className="staff-report-disclosure" open>
+        <summary>
+          <span>Traceback</span>
+          <small>{frameCount ? `${frameCount} frame${frameCount === 1 ? "" : "s"}` : "No frames captured"}</small>
+        </summary>
+        <pre>{traceback || "No traceback was captured for this report."}</pre>
+      </details>
+
+      {document.raw && (
+        <details className="staff-report-disclosure">
+          <summary><span>Original text report</span><small>Before the JSON format</small></summary>
+          <pre>{document.raw}</pre>
+        </details>
+      )}
+
+      <div className="staff-report-document-actions">
+        <button
+          type="button"
+          className="button button-muted button-small"
+          onClick={() => navigator.clipboard?.writeText(JSON.stringify(document, null, 2))}
+        >
+          <Icon name="copy" />Copy JSON
+        </button>
+      </div>
+    </>
+  );
+}
+
 export function ErrorReportDocument({ report }: { report: StaffErrorReport }) {
+  if (WEB_SOURCES.has(String(report.report.source || "").toLowerCase())) {
+    return <WebErrorReportDocument report={report} />;
+  }
+
   const document = report.report;
   const exception = document.exception || { type: "", name: "Exception", message: "", traceback: "" };
   const contextEntries = Object.entries(document.context || {});

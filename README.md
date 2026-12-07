@@ -155,7 +155,7 @@ Copy `env.example` from the repository root to `src/.env` (the bot loads that pa
 |---|---|---|
 | `DISCORD_BOT_TOKEN` | Yes | Bot token from the Discord Developer Portal |
 | `DISCORD_CLIENT_SECRET` | For the dashboard | Enables Discord OAuth login |
-| `SESSION_SECRET` | Recommended | Keeps dashboard sessions stable across restarts |
+| `SESSION_SECRET` | For sign-in | Signs dashboard sessions; blank shows a configuration error after sign-in |
 | `DISCORD_CLIENT_ID` | Optional | Defaults to Niko's application ID |
 | `PUBLIC_URL` | Optional | Canonical public origin for OAuth and links |
 | `PORT` | Optional | Web port, defaults to `5000` |

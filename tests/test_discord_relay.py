@@ -226,6 +226,8 @@ def test_a_sign_in_completes_in_a_process_with_no_bot(monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
     monkeypatch.setenv("DISCORD_REDIRECT_URI", "https://nikobot.cc/auth/callback")
     monkeypatch.setattr(config, "DISCORD_CLIENT_SECRET", "test-secret")
+    # A sign-in that keeps its session needs a key to sign the cookie with.
+    monkeypatch.setattr(config, "SESSION_SECRET", "test-secret")
     monkeypatch.setattr(runtime, "_discord_bot", None)
 
     seen = []

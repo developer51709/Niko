@@ -39,6 +39,56 @@ def _when(value) -> str:
         return _inline(value, 120) if value else "unknown"
 
 
+#: Sources that came from an HTTP request instead of a Discord invocation. A
+#: website or API report is read for its request, its client and the route that
+#: failed; the command, guild and channel lines of a bot report would all be
+#: empty, so it gets its own card.
+_WEB_REPORT_SOURCES = {"website", "api"}
+
+
+def _query_line(query) -> str | None:
+    """One readable line of query parameters, already redacted upstream."""
+    if not isinstance(query, dict) or not query:
+        return None
+    pairs = []
+    for key, value in list(query.items())[:5]:
+        shown = value[0] if isinstance(value, list) and value else value
+        pairs.append(f"{_inline(key, 40)}={_inline(shown, 80)}")
+    return _inline(", ".join(pairs), 500)
+
+
+def _web_report_highlights(context: dict) -> list[str]:
+    """The request details of a website or API report, in reading order."""
+    highlights: list[str] = []
+    request_info = context.get("request")
+    if isinstance(request_info, dict):
+        method = _inline(request_info.get("method") or "GET", 12).upper()
+        path = _inline(request_info.get("path") or "/", 400)
+        highlights.append(f"**Request** · `{method} {path}`")
+        for label, key, limit in (
+            ("Route", "route", 300),
+            ("Endpoint", "endpoint", 200),
+            ("Referrer", "referer", 300),
+        ):
+            value = request_info.get(key)
+            if value:
+                highlights.append(f"**{label}** · `{_inline(value, limit)}`")
+        query = _query_line(request_info.get("query"))
+        if query:
+            highlights.append(f"**Query** · `{query}`")
+        if request_info.get("user_agent"):
+            highlights.append(f"**Client** · {_inline(request_info.get('user_agent'), 200)}")
+        if request_info.get("remote_addr"):
+            highlights.append(f"**Address** · `{_inline(request_info.get('remote_addr'), 60)}`")
+    api_error = context.get("api_error")
+    if isinstance(api_error, dict) and api_error.get("code"):
+        highlights.append(f"**API error** · `{_inline(api_error.get('code'), 120)}`")
+    user = _identity(context.get("user"))
+    if user:
+        highlights.append(f"**User** · {user}")
+    return highlights
+
+
 def _identity(value) -> str | None:
     """Render both new structured identities and old ``Name (ID 1)`` strings."""
     if not value:
@@ -168,7 +218,13 @@ class SupportCommands:
         context = report.get("context") or {}
         name = _inline(exception.get("name") or exception.get("type") or "Exception", 160)
         message = _inline(exception.get("message") or report.get("summary"), 900)
-        source = report_source_label(report.get("source"))
+        source_key = str(report.get("source") or "unknown").strip().lower()
+        source = report_source_label(source_key)
+
+        if source_key in _WEB_REPORT_SOURCES:
+            return await self._send_web_report(
+                ctx, normalized, source_key, source, name, message, context, report
+            )
 
         highlights = []
         command = context.get("command")
@@ -215,5 +271,32 @@ class SupportCommands:
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(content=body),
             accent_colour=discord.Color.red(),
+        ))
+        await ctx.send(view=view, allowed_mentions=discord.AllowedMentions.none())
+
+    async def _send_web_report(
+        self, ctx: commands.Context, code: str, source_key: str, source: str,
+        name: str, message: str, context: dict, report: dict,
+    ):
+        """The short version of a website or API report, without bot sections."""
+        label = "Website" if source_key == "website" else "API"
+        header = (
+            f"### {get_emoji('warning') or '⚠️'} {label} error report `{code}`\n"
+            f"**{name}** · {message}\n"
+            f"-# {source} · {_when(report.get('created_at'))}"
+        )
+        highlights = _web_report_highlights(context)
+        body = "\n".join(highlights) if highlights else "No request details were captured."
+        body += (
+            "\n\n-# Full request data and traceback are on the staff "
+            "dashboard → Diagnostics."
+        )
+
+        view = discord.ui.LayoutView(timeout=None)
+        view.add_item(discord.ui.Container(
+            discord.ui.TextDisplay(content=header),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(content=body),
+            accent_colour=discord.Color.blurple(),
         ))
         await ctx.send(view=view, allowed_mentions=discord.AllowedMentions.none())

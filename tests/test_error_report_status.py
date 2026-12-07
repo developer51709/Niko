@@ -307,6 +307,138 @@ def test_getreport_prints_the_overview_in_the_current_channel():
     assert "ctx.send(view=view" in command
 
 
+def test_website_and_api_reports_are_stored_in_the_staff_report_collection(reports):
+    """The dashboard child's report is saved where the staff page reads."""
+    document = {
+        "version": error_reports.REPORT_VERSION,
+        "code": "pending",
+        "created_at": "2026-01-02T03:04:05+00:00",
+        "source": "api",
+        "classification": "system",
+        "summary": "GET /api/boom · RuntimeError: api exploded",
+        "exception": {
+            "type": "builtins.RuntimeError",
+            "name": "RuntimeError",
+            "message": "api exploded",
+            "traceback": "Traceback (most recent call last):\n  ...",
+        },
+        "context": {
+            "request": {"method": "GET", "path": "/api/boom", "endpoint": "api_boom"},
+            "user": {"id": "42", "name": "Tester"},
+        },
+        "environment": {"python": "3.12"},
+    }
+
+    code, saved = asyncio.run(error_reports.save_error_report_document(document))
+
+    assert saved["source"] == "api"
+    assert saved["context"]["request"]["path"] == "/api/boom"
+    listed = asyncio.run(error_reports.list_error_reports())
+    # The relayed report is listed first, next to the legacy row.
+    assert [item["code"] for item in listed] == [code, "ABC123"]
+    assert listed[0]["source"] == "api"
+
+
+def test_a_relayed_report_is_revalidated_before_it_is_stored(reports):
+    """The receiving side must not trust a document that crossed a process."""
+    saved = asyncio.run(error_reports.save_error_report_document({
+        "source": "not a real source",
+        "exception": "not a dict",
+        "context": "not a dict",
+    }))
+
+    assert saved is not None
+    code, document = saved
+    assert document["source"] == "not a real source"
+    assert document["classification"] == "system"
+    assert document["exception"]["name"] == "Exception"
+    assert document["context"] == {}
+    assert asyncio.run(error_reports.get_error_report(code))["code"] == code
+    assert asyncio.run(error_reports.save_error_report_document(None)) is None
+
+
+def test_the_dashboard_child_relays_a_report_instead_of_storing_it_locally(monkeypatch):
+    """A process without the bot has no pool: the report goes to the bot child."""
+    captured = {}
+
+    def fake_relay(document):
+        captured.update(document)
+        return "WEB123"
+
+    monkeypatch.setattr(error_reporting.runtime, "_discord_bot", None)
+    monkeypatch.setattr(error_reporting, "_relay_report", fake_relay)
+
+    code = error_reporting._persist(
+        RuntimeError("website exploded"),
+        {"request": {"method": "GET", "path": "/boom"}},
+        "website",
+        "GET /boom · RuntimeError: website exploded",
+    )
+
+    assert code == "WEB123"
+    assert captured["source"] == "website"
+    assert captured["summary"].startswith("GET /boom")
+    assert captured["exception"]["name"] == "RuntimeError"
+    assert "RuntimeError: website exploded" in captured["exception"]["traceback"]
+    assert captured["context"]["request"]["path"] == "/boom"
+
+
+def test_the_bot_child_accepts_a_relayed_report_only_with_the_relay_credential(
+    web, reports, monkeypatch,
+):
+    from webapp.routes import internal_routes
+
+    monkeypatch.setattr(error_reporting.runtime, "_discord_bot", object())
+    monkeypatch.setattr(internal_routes.runtime, "_discord_bot", object())
+    monkeypatch.setattr(
+        internal_routes, "run_on_bot_loop",
+        lambda awaitable, timeout=10: asyncio.run(awaitable),
+    )
+    client = web("support")
+    body = {
+        "report": {
+            "source": "website",
+            "summary": "GET /boom · RuntimeError: boom",
+            "exception": {"name": "RuntimeError", "message": "boom"},
+            "context": {"request": {"method": "GET", "path": "/boom"}},
+        }
+    }
+
+    unauthorized = client.post("/api/internal/error-report", json=body)
+    assert unauthorized.status_code == 403
+
+    monkeypatch.setenv("NIKO_RELAY_TOKEN", "relay-secret")
+    accepted = client.post(
+        "/api/internal/error-report",
+        json=body,
+        headers={"X-Internal-Token": "relay-secret"},
+    )
+
+    assert accepted.status_code == 200
+    code = accepted.get_json()["code"]
+    stored = asyncio.run(error_reports.get_error_report(code))
+    assert stored["source"] == "website"
+    assert stored["context"]["request"]["path"] == "/boom"
+
+
+def test_getreport_and_the_dashboard_give_web_reports_their_own_layout():
+    support = (ROOT / "src" / "cogs" / "staff" / "commands" / "support.py").read_text(encoding="utf-8")
+    panel = (ROOT / "web" / "src" / "components" / "staff" / "ErrorReportsPanel.tsx").read_text(encoding="utf-8")
+    styles = (ROOT / "web" / "src" / "styles.css").read_text(encoding="utf-8")
+
+    # Both surfaces branch on the source instead of rendering the bot sections
+    # (command, event, guild, channel) empty for a website or API failure.
+    assert '_WEB_REPORT_SOURCES = {"website", "api"}' in support
+    assert "_send_web_report" in support
+    assert '"Website" if source_key == "website" else "API"' in support
+    assert '**API error**' in support
+    assert 'const WEB_SOURCES = new Set(["website", "api"])' in panel
+    assert "function WebErrorReportDocument" in panel
+    assert 'WEB_SOURCES.has(String(report.report.source' in panel
+    assert "staff-report-requestline" in panel
+    assert ".staff-report-requestline" in styles
+
+
 def test_request_redaction_strips_credentials_at_every_level():
     redacted = error_reporting._redact_value({
         "password": "hunter2",
