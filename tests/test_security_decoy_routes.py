@@ -30,9 +30,17 @@ def test_every_watched_path_answers_a_plain_404():
     for path in honeypot.paths():
         response = client.get(path)
         assert response.status_code == 404, path
-        assert response.get_data() == b"Not Found\n", path
-        assert response.mimetype == "text/plain", path
-        assert response.headers["Cache-Control"] == "no-store", path
+        if path.startswith(("/api/", "/v1/")):
+            # The API's own shape, so the watched paths are not the only API
+            # misses answering something else.
+            assert response.mimetype == "application/json", path
+            assert response.get_json()["code"] == "NOT_FOUND", path
+        else:
+            assert response.get_data() == b"Not Found\n", path
+            assert response.mimetype == "text/plain", path
+        # The ``/api/`` decoys also pass the app-wide API cache hook, which
+        # appends ``max-age=0`` to the same no-store header.
+        assert response.headers["Cache-Control"].startswith("no-store"), path
         assert response.headers["X-Robots-Tag"] == "noindex, nofollow", path
 
 
@@ -41,8 +49,8 @@ def test_the_honeypot_serves_no_decoy_files():
     client = app.test_client()
     for path in honeypot.paths():
         response = client.get(path)
-        assert response.content_type.startswith("text/plain"), path
-        assert len(response.get_data()) < 32, path
+        assert response.content_type.startswith(("text/plain", "application/json")), path
+        assert len(response.get_data()) < 256, path
     assert not hasattr(honeypot, "body_for")
 
 
@@ -50,7 +58,127 @@ def test_no_path_shadows_a_real_route_or_a_shipped_file():
     rules = {rule.rule: rule.endpoint for rule in app.url_map.iter_rules()}
     for path in honeypot.paths():
         assert rules[path].startswith("decoy_probe_"), path
-    assert decoys.DECOY_COUNT == len(honeypot.paths())
+    for prefix in honeypot.prefixes():
+        assert rules[f"{prefix}<path:name>"].startswith("decoy_probe_"), prefix
+    assert decoys.DECOY_COUNT == len(honeypot.paths()) + len(honeypot.prefixes())
+
+
+#: Every path the December 2026 crawler asked for, with the query string it
+#: carried removed (Flask routes on the path alone).  This is the list the
+#: honeypot was expanded from, kept here so the next crawl can be compared with
+#: what is already watched instead of rediscovering it in production logs.
+CRAWLER_LOG_PATHS = (
+    "/.aws/config",
+    "/.aws/credentials",
+    "/.boto",
+    "/.config/gcloud/credentials.db",
+    "/.drone.yml",
+    "/.github/workflows/main.yml",
+    "/.kube/config",
+    "/.s3cfg",
+    "/.woodpecker.yml",
+    "/_api/v2/database",
+    "/_cat/health",
+    "/_cat/indices",
+    "/_cluster/health",
+    "/_debugbar/open",
+    "/_nodes",
+    "/_redis",
+    "/_search",
+    "/admin/nova",
+    "/api/actuator",
+    "/api/actuator/env",
+    "/api/docker/config",
+    "/api/download",
+    "/api/download/file",
+    "/api/gql",
+    "/api/graphql",
+    "/api/json",
+    "/api/mongo",
+    "/api/openapi.json",
+    "/api/phpinfo.php",
+    "/api/redis",
+    "/api/swagger-ui.html",
+    "/api/swagger.json",
+    "/api/v1/.env",
+    "/api/v1/download",
+    "/api/v1/openapi.json",
+    "/aws/credentials",
+    "/azureprofile.json",
+    "/buildspec.yml",
+    "/computer/(master)/script",
+    "/computeMetadata/v1/",
+    "/config/aws.json",
+    "/config/kubeconfig",
+    "/credentials/store/system/domain/_/",
+    "/elasticsearch/_cluster/health",
+    "/es/_cluster/health",
+    "/firebase-adminsdk.json",
+    "/gcloud/credentials.json",
+    "/google-services.json",
+    "/horizon",
+    "/horizon/dashboard",
+    "/jenkins",
+    "/jenkins/api/json",
+    "/jenkins/login",
+    "/jenkins/script",
+    "/kubeconfig",
+    "/latest/meta-data/",
+    "/latest/meta-data/iam/security-credentials/",
+    "/livewire/livewire.js.map",
+    "/log-viewer",
+    "/log-viewer/logs",
+    "/manage",
+    "/metadata/instance",
+    "/mongo",
+    "/mongodb",
+    "/nova",
+    "/pulse",
+    "/redis",
+    "/redis/info",
+    "/redis/keys",
+    "/script",
+    "/service-account.json",
+    "/storage/logs/laravel.log",
+    "/telescope",
+    "/telescope/requests",
+    "/vendor/laravel/telescope",
+    "/view/all/newJob",
+    "/wp-admin/admin-ajax.php",
+    "/wp-content/plugins/backup-backup/includes/backup-heart.php",
+    "/wp-content/plugins/blueimp-jquery-file-upload/server/php/index.php",
+    "/wp-content/plugins/contact-form-7-db/img/upload.php",
+    "/wp-content/plugins/formcraft/file-upload/server/content/upload.php",
+    "/wp-json/bricks/v1/render_element",
+)
+
+
+def test_every_path_from_the_crawler_log_is_watched():
+    for path in CRAWLER_LOG_PATHS:
+        assert honeypot.matches(path), path
+
+
+def test_a_guessed_file_in_a_wordpress_tree_is_a_probe():
+    """The crawler's ``pentest_proof_...php`` name changes every run."""
+    client = app.test_client()
+    headers = {"X-Forwarded-For": "203.0.113.90"}
+    for path in (
+        "/wp-content/uploads/pentest_proof_a5b3da.php",
+        "/wp-content/uploads/kaswara/fonts/pentest_proof_a5b3da.php",
+        "/wp-content/plugins/formcraft/file-upload/server/content/files/pentest_proof_a5b3da.php",
+        "/wp-includes/wlwmanifest.xml",
+        "/wp-json/wp/v2/users",
+    ):
+        assert honeypot.matches(path), path
+        response = client.get(path, headers=headers)
+        assert response.status_code == 404, path
+        assert response.get_data() == b"Not Found\n", path
+        assert response.mimetype == "text/plain", path
+
+    # Each guess is counted for the address, which is what the autoban reads.
+    snapshot = security.snapshot()
+    assert snapshot["totals"]["hits"] == 5
+    assert snapshot["hits"][0]["ip"] == "203.0.113.90"
 
 
 def test_a_probe_is_recorded_under_its_address():

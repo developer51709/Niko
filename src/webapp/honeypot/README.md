@@ -1,10 +1,15 @@
 # Honeypot probe paths
 
 Niko's deployment serves no secret-bearing files. This package holds the list of
-paths credential crawlers ask for (`/.env` and its many variants,
+paths credential crawlers ask for — `/.env` and its many variants,
 `/.aws/credentials`, `dump.sql`, PHP and YAML application configuration, agent
-files such as `.mcp.json` and `CLAUDE.md`, and about 170 more), and nothing else:
-there are no fake credentials to publish anymore.
+files such as `.mcp.json` and `CLAUDE.md`, cloud metadata and credential files,
+CI definitions, datastore and admin consoles, Laravel debug panels and
+WordPress upload handlers, 250 exact paths in all — and nothing else: there are
+no fake credentials to publish anymore. Four WordPress trees (`/wp-admin/`,
+`/wp-content/`, `/wp-includes/`, `/wp-json/`) are registered as families, because
+a crawler uploads a proof file and asks for it back under a guessed directory
+with a name that changes every run.
 
 A request to one of these paths is recorded, then answered with a plain `404`.
 
@@ -52,7 +57,7 @@ GitHub advisory page and the support server.
 
 | File | Purpose |
 | --- | --- |
-| [`__init__.py`](__init__.py) | The watched path list (`PATHS` / `paths()`). |
+| [`__init__.py`](__init__.py) | The watched probes: exact paths (`PATHS` / `paths()`) and families (`PREFIXES` / `prefixes()`). |
 | [`easter_eggs.py`](easter_eggs.py) | The terminal animations served from a few guessed host labels. |
 | [`nyancat.py`](nyancat.py) | Port of klange/nyancat's terminal renderer: palette, crop and counter. |
 | [`nyancat_frames.py`](nyancat_frames.py) | The vendored 12 × 64 × 64 Nyan Cat frames. |
@@ -65,6 +70,9 @@ Routes are registered in
 
 - only paths the deployment genuinely does not serve are registered, so a real
   route or a file in the built site always wins;
+- each watched family becomes one `<path:name>` rule under its prefix, so a
+  guessed filename in a WordPress tree is recognised without the list carrying
+  every name a scanner can invent;
 - responses carry `Cache-Control: no-store` and `X-Robots-Tag: noindex,
   nofollow`;
 - the hit history lives in MongoDB (or the local JSON fallback), aggregated per
@@ -129,11 +137,15 @@ curl -H 'X-Forwarded-Host: cache.nikobot.cc' http://localhost:5173/
 PYTHONPATH=src python -c "from webapp.honeypot import paths; print('\n'.join(paths()))"
 ```
 
-To add a path, append it to `PATHS` in [`__init__.py`](__init__.py) and run:
+To add a path, append it to `PATHS` in [`__init__.py`](__init__.py); a whole
+tree the site never serves goes in `PREFIXES` instead. Then run:
 
 ```bash
 pytest tests/test_security_decoy_routes.py tests/test_honeypot_security.py
 ```
+
+The tests carry the crawler log the list was last expanded from, so the next
+crawl can be compared against what is already watched before anything is added.
 
 ## Owner page and bans
 
@@ -155,6 +167,7 @@ the database on every page view.
 
 - It does not serve decoy files, fake credentials, or anything else from a
   watched path: every one is a plain 404.
-- It does not cover paths outside the list. A scanner inventing a new filename
-  still gets the SPA's 404 (and one access-log line).
+- It does not cover paths outside the list and the WordPress families. A
+  scanner inventing a new filename elsewhere still gets the SPA's 404 (and one
+  access-log line).
 - It never serves, reads or derives from a real secret.

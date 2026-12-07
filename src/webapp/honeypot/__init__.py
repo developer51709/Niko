@@ -7,6 +7,11 @@ recorded by ``webapp.routes.security_decoy_routes`` and answered with a plain
 the hit for the owner page, and let the autoban guard count it. The scanner gets
 nothing back, so a decoy can never be mistaken for a leaked secret.
 
+Two kinds of probe are watched. ``PATHS`` is the exact list, gathered from
+crawler logs. ``PREFIXES`` are the trees where a crawler keeps guessing file
+names — WordPress admin, content, includes and REST — so one rule recognises a
+whole family instead of the list carrying every name a scanner can invent.
+
 Nothing here reads the environment or the application's configuration.
 """
 
@@ -190,9 +195,115 @@ PATHS = (
     "/wrangler.toml",
     "/www.zip",
     "/xmlrpc.php",
+    # ── Crawler log (December 2026) ───────────────────────────────────────────
+    # Cloud metadata and credential files, CI definitions, datastore and admin
+    # consoles, Laravel debug panels, and WordPress upload handlers. Kept in one
+    # block so the next crawl can be compared against what is already watched
+    # instead of growing by hand at the end of the list above.
+    "/_api/v2/database",
+    "/_cat/health",
+    "/_cat/indices",
+    "/_cluster/health",
+    "/_debugbar/open",
+    "/_nodes",
+    "/_redis",
+    "/_search",
+    "/.boto",
+    "/.config/gcloud/credentials.db",
+    "/.drone.yml",
+    "/.s3cfg",
+    "/.woodpecker.yml",
+    "/admin/nova",
+    "/api/actuator",
+    "/api/actuator/env",
+    "/api/docker/config",
+    "/api/download",
+    "/api/download/file",
+    "/api/gql",
+    "/api/graphql",
+    "/api/json",
+    "/api/mongo",
+    "/api/openapi.json",
+    "/api/phpinfo.php",
+    "/api/redis",
+    "/api/swagger-ui.html",
+    "/api/swagger.json",
+    "/api/v1/.env",
+    "/api/v1/download",
+    "/api/v1/openapi.json",
+    "/aws/credentials",
+    "/azureprofile.json",
+    "/buildspec.yml",
+    "/computer/(master)/script",
+    "/computeMetadata/v1/",
+    "/config/aws.json",
+    "/config/kubeconfig",
+    "/credentials/store/system/domain/_/",
+    "/elasticsearch/_cluster/health",
+    "/es/_cluster/health",
+    "/firebase-adminsdk.json",
+    "/gcloud/credentials.json",
+    "/google-services.json",
+    "/horizon",
+    "/horizon/dashboard",
+    "/jenkins",
+    "/jenkins/api/json",
+    "/jenkins/login",
+    "/jenkins/script",
+    "/kubeconfig",
+    "/latest/meta-data/",
+    "/latest/meta-data/iam/security-credentials/",
+    "/livewire/livewire.js.map",
+    "/log-viewer",
+    "/log-viewer/logs",
+    "/manage",
+    "/metadata/instance",
+    "/mongo",
+    "/mongodb",
+    "/nova",
+    "/pulse",
+    "/redis",
+    "/redis/info",
+    "/redis/keys",
+    "/script",
+    "/telescope",
+    "/telescope/requests",
+    "/vendor/laravel/telescope",
+    "/view/all/newJob",
+    "/wp-admin/admin-ajax.php",
+    "/wp-content/plugins/backup-backup/includes/backup-heart.php",
+    "/wp-content/plugins/blueimp-jquery-file-upload/server/php/index.php",
+    "/wp-content/plugins/contact-form-7-db/img/upload.php",
+    "/wp-content/plugins/formcraft/file-upload/server/content/upload.php",
+    "/wp-json/bricks/v1/render_element",
+)
+
+#: Trees a WordPress crawler walks without a fixed file name: it uploads a proof
+#: file, then asks for it back under a directory it guessed, and the name changes
+#: every run.  The deployment runs no WordPress, so every request under them is a
+#: probe.  ``webapp.routes.security_decoy_routes`` turns each prefix into one
+#: ``<path:name>`` rule rather than a list of every guessed file name.
+PREFIXES = (
+    "/wp-admin/",
+    "/wp-content/",
+    "/wp-includes/",
+    "/wp-json/",
 )
 
 
 def paths() -> tuple[str, ...]:
-    """Every path the honeypot watches, in a stable order."""
+    """Every exact path the honeypot watches, in a stable order."""
     return PATHS
+
+
+def prefixes() -> tuple[str, ...]:
+    """Every probe family the honeypot watches, as a path prefix."""
+    return PREFIXES
+
+
+def matches(path: str) -> bool:
+    """Whether a request path is a watched probe or sits in a probe family."""
+    location = str(path or "")
+    return location in PATHS or any(
+        location.startswith(prefix) for prefix in PREFIXES
+    )

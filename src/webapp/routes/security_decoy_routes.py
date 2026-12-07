@@ -9,7 +9,10 @@ log, and the autoban guard counts it when it is armed.
 
 Only paths the deployment genuinely does not serve are registered. A real route
 or a file in the built site always wins, because registration skips anything
-the Flask app already answers.
+the Flask app already answers. The WordPress trees are registered whole: a
+crawler uploads a proof file and asks for it back under a guessed upload
+directory with a random name, so one ``<path:name>`` rule per tree recognises
+the family the exact list cannot.
 
 Several hosts under the public domain (``db``, ``read``, ``cache``, ``vault``
 and ``queue``) play a short terminal animation instead of the subdomain 404 (see
@@ -32,6 +35,7 @@ from utils.verification.ip_intel import client_ip
 from .. import honeypot
 from .. import security
 from .. import server as _server
+from ..api_errors import error_response
 from ..config import public_domain
 from ..honeypot import easter_eggs
 from ..runtime import request_host
@@ -117,18 +121,30 @@ def _remember_probe(path: str) -> None:
         )
 
 
-#: The only thing a probe is ever sent. No decoy file is published, so one
-#: cannot be mistaken for a real credential.
+#: The only thing a website probe is ever sent. No decoy file is published, so
+#: one cannot be mistaken for a real credential. API paths answer the API's own
+#: JSON 404 instead, which is the same shape every other API miss has.
 _NOT_FOUND = "Not Found\n"
 
 
-def _decoy_response() -> Response:
+def _decoy_response(**_path: str) -> Response:
     """Record the probe, then answer a plain 404.
 
     The hit is written before the response, so the owner page and the autoban
-    guard see the scanner even though it learns nothing from the request.
+    guard see the scanner even though it learns nothing from the request.  A
+    probe-family rule hands its ``<path:name>`` to the view, which is why the
+    extras are accepted and ignored: the whole path is read from the request.
     """
     _remember_probe(request.path)
+    if request.path.startswith(("/api/", "/v1/")):
+        # Every other miss on an API path is the API's JSON 404. Replying in
+        # text/plain here would leave the watched paths as the only ones with a
+        # different shape, which hands a scanner this list.
+        response = error_response(
+            "NOT_FOUND", "The requested API endpoint does not exist.", 404
+        )
+        response.headers["X-Robots-Tag"] = "noindex, nofollow"
+        return response
     return Response(
         _NOT_FOUND,
         status=404,
@@ -278,16 +294,19 @@ if _keep_egg_stream_live not in _after_hooks:
 
 
 def _register_decoys() -> int:
-    """Register every decoy path the app does not already answer."""
+    """Register every decoy path and probe family the app does not answer."""
     registered = 0
     existing = {rule.rule for rule in _server.app.url_map.iter_rules()}
-    for index, path in enumerate(honeypot.paths()):
+    watched = [(path, False) for path in honeypot.paths()]
+    watched += [
+        (f"{prefix}<path:name>", True) for prefix in honeypot.prefixes()
+    ]
+    for index, (path, family) in enumerate(watched):
         if path in existing:
             continue
-        shipped = os.path.isfile(
+        if not family and os.path.isfile(
             os.path.join(_server.app.static_folder or "", path.lstrip("/"))
-        )
-        if shipped:
+        ):
             continue
         _server.app.add_url_rule(
             path,
