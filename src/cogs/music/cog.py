@@ -1320,11 +1320,38 @@ class MusicSystem(commands.Cog):
         member = guild.get_member(int(user_id))
         if member is None:
             return None, None, {"ok": False, "error": "not_a_member"}
+        expected = self._activity_voice_channel(guild, channel_id)
         voice_state = getattr(member, "voice", None)
         member_channel = getattr(voice_state, "channel", None) if voice_state else None
-        if channel_id and member_channel is not None and member_channel.id != int(channel_id):
+        if expected and member_channel is not None and member_channel.id != expected:
             return None, None, {"ok": False, "error": "not_in_channel"}
         return guild, member, None
+
+    def _activity_voice_channel(self, guild, channel_id) -> int | None:
+        """The voice channel a panel belongs to, or ``None`` when it names none.
+
+        The Activity is launched from the now-playing panel, which lives in a
+        text channel, so the ``channel_id`` it reports is that text channel and
+        no member is ever "in" it. Comparing it with the member's voice channel
+        refused every launch and left the panel on its loading screen. When the
+        reported channel is not a voice channel, the room to compare is the one
+        the bot is playing in.
+        """
+        if not channel_id:
+            return None
+        try:
+            wanted = int(channel_id)
+        except (TypeError, ValueError):
+            return None
+        lookup = getattr(guild, "get_channel", None)
+        if lookup is None:
+            return wanted
+        channel = lookup(wanted)
+        voice_kinds = (discord.ChannelType.voice, discord.ChannelType.stage_voice)
+        if getattr(channel, "type", None) in voice_kinds:
+            return wanted
+        player = self._player_for_guild(guild)
+        return getattr(getattr(player, "channel", None), "id", None)
 
     async def activity_artwork(self, guild_id, user_id, channel_id=None) -> dict:
         """The current track's artwork bytes, for the Activity's image proxy."""

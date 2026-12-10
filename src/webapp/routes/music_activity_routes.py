@@ -78,8 +78,9 @@ def _snapshot(guild_id: int, user_id: int, channel_id: int | None) -> dict:
         # The panel shows this text, and the log is the only place the reason is
         # kept when a member reports that the player never opened.
         log.info(
-            "MusicActivity",
-            f"State refused for guild {guild_id}: {snapshot.get('error')}",
+            "MusicActivity: state refused for guild %s: %s",
+            guild_id,
+            snapshot.get("error"),
         )
     track = snapshot.get("track")
     if snapshot.get("ok") and isinstance(track, dict) and track.get("artwork"):
@@ -174,7 +175,11 @@ def activity_token():
             timeout=10,
         )
     except Exception as exc:
-        log.warning("MusicActivity", f"Token exchange failed: {type(exc).__name__}: {exc}")
+        log.warning(
+            "MusicActivity: token exchange failed: %s: %s",
+            type(exc).__name__,
+            exc,
+        )
         return jsonify({"error": "Discord could not be reached."}), 502
     if not token_response.ok:
         return jsonify({"error": "Discord rejected the Activity sign-in."}), 401

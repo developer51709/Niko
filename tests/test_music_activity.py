@@ -9,6 +9,8 @@ import asyncio
 import sys
 import time
 import unittest
+
+import discord
 from collections import deque
 from pathlib import Path
 from types import SimpleNamespace
@@ -494,6 +496,23 @@ class ActivityControlTests(unittest.IsolatedAsyncioTestCase):
             )
 
         self.assertEqual(result["error"], "playlist_editor_only")
+
+    async def test_a_panel_opened_from_a_text_channel_still_loads(self):
+        """The panel's button lives in a text channel; members are never in it."""
+        cog, _ = self._cog(is_dj=True)
+        guild = cog.bot.get_guild(GUILD_ID)
+        text = SimpleNamespace(id=CHANNEL_ID + 5, type=discord.ChannelType.text)
+        guild.get_channel = lambda channel_id: text if channel_id == text.id else None
+        member = SimpleNamespace(
+            id=USER_ID,
+            voice=SimpleNamespace(channel=SimpleNamespace(id=CHANNEL_ID)),
+        )
+        guild.get_member = lambda _id: member
+
+        snapshot = await cog.activity_snapshot(GUILD_ID, USER_ID, text.id)
+
+        self.assertTrue(snapshot["ok"])
+        self.assertEqual(snapshot["user"]["id"], str(USER_ID))
 
     async def test_a_member_outside_the_activity_channel_is_refused(self):
         cog, _ = self._cog(is_dj=True)
