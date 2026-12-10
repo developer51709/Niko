@@ -32,7 +32,7 @@ from utils.music import (
     _SpotifyClient,
     _find_responsive_nodes,
     _fmt_dur,
-    _lastfm_similar,
+    _lastfm_similar_status,
     _node_catalog,
     _node_identifier,
     _normalize_spotify_reference,
@@ -666,6 +666,13 @@ class MusicSystem(commands.Cog):
         self._lastfm_key: str | None = os.environ.get("LASTFM_API_KEY")
         if self._lastfm_key:
             log.debug("Music", "Last.fm autoplay enabled.")
+        # Last.fm's 1 December 2026 paywall answers error 33 for every read.
+        # Once that is known, autoplay says why instead of sitting silent, and
+        # the flag clears by itself if the key ever gets a Pro subscription.
+        self._lastfm_paywalled = False
+        # Guilds already told about the paywall, so a refill per track cannot
+        # turn the explanation into a wall of the same message.
+        self._paywall_notified: set[int] = set()
 
         # Scrobbling writes to the member's linked account, so it needs both the
         # API key and the shared secret (to sign the write). Opt-in is stored in
@@ -740,6 +747,10 @@ class MusicSystem(commands.Cog):
                 "autoplay":    False,
                 "history":     deque(maxlen=HISTORY_LEN),
                 "np_message":  None,
+                # Text channel to explain a failed autoplay refill in. The
+                # panel message wins when it exists; this covers a channel
+                # whose panel has been deleted.
+                "autoplay_channel": None,
                 "last_track":  None,
                 # Track selected for playback. This remains available while
                 # Wavelink is processing a node handoff or event update.
@@ -792,6 +803,56 @@ class MusicSystem(commands.Cog):
             if getattr(player, "current", None):
                 return player.current
         return fallback
+
+    def _remember_autoplay_channel(self, guild_id: int, channel) -> None:
+        """Keep the channel whose members asked for autoplay."""
+        if channel is not None:
+            self._state(guild_id)["autoplay_channel"] = channel
+
+    def autoplay_paywall_notice(self, source=None) -> str | None:
+        """The ``/fm`` paywall notice, when Last.fm has refused with error 33.
+
+        Returns ``None`` until a call has actually been refused, so autoplay
+        never claims a paywall on a key that works.
+        """
+        if not getattr(self, "_lastfm_paywalled", False):
+            return None
+        from cogs.lastfm.cog import paywall_notice
+
+        return paywall_notice(source)
+
+    async def _note_lastfm_status(self, guild_id: int, status: str) -> None:
+        """Track the paywall and explain it once per guild.
+
+        ``status`` comes from :func:`utils.music.autoplay.lastfm_similar_status`:
+        ``"paywall"`` is error 33, ``""`` is an answer that also proves the
+        subscription is active again.
+        """
+        if status == "paywall":
+            self._lastfm_paywalled = True
+            await self._announce_autoplay_paywall(guild_id)
+        elif status == "":
+            self._lastfm_paywalled = False
+
+    async def _announce_autoplay_paywall(self, guild_id: int) -> None:
+        """Post the ``/fm`` paywall notice once in the channel that enabled it."""
+        if guild_id in self._paywall_notified:
+            return
+        state = self._state(guild_id)
+        channel = getattr(state.get("np_message"), "channel", None) or state.get(
+            "autoplay_channel"
+        )
+        if channel is None:
+            return
+        guild = self.bot.get_guild(guild_id) if getattr(self, "bot", None) else None
+        from cogs.lastfm.cog import paywall_notice
+
+        try:
+            await channel.send(paywall_notice(guild))
+        except Exception as exc:  # a notice must never break playback
+            log.debug("Music", f"Autoplay paywall notice failed: {exc}")
+            return
+        self._paywall_notified.add(guild_id)
 
     def _schedule_ghost_refill(
         self,
@@ -874,7 +935,10 @@ class MusicSystem(commands.Cog):
             played.add(((item.author or "").lower(), (item.title or "").lower()))
         played.add((artist_raw.lower(), title_raw.lower()))
 
-        similars = await _lastfm_similar(self._lastfm_key, artist_raw, title_raw)
+        similars, status = await _lastfm_similar_status(
+            self._lastfm_key, artist_raw, title_raw
+        )
+        await self._note_lastfm_status(guild_id, status)
         found: list = []
         for similar_artist, similar_title in similars:
             if (similar_artist.lower(), similar_title.lower()) in played:
@@ -1499,8 +1563,11 @@ class MusicSystem(commands.Cog):
                 state["autoplay"] = not state["autoplay"]
                 if state["autoplay"]:
                     self._schedule_ghost_refill(guild.id)
+                    if self._lastfm_paywalled:
+                        await self._announce_autoplay_paywall(guild.id)
                 else:
                     self._clear_ghost(guild.id)
+                    self._paywall_notified.discard(guild.id)
             elif action == "volume":
                 try:
                     volume = int(value)
@@ -2170,7 +2237,10 @@ class MusicSystem(commands.Cog):
                 track      = payload.track
                 artist_raw = track.author or ""
                 title_raw  = track.title  or ""
-                similars   = await _lastfm_similar(self._lastfm_key, artist_raw, title_raw)
+                similars, status = await _lastfm_similar_status(
+                    self._lastfm_key, artist_raw, title_raw
+                )
+                await self._note_lastfm_status(guild_id, status)
 
                 # Skip candidates we have just played — Last.fm "similar" lists
                 # frequently include the source track, which would otherwise
@@ -2875,11 +2945,17 @@ class MusicSystem(commands.Cog):
         state = self._state(ctx.guild.id)
         state["autoplay"] = not state["autoplay"]
         if state["autoplay"]:
+            self._remember_autoplay_channel(ctx.guild.id, ctx.channel)
             self._schedule_ghost_refill(ctx.guild.id)
+            # A known paywall is answered here instead of the hopeful
+            # "Autoplay enabled" line; the refill explains it otherwise.
+            await ctx.send(
+                self.autoplay_paywall_notice(ctx) or msg(ctx, "autoplay_on")
+            )
         else:
             self._clear_ghost(ctx.guild.id)
-        key = "autoplay_on" if state["autoplay"] else "autoplay_off"
-        await ctx.send(msg(ctx, key))
+            self._paywall_notified.discard(ctx.guild.id)
+            await ctx.send(msg(ctx, "autoplay_off"))
         await self._update_np_message(ctx.guild)
 
     def _format_queue_lines(

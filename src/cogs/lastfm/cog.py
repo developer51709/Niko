@@ -76,6 +76,16 @@ msg = make_flat_msg(MESSAGES, {
     "loading": get_emoji("loading"),
 })
 
+
+def paywall_notice(source=None) -> str:
+    """The Last.fm Pro notice, in the language of *source*'s server.
+
+    Other features that read Last.fm (music autoplay) show this exact text when
+    Last.fm answers error 33, so the explanation and its links live in one
+    place instead of drifting into two versions.
+    """
+    return msg(source, "err_paywall")
+
 #: Last.fm's red, tuned for the graphite card. Discord's accent bar takes the
 #: same colour so the message and its card read as one object.
 ACCENT = discord.Colour(0xD8645C)

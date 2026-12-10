@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import cogs.music.cog as music_cog
 from cogs.music.cog import MusicSystem, _search_tracks
 from utils.music import autoplay
-from utils.music.autoplay import clean_seed, lastfm_similar
+from utils.music.autoplay import clean_seed, lastfm_similar, lastfm_similar_status
 
 
 class _Response:
@@ -151,6 +151,22 @@ class AutoplayHelperTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(session.requests[0]["track"], "Common People")
         self.assertEqual(session.requests[1]["track"], "Pulp - Common People (Official Video)")
 
+    async def test_error_33_is_reported_as_the_paywall(self):
+        """Last.fm's 1 December 2026 paywall is error 33, not a broken key."""
+        session = _Session(_Response(200, {"error": 33, "message": "Method requires Pro"}))
+        with self._patch_session(session):
+            pairs, status = await lastfm_similar_status("key", "Radiohead", "Creep")
+
+        self.assertEqual(pairs, [])
+        self.assertEqual(status, "paywall")
+
+    async def test_a_rejected_key_is_not_called_a_paywall(self):
+        session = _Session(_Response(200, {"error": 10, "message": "Invalid API key"}))
+        with self._patch_session(session), patch.object(autoplay, "log"):
+            _pairs, status = await lastfm_similar_status("wrong-key", "Radiohead", "Creep")
+
+        self.assertEqual(status, "error")
+
     async def test_a_persistent_failure_is_logged_once(self):
         session = _Session(_Response(500, text="boom"), _Response(500, text="boom"))
         with self._patch_session(session), patch.object(autoplay, "log") as fake_log:
@@ -269,8 +285,11 @@ def _build_cog(ghost=()):
     player = _Player(seed)
     cog = object.__new__(MusicSystem)
     cog._lastfm_key = "key"
+    cog._lastfm_paywalled = False
+    cog._paywall_notified = set()
     cog._guild_states = {1: {
         "loop": False, "autoplay": True, "history": deque(), "np_message": None,
+        "autoplay_channel": None,
         "last_track": None, "current_track": seed, "failed_track_retry": None,
         "stuck_track": None, "ghost_queue": deque(ghost, maxlen=5),
         "ghost_seed": None, "ghost_task": None,
@@ -306,7 +325,7 @@ class AutoplayDrainTests(unittest.IsolatedAsyncioTestCase):
         ghost = SimpleNamespace(title="Ghost Track", author="Other Artist", encoded="enc-ghost")
         cog, player, seed = _build_cog([ghost])
 
-        with patch.object(music_cog, "_lastfm_similar", new=AsyncMock(return_value=[])):
+        with patch.object(music_cog, "_lastfm_similar_status", new=AsyncMock(return_value=([], ""))):
             await _end_track(cog, player, seed)
 
         self.assertEqual([track.title for track in player.played], ["Ghost Track"])
@@ -315,7 +334,7 @@ class AutoplayDrainTests(unittest.IsolatedAsyncioTestCase):
         found = SimpleNamespace(title="Fresh Track", author="Fresh Artist", encoded="enc-new")
         cog, player, seed = _build_cog()
 
-        with patch.object(music_cog, "_lastfm_similar", new=AsyncMock(return_value=[("Fresh Artist", "Fresh Track")])), \
+        with patch.object(music_cog, "_lastfm_similar_status", new=AsyncMock(return_value=([("Fresh Artist", "Fresh Track")], ""))), \
                 patch.object(music_cog, "_search_tracks", new=AsyncMock(return_value=[found])):
             await _end_track(cog, player, seed)
 
@@ -332,7 +351,7 @@ class AutoplayDrainTests(unittest.IsolatedAsyncioTestCase):
             SimpleNamespace(title="overtonight - static", author="overtonight"),
         ]
 
-        with patch.object(music_cog, "_lastfm_similar", new=AsyncMock(return_value=[])), \
+        with patch.object(music_cog, "_lastfm_similar_status", new=AsyncMock(return_value=([], ""))), \
                 patch.object(music_cog, "_search_tracks", new=AsyncMock(return_value=results)):
             await _end_track(cog, player, seed)
 
@@ -349,6 +368,48 @@ class AutoplayDrainTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(player.played, [])
         self.assertEqual(list(cog._guild_states[1]["ghost_queue"]), [])
+
+
+class PaywallNoticeTests(unittest.IsolatedAsyncioTestCase):
+    """Autoplay must explain Last.fm's paywall instead of staying silent."""
+
+    async def test_a_paywalled_refill_posts_the_slash_fm_notice_once(self):
+        cog, _player, seed = _build_cog()
+        channel = SimpleNamespace(send=AsyncMock())
+        cog._guild_states[1]["autoplay_channel"] = channel
+
+        with patch.object(
+            music_cog,
+            "_lastfm_similar_status",
+            new=AsyncMock(return_value=([], "paywall")),
+        ), patch.object(music_cog, "_search_tracks", new=AsyncMock(return_value=[])):
+            await cog._fetch_ghost_candidates(1, seed)
+            await cog._fetch_ghost_candidates(1, seed)
+
+        # One explanation per guild, not one per refill.
+        channel.send.assert_awaited_once()
+        text = channel.send.await_args[0][0]
+        self.assertIn("1 December 2026", text)
+        self.assertIn("api-keys-will-require-pro-from-1st-december", text)
+        self.assertTrue(cog._lastfm_paywalled)
+
+    async def test_enabling_autoplay_reuses_the_slash_fm_notice(self):
+        from cogs.lastfm.cog import paywall_notice
+
+        cog, _player, _seed = _build_cog()
+        cog._lastfm_paywalled = True
+        guild = SimpleNamespace(id=1, preferred_locale=None)
+
+        self.assertEqual(cog.autoplay_paywall_notice(guild), paywall_notice(guild))
+
+    async def test_a_working_call_clears_the_paywall(self):
+        cog, _player, _seed = _build_cog()
+        cog._lastfm_paywalled = True
+
+        await cog._note_lastfm_status(1, "")
+
+        self.assertFalse(cog._lastfm_paywalled)
+        self.assertIsNone(cog.autoplay_paywall_notice(SimpleNamespace(id=1)))
 
 
 if __name__ == "__main__":

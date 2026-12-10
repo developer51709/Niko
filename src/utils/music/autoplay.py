@@ -26,6 +26,11 @@ from utils.music.constants import _LASTFM_URL
 
 _LIMIT = 10
 
+#: Last.fm's error code for an API method that needs a Last.fm Pro subscription.
+#: Since 1 December 2026 every read method answers this without Pro; it is a
+#: paywall, not a broken key, so callers can explain it instead of staying quiet.
+_PAYWALL_CODE = 33
+
 # Upload noise YouTube wraps around the real title. Only bracketed segments made
 # of these words are dropped — "(live)", "(remix)" and "(acoustic)" are part of
 # the recording's identity and must survive.
@@ -83,8 +88,20 @@ def _report_failure(message: str) -> None:
     log.warning("Autoplay", f"Last.fm request failed — {message}")
 
 
-async def _fetch(params: dict) -> dict | None:
-    """One Last.fm call. Returns the parsed body, or None after logging why."""
+def _error_code(value) -> int | None:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+async def _fetch(params: dict) -> tuple[dict | None, str]:
+    """One Last.fm call. Returns the parsed body and why it failed.
+
+    The status is ``""`` for an answer, ``"paywall"`` when Last.fm refused with
+    error 33, and ``"error"`` for anything else. Callers need the last two
+    apart: a paywall is explained to members, a transient failure is not.
+    """
     global _last_failure
     try:
         async with aiohttp.ClientSession() as session:
@@ -94,22 +111,24 @@ async def _fetch(params: dict) -> dict | None:
                 if response.status != 200:
                     detail = (await response.text())[:160].replace("\n", " ")
                     _report_failure(f"HTTP {response.status}: {detail}")
-                    return None
+                    return None, "error"
                 # content_type=None: Last.fm labels JSON as text/javascript.
                 data = await response.json(content_type=None)
     except Exception as exc:
         _report_failure(f"{type(exc).__name__}: {exc}")
-        return None
+        return None, "error"
 
     if not isinstance(data, dict):
         _report_failure("unexpected response body")
-        return None
+        return None, "error"
     if data.get("error"):
         _report_failure(f"error {data['error']}: {data.get('message', '')}".strip())
-        return None
+        if _error_code(data.get("error")) == _PAYWALL_CODE:
+            return None, "paywall"
+        return None, "error"
 
     _last_failure = None
-    return data
+    return data, ""
 
 
 def _pairs(data: dict) -> list[tuple[str, str]]:
@@ -137,13 +156,15 @@ def _pairs(data: dict) -> list[tuple[str, str]]:
     return pairs
 
 
-async def _get_similar(api_key: str, artist: str, title: str) -> list[tuple[str, str]] | None:
-    """Look up similars for one artist/track pair.
+async def _get_similar(
+    api_key: str, artist: str, title: str
+) -> tuple[list[tuple[str, str]] | None, str]:
+    """Look up similars for one artist/track pair, with a failure status.
 
-    Returns None when the request itself failed, so the caller can stop instead
-    of burning another call against the same broken key.
+    Returns ``(None, status)`` when the request itself failed, so the caller can
+    stop instead of burning another call against the same broken key.
     """
-    data = await _fetch({
+    data, status = await _fetch({
         "method":      "track.getSimilar",
         "artist":      artist,
         "track":       title,
@@ -152,20 +173,33 @@ async def _get_similar(api_key: str, artist: str, title: str) -> list[tuple[str,
         "limit":       str(_LIMIT),
         "autocorrect": "1",
     })
-    return None if data is None else _pairs(data)
+    return (None, status) if data is None else (_pairs(data), "")
+
+
+async def lastfm_similar_status(
+    api_key: str, artist: str, title: str
+) -> tuple[list[tuple[str, str]], str]:
+    """Up to 10 similar (artist, title) pairs, plus why the lookup failed.
+
+    ``status`` is ``""`` when Last.fm answered, ``"paywall"`` when the key has
+    no Last.fm Pro subscription (error 33 since 1 December 2026), and
+    ``"error"`` for any other rejection or transport failure.
+    """
+    raw = ((artist or "").strip(), (title or "").strip())
+    for seed in dict.fromkeys((clean_seed(artist, title), raw)):
+        if not seed[0] or not seed[1]:
+            continue
+        pairs, status = await _get_similar(api_key, *seed)
+        if pairs is None:
+            return [], status      # credential / transport failure — no retry
+        if pairs:
+            return pairs, ""
+    return [], ""
 
 
 async def lastfm_similar(api_key: str, artist: str, title: str) -> list[tuple[str, str]]:
     """
     Returns up to 10 (artist, title) tuples of tracks similar to the given one.
     """
-    raw = ((artist or "").strip(), (title or "").strip())
-    for seed in dict.fromkeys((clean_seed(artist, title), raw)):
-        if not seed[0] or not seed[1]:
-            continue
-        pairs = await _get_similar(api_key, *seed)
-        if pairs is None:
-            return []          # credential / transport failure — retrying won't help
-        if pairs:
-            return pairs
-    return []
+    pairs, _status = await lastfm_similar_status(api_key, artist, title)
+    return pairs
