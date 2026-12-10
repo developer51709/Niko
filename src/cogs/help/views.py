@@ -88,6 +88,9 @@ _CATEGORY_LIST: List[Tuple[str, str]] = [
     ("Customization",  f"{get_emoji('edit')}"),
 ]
 
+#: The emoji that belongs to each category, in the same order as the dropdown.
+_CATEGORY_EMOJI = {label: emoji for label, emoji in _CATEGORY_LIST}
+
 CATEGORY_DESCS = load_locales("cogs.help", "category_descriptions")
 
 # Category header strings shown above the command list — localised.
@@ -122,10 +125,17 @@ CATEGORY_COGS: dict[str, List[str]] = {
 
 
 def _category_header(lang: str, category: str) -> str:
-    return CATEGORY_HEADERS.get(lang, CATEGORY_HEADERS["en"]).get(
+    """The header for one category, with the emoji from the live catalog.
+
+    The locale files keep the translated words only, so an emoji id that goes
+    stale when the custom emojis are re-uploaded can never reach a card.
+    """
+    text = CATEGORY_HEADERS.get(lang, CATEGORY_HEADERS["en"]).get(
         category,
         CATEGORY_HEADERS["en"].get(category, ""),
     )
+    emoji = _CATEGORY_EMOJI.get(category, "")
+    return f"{emoji} {text}" if text else emoji
 
 
 def _category_desc(lang: str, category: str) -> str:

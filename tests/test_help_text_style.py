@@ -68,6 +68,21 @@ def test_every_help_line_starts_with_a_capital():
     assert offenders == []
 
 
+def test_category_headers_use_the_current_emoji_ids():
+    """The locale files carry translated words only; the emoji comes from the catalog.
+
+    A stale id makes Discord show the raw ``:economy:`` shortcode instead of the
+    image, because the emoji has since been re-uploaded under a new id.
+    """
+    from cogs.help import views
+
+    for lang in LANGS:
+        for label, emoji in views._CATEGORY_LIST:
+            header = views._category_header(lang, label)
+            assert header.startswith(emoji), f"{lang} {label}: {header!r}"
+            assert "<:" not in header[len(emoji):], f"{lang} {label}: {header!r}"
+
+
 def test_help_lines_have_no_stray_spacing():
     offenders = []
     for package, tables in catalogues():
