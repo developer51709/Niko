@@ -91,7 +91,8 @@ class LastFmError(Exception):
 
     ``code`` is Last.fm's own error number when the API rejected the request
     (``6`` unknown user/artist, ``10`` bad key, ``26`` suspended, ``29`` rate
-    limited), and ``None`` for transport failures and missing configuration.
+    limited, ``33`` needs Last.fm Pro), and ``None`` for transport failures and
+    missing configuration.
     """
 
     def __init__(self, message: str, *, code: int | None = None):
@@ -110,6 +111,16 @@ class LastFmError(Exception):
     @property
     def rate_limited(self) -> bool:
         return self.code == 29
+
+    @property
+    def requires_pro(self) -> bool:
+        """The key's owner has no Last.fm Pro, so the method is paywalled.
+
+        Since 1 December 2026 every method except the scrobbling ones answers
+        error 33 without a Pro subscription; a key that worked before the
+        change now fails this way instead of being rejected as invalid.
+        """
+        return self.code == 33
 
     @property
     def auth_failed(self) -> bool:

@@ -875,6 +875,46 @@ def test_each_failure_gets_copy_that_matches_what_went_wrong():
         assert "Operation failed" not in text
 
 
+def test_a_paywalled_api_explains_the_last_fm_pro_change_and_links_it():
+    """Error 33 is the 1 December 2026 paywall, not a rejected key."""
+    cog = _cog(_Pool(), {})
+
+    text = _error_text(cog, LastFmError("Method requires Pro", code=33))
+
+    assert "1 December 2026" in text
+    assert "We are sorry" in text
+    assert "two weeks" in text
+    # Premium subscriptions exist, so the copy must not claim Niko makes nothing,
+    # and it explains the bill instead of asking members for money.
+    assert "makes no profit" not in text
+    assert "bring in little" in text
+    assert "AI content moderation" in text
+    assert "Last.fm Pro" in text
+    assert "donations" in text and "premium subscriptions" in text
+    assert "please" not in text.lower()
+    assert "api-keys-will-require-pro-from-1st-december/121030" in text
+    assert "api-update-pro-will-not-be-required-to-use-scrobbling-methods/121188" in text
+    assert "https://www.last.fm/pro" in text
+    # Not a bad key: the features return on their own if the owner subscribes.
+    assert LastFmError("Method requires Pro", code=33).requires_pro
+    assert not LastFmError("Invalid API key", code=10).requires_pro
+
+
+def test_every_language_carries_the_paywall_proof_links():
+    """A translation must not drop the official sources a member can check."""
+    for language in ("en", "de", "es", "fr"):
+        copy = json.loads(
+            (ROOT / "src" / "cogs" / "lastfm" / "locales" / f"{language}.json")
+            .read_text(encoding="utf-8")
+        )["lastfm"]["err_paywall"]
+        assert "2026" in copy, language
+        assert "api-keys-will-require-pro-from-1st-december/121030" in copy, language
+        assert (
+            "api-update-pro-will-not-be-required-to-use-scrobbling-methods/121188" in copy
+        ), language
+        assert "https://www.last.fm/pro" in copy, language
+
+
 def test_copies_use_the_bots_own_emoji_instead_of_discords():
     """Notices carry the configured emoji, not Discord's stock ❌/✅/⚙️/⏳."""
     import cogs.lastfm.cog as cog_module

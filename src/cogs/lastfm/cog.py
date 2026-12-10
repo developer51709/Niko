@@ -290,6 +290,13 @@ class LastfmCog(commands.Cog):
             logging.warning("Last.fm", f"API key rejected: {exc.message}")
         elif exc.rate_limited:
             key = "err_busy"
+        elif exc.requires_pro:
+            # Error 33 is the 1 December 2026 paywall, not a broken key: the
+            # features come back by themselves if the owner ever subscribes.
+            key = "err_paywall"
+            logging.warning(
+                "Last.fm", f"API method needs Last.fm Pro (error 33): {exc.message}"
+            )
         elif exc.unknown_user:
             key = self._UNKNOWN_KEYS.get(kind, "err_unknown")
         elif exc.code is None:
