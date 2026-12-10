@@ -101,7 +101,7 @@ class ExperimentsView(discord.ui.LayoutView):
             if index != len(page_items) - 1:
                 container.add_item(
                     discord.ui.Separator(
-                        visible=True, spacing=discord.ui.SeparatorSpacing.small
+                        visible=True, spacing=discord.SeparatorSpacing.small
                     )
                 )
         if not page_items:
@@ -130,7 +130,7 @@ class ExperimentDetailView(discord.ui.LayoutView):
                 content=f"**Status** · {experiment.status}\n-# `{experiment.key}`"
             ),
             discord.ui.Separator(
-                visible=True, spacing=discord.ui.SeparatorSpacing.small
+                visible=True, spacing=discord.SeparatorSpacing.small
             ),
             discord.ui.TextDisplay(content=experiment.details),
             discord.ui.ActionRow(_Back()),
