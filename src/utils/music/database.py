@@ -38,6 +38,22 @@ _TABLE_SQL = [
         added_at   TEXT    NOT NULL DEFAULT (datetime('now')),
         PRIMARY KEY (user_id, track_key)
     )""",
+    # What each member actually heard while in a voice channel. One row per
+    # member and track, with a play count, so a repeated listen costs no more
+    # space than a single one. Autoplay scores it beside the likes.
+    """CREATE TABLE IF NOT EXISTS music_play_history (
+        user_id        INTEGER NOT NULL,
+        track_key      TEXT    NOT NULL,
+        title          TEXT    DEFAULT '',
+        author         TEXT    DEFAULT '',
+        uri            TEXT    DEFAULT '',
+        artwork        TEXT    DEFAULT '',
+        length_ms      INTEGER DEFAULT 0,
+        source         TEXT    DEFAULT '',
+        plays          INTEGER NOT NULL DEFAULT 0,
+        last_played_at TEXT    NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (user_id, track_key)
+    )""",
     """CREATE TABLE IF NOT EXISTS music_playlists (
         user_id    INTEGER NOT NULL,
         name       TEXT    NOT NULL,
@@ -270,6 +286,45 @@ class MusicDatabase:
         return count
 
     # ────────────────────────────────────────────── playlists (room for future features) ──
+    # ────────────────────────────────────────── play history ──
+    async def record_plays(self, user_ids, track) -> int:
+        """Add one play of *track* to each member's history."""
+        if not await self.ensure():
+            return 0
+        key = _track_key(track)
+        stamp = _now()
+        store = self.pool.documents("music_play_history")
+        saved = 0
+        for user_id in user_ids:
+            await store.update(
+                {"user_id": int(user_id), "track_key": key},
+                {
+                    "$inc": {"plays": 1},
+                    "$set": {
+                        "title": getattr(track, "title", "") or "Unknown",
+                        "author": getattr(track, "author", "") or "",
+                        "uri": getattr(track, "uri", "") or "",
+                        "artwork": getattr(track, "artwork", "") or "",
+                        "length_ms": int(getattr(track, "length", 0) or 0),
+                        "source": getattr(track, "source", "") or "",
+                        "last_played_at": stamp,
+                    },
+                },
+                upsert=True,
+            )
+            saved += 1
+        return saved
+
+    async def get_plays(self, user_id: int, limit: int = 50) -> list:
+        """A member's most played tracks, most played first."""
+        if not await self.ensure():
+            return []
+        return await self.pool.documents("music_play_history").read(
+            {"user_id": int(user_id)},
+            sort=[("plays", -1), ("last_played_at", -1)],
+            limit=int(limit),
+        )
+
     async def create_playlist(self, user_id: int, name: str) -> bool:
         if not await self.ensure():
             return False

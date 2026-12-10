@@ -1,4 +1,4 @@
-"""The beta autoplay algorithm: a local queue from the server's liked songs.
+"""The beta autoplay algorithm: a local queue from the server's taste.
 
 The public design rule is simple: five tracks a member will actually want, and
 never two versions of the same song. Everything here is pure (no Discord, no
@@ -8,6 +8,8 @@ network) so the scoring can be tested with plain rows and fake search results:
   song, with the version (live, remix, sped up, remaster) kept as a tag.
 * :func:`score_likes` scores every liked track by how strongly its artist is
   co-liked with the playing artist.
+* :func:`score_taste` adds each member's play history to that score, so a
+  track people actually listen to can be picked without being liked.
 * :func:`select` picks the queue with maximal marginal relevance (MMR), so a
   second track by the same artist is only chosen when it is clearly better.
 * :func:`pick_result` chooses one search result for a pick, and refuses a
@@ -137,15 +139,16 @@ class Candidate:
     score: float
 
 
-def score_likes(rows, seed: SongIdentity) -> list[Candidate]:
-    """Score liked rows by how closely their artists sit with the seed artist.
+def _score_rows(rows, seed: SongIdentity) -> list[Candidate]:
+    """Score ``(row, weight)`` pairs by how closely their artists sit with the seed.
 
-    The signal is co-liking: if members who liked the playing artist also
-    liked this artist, this artist is close. Rare artists weigh more than
-    popular ones, which stops one huge artist from filling the queue.
+    The signal is co-listening: if members who liked or played the playing
+    artist also did the same with this artist, this artist is close. Rare
+    artists weigh more than popular ones, which stops one huge artist from
+    filling the queue. The weight lets a play count for less than a like.
     """
-    by_user: dict[int, list[tuple[SongIdentity, dict]]] = {}
-    for index, row in enumerate(rows or ()):
+    by_user: dict[int, list[tuple[SongIdentity, dict, float]]] = {}
+    for index, (row, weight) in enumerate(rows or ()):
         if not isinstance(row, dict):
             continue
         author = str(row.get("author") or "").strip()
@@ -156,21 +159,21 @@ def score_likes(rows, seed: SongIdentity) -> list[Candidate]:
         if not identity.title:
             continue
         user = int(row.get("user_id") or 0) or index + 1
-        by_user.setdefault(user, []).append((identity, row))
+        by_user.setdefault(user, []).append((identity, row, float(weight)))
 
     if not by_user:
         return []
 
     artist_users: dict[str, set[int]] = {}
     for user, items in by_user.items():
-        for artist in {identity.artist for identity, _row in items if identity.artist}:
+        for artist in {identity.artist for identity, _row, _w in items if identity.artist}:
             artist_users.setdefault(artist, set()).add(user)
 
     seed_fans = artist_users.get(seed.artist, set())
     listener_count = len(by_user)
     best: dict[str, Candidate] = {}
     for user, items in by_user.items():
-        for identity, row in items:
+        for identity, row, weight in items:
             if same_song(identity, seed):
                 continue
             fans = artist_users.get(identity.artist, set())
@@ -181,11 +184,32 @@ def score_likes(rows, seed: SongIdentity) -> list[Candidate]:
                 score += 2.5
             if seed_fans:
                 score += 3.0 * shared / len(seed_fans)
-            candidate = Candidate(row=row, song=identity, score=score)
+            candidate = Candidate(row=row, song=identity, score=score * weight)
             current = best.get(identity.song_id)
             if current is None or candidate.score > current.score:
                 best[identity.song_id] = candidate
     return sorted(best.values(), key=lambda item: item.score, reverse=True)
+
+
+def score_likes(rows, seed: SongIdentity) -> list[Candidate]:
+    """Score liked rows; a like is a deliberate signal, so it weighs fully."""
+    return _score_rows([(row, 1.0) for row in rows or ()], seed)
+
+
+def play_weight(row) -> float:
+    """How much a played row counts next to a like: repeats add a little."""
+    try:
+        plays = int((row or {}).get("plays") or 1)
+    except (TypeError, ValueError):
+        plays = 1
+    return min(1.0, 0.25 + 0.25 * math.log1p(max(1, plays)))
+
+
+def score_taste(likes, history, seed: SongIdentity) -> list[Candidate]:
+    """Score likes and play history together, with one candidate per song."""
+    pairs = [(row, 1.0) for row in likes or ()]
+    pairs.extend((row, play_weight(row)) for row in history or ())
+    return _score_rows(pairs, seed)
 
 
 def _similarity(left: Candidate, right: Candidate) -> float:

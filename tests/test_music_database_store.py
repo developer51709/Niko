@@ -86,6 +86,23 @@ def test_liked_songs_are_per_member_and_track():
     assert asyncio.run(database.count_liked(2)) == 1
 
 
+def test_play_history_counts_repeats_per_member():
+    pool = FakePool()
+    database = _database(pool)
+    track = _track("a")
+
+    assert asyncio.run(database.record_plays([1, 2], track)) == 2
+    asyncio.run(database.record_plays([1], track))
+
+    one = asyncio.run(database.get_plays(1))
+    two = asyncio.run(database.get_plays(2))
+
+    assert len(one) == 1 and one[0]["plays"] == 2
+    assert len(two) == 1 and two[0]["plays"] == 1
+    assert one[0]["title"] == "Song a"
+    assert one[0]["last_played_at"]
+
+
 def test_personal_playlists_append_in_order_and_delete_their_tracks():
     pool = FakePool()
     database = _database(pool)
@@ -201,6 +218,8 @@ def test_the_sqlite_music_tables_serve_the_same_operations():
                 await pool.execute(statement)
             database = _database(pool)
             await database.add_liked(1, _track("a"))
+            await database.record_plays([1], _track("a"))
+            await database.record_plays([1], _track("a"))
             await database.create_playlist(1, "Mix")
             await database.add_playlist_track(1, "Mix", _track("a"))
             await database.set_dj_role(5, 100)
@@ -212,12 +231,14 @@ def test_the_sqlite_music_tables_serve_the_same_operations():
                 "SELECT position FROM music_playlist_tracks WHERE user_id = $1 AND name = $2",
                 1, "Mix",
             )
-            return liked, track, await database.get_dj_role(5), await database.lavalink_nodes()
+            plays = await database.get_plays(1)
+            return liked, track, plays, await database.get_dj_role(5), await database.lavalink_nodes()
         finally:
             await connection.close()
 
-    liked, track, role, nodes = asyncio.run(scenario())
+    liked, track, plays, role, nodes = asyncio.run(scenario())
     assert liked["track_key"] == "a" and liked["added_at"]
+    assert plays[0]["plays"] == 2
     assert track["position"] == 0
     assert role == 100
     assert nodes[0]["identifier"] == "h:1"

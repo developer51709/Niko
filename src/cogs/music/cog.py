@@ -941,28 +941,28 @@ class MusicSystem(commands.Cog):
         guild = self.bot.get_guild(guild_id)
         player = guild.voice_client if guild else None
         channel = getattr(player, "channel", None)
-        listeners = [
-            member.id
-            for member in (getattr(channel, "members", None) or ())
-            if not getattr(member, "bot", False)
-        ][:25]
+        listeners = self._listening_members(guild, channel, 25)
         if not listeners:
             return []
 
-        rows: list = []
+        likes: list = []
+        history: list = []
         try:
             db = MusicDatabase()
             await db.ensure(self.bot)
             for user_id in listeners:
-                rows.extend(await db.get_liked(user_id, limit=50))
+                likes.extend(await db.get_liked(user_id, limit=50))
+                history.extend(await db.get_plays(user_id, limit=50))
         except Exception as exc:
-            log.debug("Music", f"Beta autoplay likes read failed: {exc}")
+            log.debug("Music", f"Beta autoplay taste read failed: {exc}")
             return []
-        if not rows:
+        if not likes and not history:
             return []
 
         seed_identity = beta.song_identity(seed.author, seed.title)
-        picks = beta.select(beta.score_likes(rows, seed_identity), GHOST_QUEUE_LEN)
+        picks = beta.select(
+            beta.score_taste(likes, history, seed_identity), GHOST_QUEUE_LEN
+        )
         tracks: list = []
         for pick in picks:
             row = pick.row
@@ -976,6 +976,74 @@ class MusicSystem(commands.Cog):
             if track is not None:
                 tracks.append(track)
         return tracks
+
+    @staticmethod
+    def _track_identity(track):
+        """Stable identity for one track, across a loop replay."""
+        return (
+            getattr(track, "encoded", None)
+            or (getattr(track, "author", ""), getattr(track, "title", ""))
+        )
+
+    @classmethod
+    def _note_loop_replay(cls, state, track) -> None:
+        """Mark the start that loop mode will produce for this track."""
+        state["loop_replay"] = cls._track_identity(track)
+
+    @classmethod
+    def _is_loop_replay(cls, state, track) -> bool:
+        """Whether this start is loop mode replaying the track it marked."""
+        replay = state.pop("loop_replay", None)
+        return replay is not None and replay == cls._track_identity(track)
+
+    @staticmethod
+    def _listening_members(guild, channel, limit: int = 50) -> list[int]:
+        """The members who can hear the track: no bots, AFK or deafened members."""
+        afk_channel = getattr(guild, "afk_channel", None)
+        listeners: list[int] = []
+        for member in (getattr(channel, "members", None) or ()):
+            if getattr(member, "bot", False):
+                continue
+            voice = getattr(member, "voice", None)
+            if voice is not None:
+                if (
+                    getattr(voice, "afk", False)
+                    or getattr(voice, "deaf", False)
+                    or getattr(voice, "self_deaf", False)
+                ):
+                    continue
+                if (
+                    afk_channel is not None
+                    and getattr(voice, "channel", None) == afk_channel
+                ):
+                    continue
+            listeners.append(member.id)
+            if len(listeners) >= limit:
+                break
+        return listeners
+
+    def _record_plays(self, guild, track) -> None:
+        """Add one play of *track* to every listener's history.
+
+        A track counts as played for the members who were in the voice channel
+        and could hear it when it started. The write runs in the background: a
+        slow database must never delay playback.
+        """
+        player = self._player_for_guild(guild)
+        channel = getattr(player, "channel", None)
+        listeners = self._listening_members(guild, channel, 50)
+        if not listeners:
+            return
+
+        async def _write() -> None:
+            try:
+                db = MusicDatabase()
+                await db.ensure(self.bot)
+                await db.record_plays(listeners, track)
+            except Exception as exc:
+                log.debug("Music", f"Play history write failed: {exc}")
+
+        asyncio.create_task(_write())
 
     async def _fetch_ghost_candidates(self, guild_id: int, seed) -> list:
         """Resolve up to GHOST_QUEUE_LEN Last.fm-similar tracks for the seed,
@@ -2150,6 +2218,9 @@ class MusicSystem(commands.Cog):
             state["current_track"] = payload.track
             # A fresh start clears the stuck marker for the previous track.
             state["stuck_track"] = None
+            # Loop mode starts the same track again: one play, not two.
+            if not self._is_loop_replay(state, payload.track):
+                self._record_plays(guild, payload.track)
             self._scrobble_started(guild, payload.track)
 
         # Wake any /play start-verification waiter — the node is streaming.
@@ -2250,6 +2321,7 @@ class MusicSystem(commands.Cog):
 
         # Loop mode — replay the same track
         if state.get("loop") and payload.track:
+            self._note_loop_replay(state, payload.track)
             await _player_op(
                 lambda t=payload.track: player.play(t),
                 failover=self._make_failover(player, payload.track),

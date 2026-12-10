@@ -236,6 +236,7 @@ PRIMARY_KEYS: dict = {
     # Dedicated music database (utils.music.database) — same cluster on
     # MongoDB but a separate database, so these tables live in their own pool.
     "music_liked_songs": ("user_id", "track_key"),
+    "music_play_history": ("user_id", "track_key"),
     "music_playlists": ("user_id", "name"),
     "music_playlist_tracks": ("user_id", "name", "track_key"),
     "music_lavalink_nodes": "identifier",

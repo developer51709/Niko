@@ -24,19 +24,21 @@ EXPERIMENTS: tuple[Experiment, ...] = (
     Experiment(
         key="autoplay-algorithm",
         name="Local autoplay algorithm",
-        summary="Autoplay built from your server's liked songs, without Last.fm.",
+        summary="Autoplay built from your server's likes and play history, without Last.fm.",
         status="In development",
         details=(
-            "Niko collects the liked songs of the members in the voice channel "
-            "and scores them by how often those members also like the artist "
-            "that is playing. The queue keeps one slot per song and at most two "
-            "per artist, and every version of a song (live, remix, sped up, "
+            "Niko collects the liked songs and the play history of the members "
+            "in the voice channel and scores them by how often those members "
+            "also listen to the artist that is playing. A like weighs fully; a "
+            "played track weighs less, but a track played many times comes close "
+            "to a like. The queue keeps one slot per song and at most two per "
+            "artist, and every version of a song (live, remix, sped up, "
             "remaster) counts as that one song. A search result is only queued "
             "when its title and length match the pick.\n\n"
             "Last.fm is still used as a fallback, so the queue keeps going "
             "while the experiment is unfinished.\n\n"
-            "Expected next: play history, so the score learns from tracks that "
-            "are skipped as well as liked."
+            "Expected next: skips, so the score learns what people pass over as "
+            "well as what they play."
         ),
     ),
 )

@@ -64,6 +64,51 @@ def _similar(*names) -> dict:
     }
 
 
+class ListenerFilterTests(unittest.TestCase):
+    """Who hears a track: bots, AFK and deafened members do not."""
+
+    @staticmethod
+    def _member(uid, **voice):
+        state = SimpleNamespace(afk=False, deaf=False, self_deaf=False, channel=None)
+        for key, value in voice.items():
+            setattr(state, key, value)
+        return SimpleNamespace(id=uid, bot=False, voice=state)
+
+    def test_bots_and_afk_members_are_not_listeners(self):
+        afk_channel = object()
+        channel = SimpleNamespace(members=[
+            self._member(1),
+            SimpleNamespace(id=2, bot=True, voice=None),
+            self._member(3, afk=True),
+            self._member(4, self_deaf=True),
+            self._member(5, deaf=True),
+            self._member(6, channel=afk_channel),
+            self._member(7),
+        ])
+        guild = SimpleNamespace(afk_channel=afk_channel)
+
+        self.assertEqual(MusicSystem._listening_members(guild, channel), [1, 7])
+
+    def test_loop_replay_is_not_a_second_play(self):
+        track = SimpleNamespace(encoded="abc", author="A", title="T")
+        state = {}
+
+        MusicSystem._note_loop_replay(state, track)
+
+        self.assertTrue(MusicSystem._is_loop_replay(state, track))
+        # The marker is used once, so a later start counts again.
+        self.assertFalse(MusicSystem._is_loop_replay(state, track))
+
+    def test_an_unmarked_restart_still_counts(self):
+        track = SimpleNamespace(encoded="abc", author="A", title="T")
+        other = SimpleNamespace(encoded="def", author="B", title="U")
+        state = {}
+
+        MusicSystem._note_loop_replay(state, track)
+
+        self.assertFalse(MusicSystem._is_loop_replay(state, other))
+
+
 class AutoplayHelperTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         autoplay._last_failure = None

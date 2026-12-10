@@ -131,6 +131,58 @@ class ScoringTests(unittest.TestCase):
         self.assertNotIn(seed.song_id, [item.song.song_id for item in scored])
 
 
+class PlayHistoryTests(unittest.TestCase):
+    def test_history_picks_are_queued_and_repeats_rank_higher(self):
+        seed = beta.song_identity("A", "Seed")
+        likes = [
+            {"user_id": 1, "author": "A", "title": "Seed"},
+            {"user_id": 2, "author": "A", "title": "Seed"},
+        ]
+        history = [
+            {"user_id": 1, "author": "D", "title": "Rare", "plays": 1},
+            {"user_id": 2, "author": "E", "title": "Often", "plays": 12},
+        ]
+
+        titles = [item.song.title for item in beta.score_taste(likes, history, seed)]
+
+        self.assertIn("rare", titles)
+        self.assertIn("often", titles)
+        self.assertLess(titles.index("often"), titles.index("rare"))
+
+    def test_the_playing_song_is_not_queued_from_history(self):
+        seed = beta.song_identity("A", "Seed")
+        history = [{"user_id": 1, "author": "A", "title": "Seed", "plays": 9}]
+
+        self.assertEqual(beta.score_taste([], history, seed), [])
+
+    def test_a_like_can_be_picked_from_history_alone(self):
+        seed = beta.song_identity("A", "Seed")
+        likes = [{"user_id": 1, "author": "A", "title": "Seed"}]
+        history = [{"user_id": 1, "author": "B", "title": "Box", "plays": 3}]
+
+        picks = beta.score_taste(likes, history, seed)
+
+        self.assertEqual([item.song.title for item in picks], ["box"])
+
+    def test_the_caps_still_hold_when_both_sources_are_used(self):
+        seed = beta.song_identity("A", "Seed")
+        likes = [
+            {"user_id": 1, "author": "B", "title": title}
+            for title in ("One", "Two", "Three")
+        ]
+        history = [
+            {"user_id": 2, "author": "B", "title": "One (Live)", "plays": 5},
+            {"user_id": 2, "author": "C", "title": "Four", "plays": 5},
+        ]
+
+        picks = beta.select(beta.score_taste(likes, history, seed), 5)
+        artists = [item.song.artist for item in picks]
+        ids = [item.song.song_id for item in picks]
+
+        self.assertLessEqual(artists.count("b"), 2)
+        self.assertEqual(len(ids), len(set(ids)))
+
+
 class _Docs:
     """The slice of the document store BetaAccess reads and writes."""
 
