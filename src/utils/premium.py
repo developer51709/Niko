@@ -627,3 +627,31 @@ class BetaAccess:
         pool = _require_pool(pool)
         rows = await pool.documents("premium_users").read(sort=[("user_id", 1)])
         return [int(row["user_id"]) for row in rows]
+
+    @classmethod
+    async def mode_enabled(cls, pool, user_id: int) -> bool:
+        """Whether a granted member has switched beta mode on.
+
+        The switch is stored on the same row as the grant. Losing the grant
+        therefore loses the mode with it, and a member who never opted in
+        keeps the normal commands.
+        """
+        pool = _require_pool(pool)
+        row = await pool.documents("premium_users").read_one({"user_id": int(user_id)})
+        value = (row or {}).get("beta_mode")
+        try:
+            return int(value or 0) == 1
+        except (TypeError, ValueError):
+            return False
+
+    @classmethod
+    async def set_mode(cls, pool, user_id: int, enabled: bool) -> bool:
+        """Switch beta mode; returns False when the member has no grant."""
+        pool = _require_pool(pool)
+        user_id = int(user_id)
+        if not await cls.is_granted(pool, user_id):
+            return False
+        await pool.documents("premium_users").update(
+            {"user_id": user_id}, {"$set": {"beta_mode": 1 if enabled else 0}}
+        )
+        return True

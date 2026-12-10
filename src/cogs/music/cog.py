@@ -751,6 +751,12 @@ class MusicSystem(commands.Cog):
                 # panel message wins when it exists; this covers a channel
                 # whose panel has been deleted.
                 "autoplay_channel": None,
+                # Set when the member who switched autoplay on has beta mode
+                # enabled: the refill then uses the local algorithm. The member
+                # is kept so switching beta mode off takes effect on the next
+                # refill, without waiting for autoplay to be toggled.
+                "autoplay_beta": False,
+                "autoplay_beta_user": None,
                 "last_track":  None,
                 # Track selected for playback. This remains available while
                 # Wavelink is processing a node handoff or event update.
@@ -912,6 +918,65 @@ class MusicSystem(commands.Cog):
             if state:
                 state["ghost_task"] = None
 
+    async def _beta_autoplay_enabled(self, user_id: int) -> bool:
+        """Whether *user_id* has staff-granted beta access switched on."""
+        try:
+            from utils.premium import BetaAccess
+
+            return await BetaAccess.mode_enabled(self.bot.cxn, int(user_id))
+        except Exception as exc:
+            log.debug("Music", f"Beta mode check failed: {exc}")
+            return False
+
+    async def _beta_autoplay_candidates(self, guild_id: int, seed) -> list:
+        """The local algorithm's picks, resolved to playable tracks.
+
+        Reads the liked songs of the members in the voice channel, scores them
+        against the playing artist, and keeps at most two tracks per artist and
+        one per song. A pick is only queued when a search result matches it.
+        """
+        from utils.music import beta_autoplay as beta
+        from utils.music.database import MusicDatabase
+
+        guild = self.bot.get_guild(guild_id)
+        player = guild.voice_client if guild else None
+        channel = getattr(player, "channel", None)
+        listeners = [
+            member.id
+            for member in (getattr(channel, "members", None) or ())
+            if not getattr(member, "bot", False)
+        ][:25]
+        if not listeners:
+            return []
+
+        rows: list = []
+        try:
+            db = MusicDatabase()
+            await db.ensure(self.bot)
+            for user_id in listeners:
+                rows.extend(await db.get_liked(user_id, limit=50))
+        except Exception as exc:
+            log.debug("Music", f"Beta autoplay likes read failed: {exc}")
+            return []
+        if not rows:
+            return []
+
+        seed_identity = beta.song_identity(seed.author, seed.title)
+        picks = beta.select(beta.score_likes(rows, seed_identity), GHOST_QUEUE_LEN)
+        tracks: list = []
+        for pick in picks:
+            row = pick.row
+            uri = str(row.get("uri") or "").strip()
+            query = uri or f"ytsearch:{row.get('author', '')} - {row.get('title', '')}"
+            try:
+                results = await asyncio.wait_for(_search_tracks(query), timeout=10)
+            except Exception:
+                continue
+            track = beta.pick_result(results, pick.song, int(row.get("length_ms") or 0))
+            if track is not None:
+                tracks.append(track)
+        return tracks
+
     async def _fetch_ghost_candidates(self, guild_id: int, seed) -> list:
         """Resolve up to GHOST_QUEUE_LEN Last.fm-similar tracks for the seed,
         skipping anything already played or already suggested."""
@@ -934,6 +999,17 @@ class MusicSystem(commands.Cog):
         for item in state.get("ghost_queue", ()):
             played.add(((item.author or "").lower(), (item.title or "").lower()))
         played.add((artist_raw.lower(), title_raw.lower()))
+
+        # Beta mode replaces Last.fm as the source of picks. Last.fm stays the
+        # fallback, so an empty or thin result never stops the queue. The mode
+        # is re-checked here, so `.beta disable` applies to the next refill.
+        beta_user = state.get("autoplay_beta_user")
+        if beta_user:
+            state["autoplay_beta"] = await self._beta_autoplay_enabled(beta_user)
+        if state.get("autoplay_beta"):
+            beta_found = await self._beta_autoplay_candidates(guild_id, seed)
+            if beta_found:
+                return beta_found
 
         similars, status = await _lastfm_similar_status(
             self._lastfm_key, artist_raw, title_raw
@@ -1562,6 +1638,8 @@ class MusicSystem(commands.Cog):
                     return {"ok": False, "error": "autoplay_unavailable"}
                 state["autoplay"] = not state["autoplay"]
                 if state["autoplay"]:
+                    state["autoplay_beta_user"] = member.id
+                    state["autoplay_beta"] = await self._beta_autoplay_enabled(member.id)
                     self._schedule_ghost_refill(guild.id)
                     if self._lastfm_paywalled:
                         await self._announce_autoplay_paywall(guild.id)
@@ -2945,6 +3023,8 @@ class MusicSystem(commands.Cog):
         state = self._state(ctx.guild.id)
         state["autoplay"] = not state["autoplay"]
         if state["autoplay"]:
+            state["autoplay_beta_user"] = ctx.author.id
+            state["autoplay_beta"] = await self._beta_autoplay_enabled(ctx.author.id)
             self._remember_autoplay_channel(ctx.guild.id, ctx.channel)
             self._schedule_ghost_refill(ctx.guild.id)
             # A known paywall is answered here instead of the hopeful

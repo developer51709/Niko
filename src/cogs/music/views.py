@@ -259,6 +259,8 @@ class _AutoplayBtn(discord.ui.Button):
         state = self.cog._state(self.guild_id)
         state["autoplay"] = not state["autoplay"]
         if state["autoplay"]:
+            state["autoplay_beta_user"] = interaction.user.id
+            state["autoplay_beta"] = await self.cog._beta_autoplay_enabled(interaction.user.id)
             self.cog._remember_autoplay_channel(self.guild_id, interaction.channel)
             self.cog._schedule_ghost_refill(self.guild_id)
             notice = self.cog.autoplay_paywall_notice(interaction.guild)
