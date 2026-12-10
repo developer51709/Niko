@@ -130,6 +130,59 @@ async def _no_music(_user_id, _errors):
     return None
 
 
+class _FakeMusicPool:
+    """Stands in for the music database's document store."""
+
+    def __init__(self):
+        self.tables = {
+            "music_playlist_tracks": [{"user_id": 99}, {"user_id": 98}],
+            "music_playlists": [{"user_id": 99}, {"user_id": 98}],
+            "music_liked_songs": [{"user_id": 99}, {"user_id": 98}],
+            "music_play_history": [
+                {"user_id": 99, "track_key": "a"},
+                {"user_id": 98, "track_key": "b"},
+            ],
+        }
+        self.deleted: list[tuple[str, int]] = []
+
+    def documents(self, name):
+        pool = self
+
+        class _Store:
+            async def delete(self, query, many=False):
+                assert many is True
+                pool.deleted.append((name, query["user_id"]))
+                pool.tables[name] = [
+                    row for row in pool.tables[name]
+                    if row["user_id"] != query["user_id"]
+                ]
+
+        return _Store()
+
+
+@async_test
+async def test_account_deletion_removes_music_play_history(monkeypatch):
+    pool = _FakeMusicPool()
+
+    class _FakeMusicDatabase:
+        def __init__(self):
+            self.pool = pool
+
+    monkeypatch.setattr("utils.music.database.MusicDatabase", _FakeMusicDatabase)
+
+    errors: list[str] = []
+    await removal._delete_music_data(99, errors)
+
+    assert errors == []
+    assert ("music_play_history", 99) in pool.deleted
+    assert pool.tables["music_play_history"] == [
+        {"user_id": 98, "track_key": "b"}
+    ]
+    # The rest of the music data still goes with it.
+    assert pool.tables["music_liked_songs"] == [{"user_id": 98}]
+    assert pool.tables["music_playlists"] == [{"user_id": 98}]
+
+
 def _seed_moderation(conn):
     conn.execute("INSERT INTO warns VALUES (1, 10, 99, 'spam')")
     conn.execute("INSERT INTO mutes VALUES (1, 10, 99)")
