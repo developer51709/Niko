@@ -74,6 +74,13 @@ def _snapshot(guild_id: int, user_id: int, channel_id: int | None) -> dict:
     # token because an <img> request cannot send the panel's bearer header.
     if not isinstance(snapshot, dict):
         return {"ok": False, "error": "bot_unavailable"}
+    if not snapshot.get("ok"):
+        # The panel shows this text, and the log is the only place the reason is
+        # kept when a member reports that the player never opened.
+        log.info(
+            "MusicActivity",
+            f"State refused for guild {guild_id}: {snapshot.get('error')}",
+        )
     track = snapshot.get("track")
     if snapshot.get("ok") and isinstance(track, dict) and track.get("artwork"):
         # Discord and the browser cache an image by its URL, so a stable URL kept

@@ -114,8 +114,30 @@ function errorText(code?: string) {
     case "playlist_editor_only": return "Only this playlist's editors can change it.";
     case "playlist_duplicate": return "That track is already in the playlist.";
     case "unauthorized": return "Your player session expired. Reopen the player from Discord.";
+    case "bad_guild": return "Discord did not send the server. Reopen the player from Discord.";
+    case "bad_request": return "Discord sent an incomplete request. Reopen the player.";
     default: return "That did not work. Try again.";
   }
+}
+
+/**
+ * Give a startup step a deadline.
+ *
+ * Discord's SDK keeps a promise open until its client answers, so a client that
+ * never answers left the panel on "Connecting to Discord…" forever with no way
+ * to find out why. Every step now ends, and the message names the step.
+ */
+function stepped<T>(label: string, work: Promise<T>, seconds = 15): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(
+      () => reject(new Error(`The ${label} step did not answer in ${seconds}s.`)),
+      seconds * 1000,
+    );
+    work.then(
+      (value) => { window.clearTimeout(timer); resolve(value); },
+      (error) => { window.clearTimeout(timer); reject(error); },
+    );
+  });
 }
 
 function embedded() {
@@ -250,6 +272,7 @@ export function ActivityApp() {
       });
     } catch {
       setProblem("Could not reach the bot. Retrying…");
+      setStatus((current) => (current === "connecting" ? "error" : current));
       return null;
     }
     const data = await response.json().catch(() => ({}));
@@ -259,7 +282,11 @@ export function ActivityApp() {
       return null;
     }
     if (!response.ok || !data.ok) {
-      setProblem(errorText(data.error));
+      const reason = errorText(data.error);
+      setProblem(reason);
+      // A refused first read is a start failure, not something to hide behind
+      // the spinner: without this the panel never showed why it stopped.
+      setStatus((current) => (current === "connecting" ? "error" : current));
       return null;
     }
     setProblem(null);
@@ -304,39 +331,43 @@ export function ActivityApp() {
       }
       try {
         const sdk = new window.DiscordSDK(window.__NIKO_ACTIVITY__?.clientId || "");
-        await sdk.ready();
+        await stepped("Discord handshake", sdk.ready(), 15);
 
         let authorization: { code: string };
         try {
-          authorization = await sdk.commands.authorize({
+          authorization = await stepped("Discord sign-in", sdk.commands.authorize({
             client_id: window.__NIKO_ACTIVITY__?.clientId,
             response_type: "code",
             state: "",
             prompt: "none",
             scope: ["identify", "guilds", "rpc.activities.write"],
-          });
+          }), 20);
         } catch {
           // A client that has not granted rich-presence access can still use
           // every playback control, so fall back to the plain sign-in scopes.
-          authorization = await sdk.commands.authorize({
+          authorization = await stepped("Discord sign-in", sdk.commands.authorize({
             client_id: window.__NIKO_ACTIVITY__?.clientId,
             response_type: "code",
             state: "",
             prompt: "none",
             scope: ["identify", "guilds"],
-          });
+          }), 20);
         }
 
-        const tokenResponse = await fetch("/api/activity/token", {
+        const tokenResponse = await stepped("bot sign-in", fetch("/api/activity/token", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ code: authorization.code }),
-        });
+        }), 20);
         const tokenData = await tokenResponse.json().catch(() => ({}));
         if (!tokenResponse.ok || !tokenData.session) {
           throw new Error(tokenData.error || "Discord sign-in failed.");
         }
-        await sdk.commands.authenticate({ access_token: tokenData.access_token });
+        await stepped(
+          "Discord confirmation",
+          sdk.commands.authenticate({ access_token: tokenData.access_token }),
+          15,
+        );
 
         if (cancelled) return;
         sdkRef.current = sdk;
@@ -353,10 +384,11 @@ export function ActivityApp() {
         poll = window.setInterval(refresh, 4000);
         tick = window.setInterval(() => setClockNow(Date.now()), 500);
       } catch (error) {
+        const detail = error instanceof Error ? error.message : String(error);
         console.error("Niko Player failed to start", error);
         if (!cancelled) {
           setStatus("error");
-          setProblem("The player could not connect. Reopen it from Discord.");
+          setProblem(`The player could not start. ${detail}`);
         }
       }
     };
@@ -488,6 +520,8 @@ export function ActivityApp() {
           <div className="brand"><span className="brand-mark">n</span><span>niko</span></div>
           <h1>Player unavailable</h1>
           <p className="activity-muted">{problem}</p>
+          <button className="button button-primary button-small"
+            onClick={() => window.location.reload()}>Try again</button>
         </main>
       </ActivityFrame>
     );
