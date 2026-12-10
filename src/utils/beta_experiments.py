@@ -24,21 +24,26 @@ EXPERIMENTS: tuple[Experiment, ...] = (
     Experiment(
         key="autoplay-algorithm",
         name="Local autoplay algorithm",
-        summary="Autoplay built from your server's likes and play history, without Last.fm.",
+        summary=(
+            "Autoplay picks from your listeners' likes and plays instead of "
+            "Last.fm's similar artists."
+        ),
         status="In development",
         details=(
-            "Niko collects the liked songs and the play history of the members "
-            "in the voice channel and scores them by how often those members "
-            "also listen to the artist that is playing. A like weighs fully; a "
-            "played track weighs less, but a track played many times comes close "
-            "to a like. The queue keeps one slot per song and at most two per "
-            "artist, and every version of a song (live, remix, sped up, "
-            "remaster) counts as that one song. A search result is only queued "
-            "when its title and length match the pick.\n\n"
-            "Last.fm is still used as a fallback, so the queue keeps going "
-            "while the experiment is unfinished.\n\n"
-            "Expected next: skips, so the score learns what people pass over as "
-            "well as what they play."
+            "**Better picks.** The next songs come from what the members in "
+            "the voice channel have liked and played, not from a global list "
+            "of artists that sound similar. A server with its own taste stops "
+            "getting a generic radio.\n\n"
+            "**What it fixes.** Small artists and odd uploads keep playing: a "
+            "track Last.fm has never heard still gets a next song. The same "
+            "song is never queued twice, and at most two songs in a row come "
+            "from one artist.\n\n"
+            "**What it costs.** It needs likes or plays from the people who "
+            "are listening. With none, autoplay falls back to Last.fm. Each "
+            "refill searches for every pick, so it fills a few seconds later "
+            "than before, and a pick with no matching video is dropped.\n\n"
+            "**Not done yet.** Skips are not counted, so it cannot tell what "
+            "people skip."
         ),
     ),
 )
