@@ -74,8 +74,12 @@ def gif_size(output: BytesIO) -> tuple[int, int]:
     the probe is closed again instead of holding the frame stack next to the
     upload that is about to be sent.
     """
-    with Image.open(output) as probe:
-        return probe.size
+    try:
+        with Image.open(output) as probe:
+            return probe.size
+    finally:
+        # Probing reads the header; the upload must still start at byte zero.
+        output.seek(0)
 
 
 def _title_text(text: str) -> str:
@@ -91,8 +95,11 @@ def card_filename(output: BytesIO, stem: str) -> str:
     a file whose name and bytes disagree can show as a download instead of an
     image.
     """
-    with Image.open(output) as probe:
-        extension = (probe.format or "PNG").lower()
+    try:
+        with Image.open(output) as probe:
+            extension = (probe.format or "PNG").lower()
+    finally:
+        output.seek(0)
     return f"{stem}.{extension}"
 
 

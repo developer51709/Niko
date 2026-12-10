@@ -142,3 +142,55 @@ def test_a_still_caption_is_named_after_its_real_format(monkeypatch):
     out = pt.caption_top(_source(), "still")
 
     assert card_filename(out, "caption") == "caption.png"
+
+
+def test_probing_the_picture_does_not_cut_off_the_upload(monkeypatch):
+    """Measuring the size and format must not leave the stream partway in."""
+    import asyncio
+
+    from cogs.utility.image_tools import card_filename, gif_size
+    from utils.image import cards
+
+    _stub_cdn(monkeypatch)
+    out = pt.caption_top(_source(), "yummy")
+
+    gif_size(out)
+    card_filename(out, "caption_top")
+
+    sent = {}
+
+    async def send(card):
+        sent["data"] = card.fp.read()
+
+    asyncio.run(cards.send_card(send, buffer=out, filename="caption_top.png"))
+
+    with Image.open(io.BytesIO(sent["data"])) as uploaded:
+        assert uploaded.format == "PNG"
+        uploaded.load()
+
+
+def test_a_jpeg_source_still_uploads_a_complete_png(monkeypatch):
+    import asyncio
+
+    from cogs.utility.image_tools import card_filename, gif_size
+    from utils.image import cards
+
+    _stub_cdn(monkeypatch)
+    jpeg = io.BytesIO()
+    Image.new("RGB", (735, 589), (90, 160, 120)).save(jpeg, "JPEG", quality=90)
+    jpeg.seek(0)
+
+    out = pt.process_image_animated(jpeg, lambda raw: pt.caption_top(raw, "💩 yummy"))
+    gif_size(out)
+    filename = card_filename(out, "caption_top")
+
+    sent = {}
+
+    async def send(card):
+        sent["data"] = card.fp.read()
+
+    asyncio.run(cards.send_card(send, buffer=out, filename=filename))
+
+    with Image.open(io.BytesIO(sent["data"])) as uploaded:
+        assert uploaded.format == "PNG"
+        uploaded.load()

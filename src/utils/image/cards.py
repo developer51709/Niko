@@ -48,13 +48,27 @@ def release_card(card) -> None:
         logging.debug("Cards", "Closing an uploaded card stream failed.")
 
 
+def _card_file(buffer, filename: str) -> discord.File:
+    """A file that uploads from the first byte.
+
+    A caller often measures the picture with ``Image.open`` before sending it,
+    and that probe leaves the stream partway in. ``discord.File`` uploads from
+    the current position, so without this rewind Discord receives a picture
+    with its header cut off and shows a dead image.
+    """
+    seek = getattr(buffer, "seek", None)
+    if seek is not None:
+        seek(0)
+    return discord.File(buffer, filename)
+
+
 async def send_card(send, *, buffer, filename: str):
     """Hand *buffer* to *send* as a ``discord.File``, then free it.
 
     ``send`` receives the finished file, so the caller keeps its own route (an
     edit, a reply, an interaction follow-up) and still cannot forget the release.
     """
-    card = discord.File(buffer, filename)
+    card = _card_file(buffer, filename)
     try:
         return await send(card)
     finally:
@@ -67,7 +81,7 @@ async def edit_with_card(message, *, view, buffer, filename: str):
     This is the one way the economy, shop, level and Spotify cards are sent, so a
     command cannot upload a card and forget to release it.
     """
-    card = discord.File(buffer, filename)
+    card = _card_file(buffer, filename)
     try:
         return await message.edit(view=view, attachments=[card])
     finally:
