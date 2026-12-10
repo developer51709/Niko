@@ -105,7 +105,8 @@ class Beta(commands.Cog):
     @beta_access()
     async def beta_experiments(self, ctx: commands.Context):
         """List every active experiment, with a detail page for each."""
-        await ctx.send(view=ExperimentsView(active_experiments()))
+        panel = ExperimentsView(active_experiments())
+        panel.message = await ctx.send(view=panel)
 
 
 async def setup(bot):
