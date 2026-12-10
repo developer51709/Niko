@@ -8,6 +8,7 @@ from PIL import Image
 from utils.image.cards import reply_with_card, send_card
 from utils.image.extractor import extract_image_from_message
 from utils.image.pil_tools import (
+    format_caption_text,
     grayscale,
     invert_colors,
     blur_image,
@@ -75,6 +76,24 @@ def gif_size(output: BytesIO) -> tuple[int, int]:
     """
     with Image.open(output) as probe:
         return probe.size
+
+
+def _title_text(text: str) -> str:
+    """The caption on one clean heading line, with its emoji tokens intact."""
+    text = format_caption_text(text).replace("\n", " ")
+    return text or "…"
+
+
+def card_filename(output: BytesIO, stem: str) -> str:
+    """Name an upload after its real format, so Discord decodes it inline.
+
+    A still picture comes back as a PNG even when the effect's name says GIF;
+    a file whose name and bytes disagree can show as a download instead of an
+    image.
+    """
+    with Image.open(output) as probe:
+        extension = (probe.format or "PNG").lower()
+    return f"{stem}.{extension}"
 
 
 def build_cv2_container(
@@ -223,12 +242,12 @@ class CaptionModal(discord.ui.Modal):
 
         if self.position == "top":
             processor = lambda r: caption_top(r, text)
-            title = tr(self.locale, "img_title_caption", text=text)
-            filename = "caption_top.gif"
+            title = tr(self.locale, "img_title_caption", text=_title_text(text))
+            stem = "caption_top"
         else:
             processor = lambda r: caption_bottom(r, text)
-            title = tr(self.locale, "img_title_caption_bottom", text=text)
-            filename = "caption_bottom.gif"
+            title = tr(self.locale, "img_title_caption_bottom", text=_title_text(text))
+            stem = "caption_bottom"
 
         await interaction.response.defer()
 
@@ -236,6 +255,7 @@ class CaptionModal(discord.ui.Modal):
         loop = asyncio.get_event_loop()
         output = await loop.run_in_executor(None, lambda: process_image_animated(raw, processor))
 
+        filename = card_filename(output, stem)
         width, height = gif_size(output)
 
         view = build_cv2_container(title, filename, width, height, self.locale)
@@ -431,11 +451,12 @@ class ImageTools(commands.Cog):
         async with ctx.typing():
             loop = asyncio.get_event_loop()
             output = await loop.run_in_executor(None, lambda: process_image_animated(raw, processor))
+            filename = card_filename(output, "caption_top")
             width, height = gif_size(output)
         view = build_cv2_container(
-            tr(ctx, "img_title_caption", text=text), "caption_top.gif", width, height, ctx
+            tr(ctx, "img_title_caption", text=_title_text(text)), filename, width, height, ctx
         )
-        await reply_with_card(ctx, view=view, buffer=output, filename="caption_top.gif")
+        await reply_with_card(ctx, view=view, buffer=output, filename=filename)
 
     @commands.command(name="captionbottom", help=CMDS.help("captionbottom"))
     async def caption_bottom_prefix(self, ctx: commands.Context, *, text: str):
@@ -447,14 +468,13 @@ class ImageTools(commands.Cog):
         async with ctx.typing():
             loop = asyncio.get_event_loop()
             output = await loop.run_in_executor(None, lambda: process_image_animated(raw, processor))
+            filename = card_filename(output, "caption_bottom")
             width, height = gif_size(output)
         view = build_cv2_container(
-            tr(ctx, "img_title_caption_bottom", text=text),
-            "caption_bottom.gif", width, height, ctx,
+            tr(ctx, "img_title_caption_bottom", text=_title_text(text)),
+            filename, width, height, ctx,
         )
-        await reply_with_card(
-            ctx, view=view, buffer=output, filename="caption_bottom.gif"
-        )
+        await reply_with_card(ctx, view=view, buffer=output, filename=filename)
 
     # ──────────── new prefix commands ────────────
 

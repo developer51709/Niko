@@ -8,21 +8,22 @@ from utils import logging
 from utils.image._font_resolver import get_bold, draw_textlength
 
 
-# Unicode emoji detection
+# Unicode emoji detection. One match is one emoji cluster: a pictograph with
+# its variation selector, skin tone or keycap, joined sequences such as a
+# family, and flag pairs. Twemoji names an asset after exactly that cluster.
+_EMOJI_PICTURE = (
+    "[\U0001F000-\U0001FAFF\U00002600-\U000027BF\U00002B00-\U00002BFF]"
+)
 EMOJI_RE = re.compile(
-    "[\U0001F600-\U0001F64F"
-    "\U0001F300-\U0001F5FF"
-    "\U0001F680-\U0001F6FF"
-    "\U0001F700-\U0001F77F"
-    "\U0001F900-\U0001F9FF"
-    "\U0001F1E6-\U0001F1FF"
-    "]+"
+    "(?:"
+    "[\U0001F1E6-\U0001F1FF]{2}"
+    "|[0-9#*]\uFE0F?\u20E3"
+    f"|{_EMOJI_PICTURE}[\uFE0F\U0001F3FB-\U0001F3FF\u20E3]*"
+    f"(?:\u200D{_EMOJI_PICTURE}[\uFE0F\U0001F3FB-\U0001F3FF]*)*"
+    ")"
 )
 
 DISCORD_EMOJI_RE = re.compile(r"<a?:[A-Za-z0-9_~\-]+:(\d+)>")
-
-def get_emoji_url(emoji_id: str) -> str:
-    return f"https://cdn.discordapp.com/emojis/{emoji_id}.png"
 
 # Cache to avoid re-downloading. The images are small (72px squares), but the
 # key space is not: a caption can name any custom emoji, and an unbounded cache
@@ -45,25 +46,123 @@ def _load_image_from_url(url: str) -> Image.Image:
     return img.copy()
 
 def _render_twemoji(char: str, size: int) -> Image.Image:
-    codepoints = "-".join(f"{ord(c):x}" for c in char)
+    # Twemoji names a sequence by its code points without the variation
+    # selector, so "❤️" asks for 2764.png rather than 2764-fe0f.png.
+    codepoints = "-".join(f"{ord(c):x}" for c in char if c != "\ufe0f")
     url = f"https://cdnjs.cloudflare.com/ajax/libs/twemoji/14.0.2/72x72/{codepoints}.png"
     img = _load_image_from_url(url)
     return img.resize((size, size), Image.LANCZOS)
 
+#: Emoji ids that the CDN refused in both formats, so a long GIF is not slowed
+#: down by the same failed request on every frame.
+_EMOJI_FAILED: set[str] = set()
+_EMOJI_FAILED_LIMIT = 256
+_PLACEHOLDER_CACHE: dict[int, Image.Image] = {}
+
+def _placeholder_emoji(size: int) -> Image.Image:
+    """A plain square that stands in for an emoji that could not be loaded."""
+    cached = _PLACEHOLDER_CACHE.get(size)
+    if cached is not None:
+        return cached.copy()
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    draw.rounded_rectangle(
+        [1, 1, size - 2, size - 2],
+        radius=max(3, size // 6),
+        fill=(226, 226, 226, 255),
+    )
+    _PLACEHOLDER_CACHE[size] = img
+    return img.copy()
+
 def _render_custom_emoji(emoji_id: str, size: int) -> Image.Image:
-    # Try PNG first, but animated emojis may only be available as GIFs.
-    url_png = get_emoji_url(emoji_id)
-    try:
-        img = _load_image_from_url(url_png)
-    except Exception:
-        # fallback to gif variant
-        url_gif = f"https://cdn.discordapp.com/emojis/{emoji_id}.gif"
-        img = _load_image_from_url(url_gif)
-    return img.resize((size, size), Image.LANCZOS)
+    """Download one custom emoji, or draw its placeholder. Never raises."""
+    if emoji_id in _EMOJI_FAILED:
+        return _placeholder_emoji(size)
+    # Animated emojis are only served as GIFs, static ones as PNGs.
+    for extension in ("png", "gif"):
+        try:
+            img = _load_image_from_url(
+                f"https://cdn.discordapp.com/emojis/{emoji_id}.{extension}"
+            )
+        except Exception:
+            continue
+        return img.resize((size, size), Image.LANCZOS)
+    while len(_EMOJI_FAILED) >= _EMOJI_FAILED_LIMIT:
+        _EMOJI_FAILED.pop()
+    _EMOJI_FAILED.add(emoji_id)
+    return _placeholder_emoji(size)
 
 # ---------------------------------------------------------
 # UNIVERSAL INLINE TEXT + EMOJI RENDERER
 # ---------------------------------------------------------
+
+#: Markdown that Discord would style, and that a bitmap caption must drop so
+#: the characters themselves do not end up drawn.
+_CAPTION_MARKDOWN = (
+    re.compile(r"\*\*\*(?=\S)(.+?)(?<=\S)\*\*\*"),
+    re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*"),
+    re.compile(r"__(?=\S)(.+?)(?<=\S)__"),
+    re.compile(r"~~(?=\S)(.+?)(?<=\S)~~"),
+    re.compile(r"\*(?=\S)(.+?)(?<=\S)\*"),
+    re.compile(r"(?<![\w_])_(?=\S)(.+?)(?<=\S)_(?![\w_])"),
+    re.compile(r"`(?=\S)(.+?)(?<=\S)`"),
+)
+
+_CAPTION_LINE_PREFIX = re.compile(r"^\s{0,3}(?:#{1,3}|>|-\#)\s+")
+
+
+def _strip_caption_markdown(text: str) -> str:
+    for pattern in _CAPTION_MARKDOWN:
+        text = pattern.sub(r"\1", text)
+    return text
+
+
+def format_caption_text(text: str) -> str:
+    """The caption as plain, tidy lines.
+
+    Discord's formatting characters would otherwise be drawn as literal
+    asterisks and tildes. Custom emoji tokens are split out first, because their
+    names carry underscores that the emphasis patterns must not touch.
+    """
+    text = str(text or "")
+    text = text.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+
+    parts: list[str] = []
+    pos = 0
+    for match in DISCORD_EMOJI_RE.finditer(text):
+        parts.append(_strip_caption_markdown(text[pos:match.start()]))
+        parts.append(match.group(0))
+        pos = match.end()
+    parts.append(_strip_caption_markdown(text[pos:]))
+    text = "".join(parts)
+
+    lines: list[str] = []
+    for line in text.split("\n"):
+        line = _CAPTION_LINE_PREFIX.sub("", line.strip())
+        line = re.sub(r" {2,}", " ", line)
+        # A paragraph break is one empty line; the rest is typing noise.
+        if not line and lines and not lines[-1]:
+            continue
+        lines.append(line)
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
+
+def _inline_text_width(text: str, font, emoji_size: int, measure=None) -> float:
+    """Width of a line exactly as it is drawn: emojis are squares, not glyphs."""
+    if measure is None:
+        measure = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    total = 0.0
+    for token in _tokenize_inline_text(text):
+        if token["type"] in ("emoji", "unicode_emoji"):
+            total += emoji_size + 2
+        else:
+            total += draw_textlength(measure, token["text"], font=font)
+    return total
+
 
 def _tokenize_inline_text(text: str) -> list[dict]:
     tokens: list[dict] = []
@@ -112,31 +211,34 @@ def draw_text_with_emojis(
     cursor_x = x
 
     for token in _tokenize_inline_text(text):
-        if token["type"] == "emoji":
+        if token["type"] in ("emoji", "unicode_emoji"):
             try:
-                emoji_img = _render_custom_emoji(token["id"], emoji_size)
+                if token["type"] == "emoji":
+                    emoji_img = _render_custom_emoji(token["id"], emoji_size)
+                else:
+                    emoji_img = _render_twemoji(token["text"], emoji_size)
+            except Exception:
+                emoji_img = None
+
+            if emoji_img is not None:
                 ox = int(cursor_x)
                 oy = int(y - emoji_size // 2)
                 # Clamp into canvas bounds so emojis don't render off-canvas
                 ox = max(0, min(ox, canvas.width - emoji_img.width))
                 oy = max(0, min(oy, canvas.height - emoji_img.height))
                 canvas.alpha_composite(emoji_img, (ox, oy))
-                cursor_x += emoji_img.width + 2
-            except Exception:
-                pass
-            continue
-
-        if token["type"] == "unicode_emoji":
-            try:
-                emoji_img = _render_twemoji(token["text"], emoji_size)
-                ox = int(cursor_x)
-                oy = int(y - emoji_size // 2)
-                ox = max(0, min(ox, canvas.width - emoji_img.width))
-                oy = max(0, min(oy, canvas.height - emoji_img.height))
-                canvas.alpha_composite(emoji_img, (ox, oy))
-                cursor_x += emoji_img.width + 2
-            except Exception:
-                pass
+            else:
+                # No artwork: draw the character itself so the words stay whole.
+                draw.text(
+                    (cursor_x, y),
+                    token["text"],
+                    font=font,
+                    fill=fill,
+                    stroke_width=stroke_width,
+                    stroke_fill=stroke_fill,
+                    anchor="lm",
+                )
+            cursor_x += emoji_size + 2
             continue
 
         draw.text(
@@ -345,9 +447,7 @@ def _wrap_to_pixel_width(
         return bool(DISCORD_EMOJI_RE.fullmatch(token))
 
     def _segment_width(token: str) -> float:
-        if _is_emoji_token(token):
-            return float(emoji_size + 2)
-        return draw_textlength(measure, token, font=font)
+        return _inline_text_width(token, font, emoji_size, measure)
 
     lines: list[str] = []
     for paragraph in text.split("\n"):
@@ -412,6 +512,11 @@ def _wrap_to_pixel_width(
 
 
 def _draw_caption_block(img: Image.Image, text: str, position: str = "top") -> Image.Image:
+    text = format_caption_text(text)
+    if not text:
+        # Nothing readable to draw: hand back a valid image, not a blank strip.
+        return img
+
     width, height = img.size
 
     # Font sized relative to the image, but with sensible bounds so very
@@ -424,25 +529,6 @@ def _draw_caption_block(img: Image.Image, text: str, position: str = "top") -> I
     text_max_width = max(1, width - side_padding * 2)
     emoji_size = int(font_size * 1.1)
 
-    def _rendered_text_width(line: str) -> float:
-        parts = []
-        pos = 0
-        for m in DISCORD_EMOJI_RE.finditer(line):
-            if m.start() > pos:
-                parts.append(line[pos:m.start()])
-            parts.append(m.group(0))
-            pos = m.end()
-        if pos < len(line):
-            parts.append(line[pos:])
-        total = 0.0
-        measure = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
-        for part in parts:
-            if DISCORD_EMOJI_RE.fullmatch(part):
-                total += float(emoji_size + 2)
-            else:
-                total += draw_textlength(measure, part, font=font)
-        return total
-
     # Pixel-accurate wrapping
     lines = _wrap_to_pixel_width(text, font, text_max_width, emoji_size)
 
@@ -453,6 +539,8 @@ def _draw_caption_block(img: Image.Image, text: str, position: str = "top") -> I
     except Exception:
         bbox_one = ImageDraw.Draw(img).textbbox((0, 0), "Ay", font=font)
         line_height = bbox_one[3] - bbox_one[1]
+    # An emoji is taller than the text around it; the band must hold it whole.
+    line_height = max(line_height, emoji_size + 4)
 
     line_spacing = int(line_height * 0.18)
     text_block_h = line_height * len(lines) + line_spacing * max(0, len(lines) - 1)
@@ -474,11 +562,10 @@ def _draw_caption_block(img: Image.Image, text: str, position: str = "top") -> I
         block_top = height
         paste_y = 0
 
-    measure = ImageDraw.Draw(canvas)
     text_top = block_top + pad_y
     for i, line in enumerate(lines):
-        line_w = _rendered_text_width(line)
-        x = int((width - line_w) // 2)
+        line_w = _inline_text_width(line, font, emoji_size)
+        x = max(0, int((width - line_w) // 2))
         # draw_text_with_emojis uses anchor="lm" → y is the line's vertical centre
         baseline_y = text_top + i * (line_height + line_spacing) + line_height // 2
         draw_text_with_emojis(
