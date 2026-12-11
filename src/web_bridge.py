@@ -85,7 +85,10 @@ def should_forward(path: str) -> bool:
     # The versioned developer API reads the live bot: leaderboards, warns and
     # the member data behind them come from the gateway's state. The API host
     # serves the short form of exactly these paths, so both forms are handed
-    # over.
+    # over. The OpenAPI document is the exception: it is built from the routes
+    # and needs no live state, so the dashboard child answers it locally.
+    if path.rstrip("/") == "/v1/openapi.json":
+        return False
     if path.startswith("/v1/"):
         return True
     if path.startswith(FORWARDED_PUBLIC_PREFIX):

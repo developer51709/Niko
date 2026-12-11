@@ -105,6 +105,10 @@ requires accepting the current text again.
 | GET | `/api/v1/blacklist` | `blacklist:read` | Blacklist records; `?type=users\|guilds\|all` |
 | POST | `/api/v1/blacklist` | `blacklist:write` | Add/remove a blacklist entry (trusted apps only) |
 
+The OpenAPI document for this surface is at `/api/v1/openapi.json`, and at
+`/v1/openapi.json` on the API subdomain. It needs no key and lists the paths,
+scopes and error shape above; import it into a client generator to start.
+
 Send the key as `Authorization: Bearer <key>` or `X-API-Key: <key>`. Missing,
 unknown, and revoked keys return `401`; a valid key without the endpoint's scope
 returns `403`. The current version is `v1`, and breaking changes will use a new

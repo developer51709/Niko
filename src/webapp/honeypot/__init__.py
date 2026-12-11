@@ -230,7 +230,6 @@ PATHS = (
     "/api/swagger.json",
     "/api/v1/.env",
     "/api/v1/download",
-    "/api/v1/openapi.json",
     "/aws/credentials",
     "/azureprofile.json",
     "/buildspec.yml",

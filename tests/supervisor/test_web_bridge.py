@@ -108,6 +108,8 @@ def test_only_live_bot_api_paths_are_forwarded():
     # apex's `/api/v1/...`, so the dashboard child must hand it over too.
     assert should_forward("/v1/economy/leaderboard") is True
     assert should_forward("/v1/guilds/1/levels") is True
+    # The spec is built from the routes and needs no live state.
+    assert should_forward("/v1/openapi.json") is False
     assert should_forward("/api/owner/logs") is False
     # Only the bot child reloads, and only for the supervisor's token.
     assert should_forward("/api/updates/restart") is False

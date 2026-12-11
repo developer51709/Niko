@@ -53,6 +53,38 @@ def test_the_api_host_serves_the_versioned_developer_api(subdomains, monkeypatch
     assert page.status_code == 404
 
 
+def test_the_openapi_document_is_served_on_both_prefixes(subdomains, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+    client = app.test_client()
+
+    on_host = client.get("/v1/openapi.json", base_url="https://api.nikobot.cc")
+    assert on_host.status_code == 200
+    assert on_host.is_json
+    document = on_host.get_json()
+    assert document["openapi"] == "3.1.0"
+    assert "/v1/economy/leaderboard" in document["paths"]
+    assert {entry["url"] for entry in document["servers"]} == {
+        "https://api.nikobot.cc",
+        "https://nikobot.cc/api",
+    }
+
+    on_apex = client.get("/api/v1/openapi.json")
+    assert on_apex.status_code == 200
+    assert on_apex.get_json()["paths"] == document["paths"]
+
+
+def test_the_openapi_document_names_the_scope_of_every_endpoint(subdomains, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+    document = app.test_client().get("/v1/openapi.json", base_url="https://api.nikobot.cc").get_json()
+
+    assert document["components"]["securitySchemes"]["bearerAuth"]["scheme"] == "bearer"
+    for path, operations in document["paths"].items():
+        for method, operation in operations.items():
+            assert method in {"get", "put", "post", "delete"}
+            assert "`" in operation["description"], path
+            assert "401" in operation["responses"], path
+
+
 def test_the_api_host_is_served_not_treated_as_an_unknown_subdomain(subdomains, monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
 

@@ -14,7 +14,7 @@ import time
 
 from flask import g, jsonify, request
 
-from .. import leaderboard_cache
+from .. import leaderboard_cache, openapi
 from .. import server as _server
 from ..api_errors import error_response
 from ..developer import applications, portal
@@ -564,6 +564,19 @@ def api_developer_review_appeal(appeal_id):
 
 
 # ── Versioned public API ─────────────────────────────────────────────────────
+
+@app.route("/api/v1/openapi.json")
+@app.route("/v1/openapi.json")
+def api_v1_openapi():
+    """The OpenAPI document, so a client can find the API from either prefix.
+
+    It needs no key and lists only the documented surface. It is built here
+    rather than by the bot, so it stays readable while the bot child restarts.
+    """
+    response = jsonify(openapi.document())
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return response
+
 
 def _economy_leaderboard():
     page, page_size, offset = _page_args()
