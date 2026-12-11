@@ -28,6 +28,40 @@ def _web_source(*parts: str) -> str:
     return (Path(__file__).resolve().parents[1] / "web" / "src" / Path(*parts)).read_text(encoding="utf-8")
 
 
+def test_the_api_host_serves_the_versioned_developer_api(subdomains, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+    client = app.test_client()
+
+    # The path the docs advertise reaches the API route instead of the site's
+    # 404 page. Without a key the route itself answers 401.
+    response = client.get(
+        "/v1/economy/leaderboard", base_url="https://api.nikobot.cc"
+    )
+    assert response.status_code == 401
+    assert response.is_json
+
+    # The apex form is the same endpoint on the same host.
+    apex_form = client.get(
+        "/api/v1/economy/leaderboard", base_url="https://api.nikobot.cc"
+    )
+    assert apex_form.status_code == 401
+
+    # Site pages stay on the site's own host.
+    page = client.get(
+        "/dashboard", base_url="https://api.nikobot.cc", headers={"Accept": "text/html"}
+    )
+    assert page.status_code == 404
+
+
+def test_the_api_host_is_served_not_treated_as_an_unknown_subdomain(subdomains, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+
+    assert subdomains.is_api_host("api.nikobot.cc") is True
+    assert subdomains.is_api_host("nikobot.cc") is False
+    assert subdomains.unknown_subdomain("api.nikobot.cc") is False
+    assert subdomains.unknown_subdomain("foo.nikobot.cc") is True
+
+
 def test_the_tickets_view_opens_transcripts_on_the_main_domain():
     # Transcripts are pages of the site, not of the dashboard, so on `dash.` the
     # link has to leave the section host. The API sends an apex path and the

@@ -104,6 +104,10 @@ def test_only_live_bot_api_paths_are_forwarded():
     assert should_forward("/api/status") is True
     assert should_forward("/api/discord/interactions") is True
     assert should_forward("/mcp") is True
+    # The API host serves `/v1/...`, which reads the live bot just like the
+    # apex's `/api/v1/...`, so the dashboard child must hand it over too.
+    assert should_forward("/v1/economy/leaderboard") is True
+    assert should_forward("/v1/guilds/1/levels") is True
     assert should_forward("/api/owner/logs") is False
     # Only the bot child reloads, and only for the supervisor's token.
     assert should_forward("/api/updates/restart") is False

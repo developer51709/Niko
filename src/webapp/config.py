@@ -103,6 +103,24 @@ MCP_SUBDOMAIN = (
 )
 
 
+#: OPTIONAL. Host that serves the public developer API at its root. Blank uses
+#: ``api``: ``https://api.example.com/v1/economy/leaderboard`` is the same
+#: endpoint as ``https://example.com/api/v1/economy/leaderboard``. The host
+#: serves the API paths and nothing else, so a page path there is a 404.
+API_SUBDOMAIN = (
+    (os.environ.get("API_SUBDOMAIN") or "api").strip().lower().split(".")[0]
+    or "api"
+)
+
+
+def is_api_host(host: str | None) -> bool:
+    """Whether this request is for the developer API host."""
+    if not host:
+        return False
+    label = host.split(":", 1)[0].strip().lower().split(".", 1)[0]
+    return label == API_SUBDOMAIN
+
+
 def is_mcp_host(host: str | None) -> bool:
     """Whether this request is for the MCP server host."""
     if not host:
@@ -265,6 +283,10 @@ def unknown_subdomain(host: str | None) -> bool:
     if not domain or name == domain:
         return False
     label, _, rest = name.partition(".")
-    if not rest or label in {"www", ACTIVITY_SUBDOMAIN, MCP_SUBDOMAIN} or label in SUBDOMAIN_SECTIONS:
+    if (
+        not rest
+        or label in {"www", ACTIVITY_SUBDOMAIN, MCP_SUBDOMAIN, API_SUBDOMAIN}
+        or label in SUBDOMAIN_SECTIONS
+    ):
         return False
     return rest == domain or rest.endswith("." + domain)

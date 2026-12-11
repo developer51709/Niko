@@ -82,6 +82,12 @@ def should_forward(path: str) -> bool:
     # so the dashboard child must hand it to the bot child like a live API.
     if path.rstrip("/") == "/mcp":
         return True
+    # The versioned developer API reads the live bot: leaderboards, warns and
+    # the member data behind them come from the gateway's state. The API host
+    # serves the short form of exactly these paths, so both forms are handed
+    # over.
+    if path.startswith("/v1/"):
+        return True
     if path.startswith(FORWARDED_PUBLIC_PREFIX):
         # A challenge token is always in the path, so the prefix matches every
         # form, image and submission and never the entry page, at ``/verify``

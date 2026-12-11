@@ -169,6 +169,20 @@ def route_section_subdomain():
                 target = f"{target}?{request.query_string.decode('utf-8', 'replace')}"
             return redirect(target, code=301)
         return None
+    # The developer API has a host of its own. It serves the API paths — the
+    # versioned form ``/v1/...`` the docs advertise, and the apex form
+    # ``/api/v1/...`` — plus the sign-in and bot paths every host keeps. A page
+    # path there is a 404: the site stays on its own host.
+    if config.is_api_host(host):
+        if request.path.startswith(("/api/", "/v1/", "/auth/", "/bot/")):
+            return None
+        shipped = os.path.isfile(os.path.join(WEB_DIST_DIR, request.path.lstrip("/")))
+        if not shipped:
+            response = social.render_site_shell()
+            response.status_code = 404
+            return response
+        return None
+
     # The bot's own assets (its README card and the favicon drawn by
     # `/bot/favicon.svg`) answer on every host, like the API and sign-in do.
     if config.unknown_subdomain(host) and not request.path.startswith(("/api/", "/auth/", "/bot/")):
