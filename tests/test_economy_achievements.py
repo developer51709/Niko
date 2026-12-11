@@ -121,6 +121,32 @@ class AchievementCatalogueTests(unittest.TestCase):
         negative = {"progress": lambda d: (-5, 10)}
         self.assertEqual(achievement_progress(negative, {}), (0, 10))
 
+    def test_a_finished_badge_locks_its_bar_at_the_target(self):
+        # The reward is paid once, so the bar must not follow a counter that
+        # moves afterwards: a broken daily streak is the usual case.
+        meta = ACHIEVEMENTS["voter_regular"]
+        finished = {"votes": 1, "achievements": ["voter_regular"]}
+        self.assertEqual(
+            achievement_progress(meta, finished, achievement_id="voter_regular"),
+            (10, 10),
+        )
+        # An unearned badge keeps counting from the live value.
+        self.assertEqual(
+            achievement_progress(meta, {"votes": 1}, achievement_id="voter_regular"),
+            (1, 10),
+        )
+
+    def test_a_finished_seasonal_badge_keeps_a_full_bar_out_of_season(self):
+        seasonal_id = next(
+            name for name, entry in ACHIEVEMENTS.items() if entry.get("season")
+        )
+        meta = ACHIEVEMENTS[seasonal_id]
+        data = {"achievements": [seasonal_id]}
+        current, target = achievement_progress(
+            meta, data, now=0, achievement_id=seasonal_id
+        )
+        self.assertEqual((current, target), (target, target))
+
     def test_real_badges_report_progress_against_their_own_account(self):
         current, target = achievement_progress(ACHIEVEMENTS["voter_regular"], {"votes": 4})
         self.assertEqual((current, target), (4, 10))
@@ -286,6 +312,16 @@ class DashboardPayloadTests(unittest.TestCase):
             self.assertLessEqual(entry["progress"]["current"], entry["progress"]["target"])
             self.assertLessEqual(entry["progress"]["percent"], 100)
             self.assertGreaterEqual(entry["progress"]["percent"], 0)
+
+    def test_a_finished_badge_locks_its_bar_in_the_dashboard_payload(self):
+        entries = achievement_entries(
+            {"achievements": json.dumps(["first_paycheck"]), "times_worked": 0}
+        )
+        entry = next(item for item in entries if item["id"] == "first_paycheck")
+        self.assertEqual(
+            entry["progress"]["current"], entry["progress"]["target"]
+        )
+        self.assertEqual(entry["progress"]["percent"], 100)
 
     def test_achievement_entries_handle_an_unknown_id_and_no_account(self):
         entries = achievement_entries({"achievements": json.dumps(["deleted_badge"])})

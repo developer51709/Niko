@@ -764,13 +764,22 @@ def achievement_progress(
     """
     seasonal = seasonal_progress(meta, data, now=now, achievement_id=achievement_id)
     if seasonal is not None:
-        return seasonal
-    try:
-        current, target = meta["progress"](data)
-    except Exception:
-        return (0, 1)
-    target = max(1, int(target))
-    return (max(0, min(int(current), target)), target)
+        current, target = seasonal
+    else:
+        try:
+            current, target = meta["progress"](data)
+        except Exception:
+            return (0, 1)
+        target = max(1, int(target))
+        current = max(0, min(int(current), target))
+
+    # A finished badge is history. Its reward is paid once, so the bar behind it
+    # is locked at the target: a daily streak that breaks, a season window that
+    # closes or a balance that falls must not redraw a finished badge.
+    earned = data.get("achievements") or ()
+    if achievement_id is not None and achievement_id in earned:
+        return (target, target)
+    return (current, target)
 
 
 def _check_achievements(data: dict, *, now=None, lang: str = "en") -> list[str]:
