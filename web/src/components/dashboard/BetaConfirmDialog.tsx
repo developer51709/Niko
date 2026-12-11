@@ -1,6 +1,9 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "../Icon";
+
+/** How long the closing animation runs before the popup leaves the page. */
+const EXIT_MS = 300;
 
 /**
  * The beta confirmation prompt.
@@ -44,6 +47,27 @@ export function BetaConfirmDialog({
   const headingId = useId();
   const bodyId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  // The popup stays on the page for the length of its closing animation. It
+  // unrolls the entrance: a blur, a fade and the same turn, played backwards.
+  const [mounted, setMounted] = useState(open);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      setClosing(false);
+      return;
+    }
+    if (!mounted) return;
+    const reduced = typeof window !== "undefined"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setClosing(true);
+    const timer = window.setTimeout(() => {
+      setMounted(false);
+      setClosing(false);
+    }, reduced ? 0 : EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [open, mounted]);
 
   useEffect(() => {
     if (!open) return;
@@ -58,11 +82,11 @@ export function BetaConfirmDialog({
     return () => document.removeEventListener("keydown", handle);
   }, [open, busy, onCancel]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   return createPortal(
     <div
-      className="beta-confirm-backdrop"
+      className={`beta-confirm-backdrop${closing ? " is-closing" : ""}`}
       onMouseDown={(event) => {
         // Only a click that starts and ends on the backdrop dismisses: a drag
         // out of the card must not cancel it.
@@ -70,7 +94,7 @@ export function BetaConfirmDialog({
       }}
     >
       <div
-        className={`beta-confirm${danger ? " is-danger" : ""}`}
+        className={`beta-confirm${danger ? " is-danger" : ""}${closing ? " is-closing" : ""}`}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={headingId}

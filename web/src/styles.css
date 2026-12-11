@@ -938,13 +938,22 @@ em { color: var(--accent); font-style: normal; }
   .beta-confirm-footer { flex-direction: row; justify-content: flex-end; }
   .beta-confirm-footer .button { width: auto; }
 }
+/* Closing plays the entrance backwards: the card blurs, fades and turns away,
+   and the backdrop fades with it. */
+.beta-confirm.is-closing { animation: beta-confirm-out .3s cubic-bezier(.67, .17, .62, .64) both; pointer-events: none; }
+.beta-confirm-backdrop.is-closing { animation: beta-confirm-fade-out .3s ease-in both; }
 @keyframes beta-confirm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes beta-confirm-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes beta-confirm-out {
+  from { opacity: 1; filter: blur(0); transform: perspective(500px) translateZ(0) rotateY(0deg) rotateX(0deg); }
+  to { opacity: 0; filter: blur(10px); transform: perspective(500px) translateZ(-100px) rotateY(25deg) rotateX(5deg); }
+}
 @keyframes beta-confirm-in {
   from { opacity: 0; filter: blur(10px); transform: perspective(500px) translateZ(-100px) rotateY(25deg) rotateX(5deg); }
   to { opacity: 1; filter: blur(0); transform: perspective(500px) translateZ(0) rotateY(0deg) rotateX(0deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .beta-confirm-backdrop, .beta-confirm { animation: none; }
+  .beta-confirm-backdrop, .beta-confirm, .beta-confirm.is-closing, .beta-confirm-backdrop.is-closing { animation: none; }
 }
 @media (max-width: 640px) {
   .beta-confirm { padding: 22px 18px; }

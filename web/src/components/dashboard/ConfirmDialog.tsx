@@ -61,8 +61,9 @@ export function ConfirmDialog({
     return () => document.removeEventListener("keydown", handle);
   }, [open, busy, onCancel]);
 
-  if (!open) return null;
-
+  // The beta prompt stays mounted while it closes, so its exit animation can
+  // run; it hides itself when the animation ends. The plain prompt is removed
+  // at once, which is what it always did.
   if (useBetaLook) {
     return (
       <BetaConfirmDialog
@@ -78,6 +79,8 @@ export function ConfirmDialog({
       />
     );
   }
+
+  if (!open) return null;
 
   return createPortal(
     <div
