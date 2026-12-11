@@ -2121,7 +2121,25 @@ def parse_args(argv: list[str] | None = None) -> Options:
 
 
 
+def _load_shared_env() -> None:
+    """Read ``src/.env`` before any child starts.
+
+    Only ``src/bot.py`` loads the file itself. The dashboard and database
+    children inherit the supervisor's environment, and a self-hosted install
+    keeps its secrets (``DISCORD_CLIENT_SECRET``, ``MONGODB_URL``) in
+    ``src/.env`` instead of exporting them. Loading it here is what lets every
+    child see the same values without a second copy in the process
+    environment.
+    """
+    try:
+        from dotenv import load_dotenv
+    except Exception:
+        return
+    load_dotenv(ROOT / "src" / ".env")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _load_shared_env()
     options = parse_args(argv)
     level = getattr(logging, str(options.log_level).upper(), logging.INFO)
     # Same formatter as the bot, so supervised output and the bot's own lines

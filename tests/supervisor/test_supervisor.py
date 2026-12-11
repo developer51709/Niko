@@ -20,6 +20,28 @@ from supervisor import Child, Options, Supervisor  # noqa: E402
 from supervisor_protocol import CONTROL_SOCKET_ENV  # noqa: E402
 
 
+def test_the_supervisor_loads_src_env_for_every_child(monkeypatch, tmp_path):
+    """The dashboard and database children read the supervisor's environment.
+
+    Only ``src/bot.py`` loads ``src/.env`` itself, so a secret kept there (the
+    OAuth client secret, the database URL) reaches the other children only when
+    the supervisor loads that file before it starts them.
+    """
+    import supervisor as supervisor_module
+
+    env_file = tmp_path / "src" / ".env"
+    env_file.parent.mkdir()
+    env_file.write_text("NIKO_SHARED_ENV_TEST=loaded\n", encoding="utf-8")
+
+    monkeypatch.setattr(supervisor_module, "ROOT", tmp_path)
+    monkeypatch.delenv("NIKO_SHARED_ENV_TEST", raising=False)
+    try:
+        supervisor_module._load_shared_env()
+        assert os.environ["NIKO_SHARED_ENV_TEST"] == "loaded"
+    finally:
+        os.environ.pop("NIKO_SHARED_ENV_TEST", None)
+
+
 def test_child_environment_carries_the_control_socket_path(tmp_path):
     options = Options(control_socket=tmp_path / "supervisor.sock")
     supervisor = Supervisor(options)
