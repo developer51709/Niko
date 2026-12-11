@@ -19,7 +19,6 @@ import argparse
 import asyncio
 import contextlib
 import fcntl
-import hmac
 import importlib.util
 import ipaddress
 import json
@@ -543,10 +542,6 @@ class Supervisor:
         app.router.add_get("/health", self._health)
         app.router.add_get("/ready", self._ready)
         app.router.add_get("/supervisor/status", self._public_status)
-        # Recovery path: beta can force an update over the supervisor's own
-        # public listener even when the dashboard child is down.  It is hidden
-        # (404) unless BETA_UPDATE_TOKEN is configured.
-        app.router.add_post("/supervisor/update", self._force_update)
         app.router.add_route("*", "/{tail:.*}", self._proxy)
 
         self._runner = web.AppRunner(app, access_log=None)
@@ -605,48 +600,21 @@ class Supervisor:
             raise web.HTTPNotFound()
         return web.json_response(self._status_snapshot())
 
-    async def _force_update(self, request: web.Request) -> web.Response:
-        """Run a beta-initiated update without relying on the dashboard child.
+    async def _control_update(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Reload the checkout that ``niko update`` just pulled.
 
-        The update itself still runs in the bot child (it owns the modules and
-        the Discord connection), but the supervisor answers on its own public
-        socket, so a crashed or crash-looping dashboard child cannot lock the
-        owner out of the recovery path.  ``BETA_UPDATE_TOKEN`` is the shared
-        secret beta already uses; no new trust relationship is introduced.
+        Nothing is downloaded here: the command runs ``git pull`` first, and
+        this only makes the running bot load what the pull wrote.  The child
+        re-execs itself and hands its listening socket to the new image, so the
+        port never closes and HTTP is never refused; commands go unanswered
+        only for the seconds the new image takes to boot.
         """
-        expected = (os.environ.get("BETA_UPDATE_TOKEN") or "").strip()
-        supplied = request.headers.get("X-Update-Token", "")
-        # Bytes, not str: a non-ASCII header must fail auth like any other wrong
-        # token instead of raising inside compare_digest.
-        if not expected or not hmac.compare_digest(
-            supplied.encode("utf-8", "replace"), expected.encode("utf-8", "replace")
-        ):
-            # Same response as an unconfigured instance: a caller cannot probe
-            # whether this deployment has the recovery path enabled.
-            raise web.HTTPNotFound()
-
-        if request.content_length is not None and request.content_length > 16 * 1024:
-            return web.json_response({"error": "request body is too large"}, status=413)
-        raw = await request.read()
-        if len(raw) > 16 * 1024:
-            return web.json_response({"error": "request body is too large"}, status=413)
-        try:
-            body = json.loads(raw) if raw else {}
-        except (UnicodeDecodeError, json.JSONDecodeError):
-            return web.json_response({"error": "expected a JSON object"}, status=400)
-        if not isinstance(body, dict):
-            return web.json_response({"error": "expected a JSON object"}, status=400)
-        areas = body.get("areas")
-        if areas is not None and (
-            not isinstance(areas, list)
-            or not all(isinstance(name, str) for name in areas)
-        ):
-            return web.json_response(
-                {"error": "areas must be a list of area names"}, status=400
-            )
-
         if self._stopping:
-            return web.json_response({"error": "supervisor is shutting down"}, status=503)
+            return {"ok": False, "error": "supervisor is shutting down"}
+        try:
+            delay = max(0.0, float(payload.get("delay", 2.0) or 0.0))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "delay must be a number"}
         child = self._bot_child
         if (
             child is None
@@ -654,58 +622,62 @@ class Supervisor:
             or child.exit_event.is_set()
             or not child.ready
         ):
-            return web.json_response(
-                {
-                    "error": "the bot child is not ready; no update can run",
-                    "retry_after": 5,
-                },
-                status=503,
-                headers={"Retry-After": "5"},
-            )
+            return {
+                "ok": False,
+                "error": "the bot is not ready; check 'niko service status'",
+                "retry_after": 5,
+            }
         session = self._session
         if session is None:
-            return web.json_response({"error": "supervisor is starting"}, status=503)
+            return {"ok": False, "error": "supervisor is starting"}
 
-        LOG.warning(
-            "forced update requested by beta (areas=%s)",
-            ",".join(areas) if areas else "all",
-        )
-        payload = {"areas": areas} if areas is not None else {}
+        LOG.warning("update requested over the control socket (delay=%.1fs)", delay)
         try:
-            # Applying a bot-core change downloads every file it needs before
-            # requesting a restart, so the read side is deliberately generous.
-            timeout = aiohttp.ClientTimeout(total=900.0, connect=5.0, sock_read=900.0)
             async with session.post(
-                f"http://127.0.0.1:{child.api_port}/api/updates/force",
-                json=payload,
+                f"http://127.0.0.1:{child.api_port}/api/updates/restart",
+                json={"delay": delay},
                 headers={
                     "X-Supervisor-Token": self._internal_token,
                     "Accept": "application/json",
                 },
-                timeout=timeout,
+                timeout=aiohttp.ClientTimeout(total=15.0, connect=5.0),
             ) as response:
                 data = await response.json(content_type=None)
                 status = response.status
         except asyncio.TimeoutError:
-            return web.json_response(
-                {
-                    "error": "the bot child did not finish the update within 15 "
-                    "minutes; it may still be running"
-                },
-                status=504,
-            )
+            return {"ok": False, "error": "the bot child did not answer the restart request"}
         except Exception as exc:
-            LOG.warning("forced update could not reach the bot child: %s", exc)
-            return web.json_response(
-                {"error": "the bot child did not answer the update request"},
-                status=502,
-            )
-        if not isinstance(data, dict):
-            return web.json_response(
-                {"error": "the bot child returned an invalid update response"},
-                status=502,
-            )
-        return web.json_response(data, status=status)
+            LOG.warning("update restart could not reach the bot child: %s", exc)
+            return {"ok": False, "error": "the bot child did not answer the restart request"}
+
+        if status != 200 or not isinstance(data, dict):
+            error = data.get("error") if isinstance(data, dict) else None
+            return {
+                "ok": False,
+                "error": str(error or f"the bot child refused the restart (HTTP {status})"),
+            }
+        # The bot reloads itself in place, so its socket stays open.  Every
+        # other child (the dashboard in split mode, the database child) has no
+        # handoff, so the supervisor stops and replaces it after the same
+        # delay: the proxy and the bot keep serving while it comes back.
+        others = [
+            slot for slot in self._slots.values() if slot.spec.name != child.name
+        ]
+        if others:
+            self._request_restart(delay, "niko update", others)
+        names = [slot.spec.name for slot in others]
+        self._record(
+            "update_accepted", child=child.name, delay=delay, restarted=names
+        )
+        return {
+            "ok": True,
+            "accepted": True,
+            "delay": delay,
+            "pid": data.get("pid"),
+            "in_place": [child.name],
+            "restarted": names,
+            "children": [slot.spec.name for slot in self._slots.values()],
+        }
 
     # ── Child supervision ─────────────────────────────────────────────────
 
@@ -1561,6 +1533,8 @@ class Supervisor:
                 "bot_api_port": self._live_api_port("bot"),
                 "db_api_port": self._live_api_port("db"),
             }
+        if command == "update":
+            return await self._control_update(payload)
         if command == "restart":
             if self._stopping:
                 return {"ok": False, "error": "supervisor is shutting down"}
@@ -2146,24 +2120,8 @@ def parse_args(argv: list[str] | None = None) -> Options:
     )
 
 
-def _load_shared_env() -> None:
-    """Read ``src/.env`` the way the bot child does.
-
-    The force-update endpoint needs ``BETA_UPDATE_TOKEN`` in the supervisor's own
-    environment.  Hosted deployments set it in the process environment, while a
-    self-hosted install follows the setup guide and keeps it in ``src/.env``;
-    loading that file keeps both arrangements working without exporting the
-    secret a second time.
-    """
-    try:
-        from dotenv import load_dotenv
-    except Exception:
-        return
-    load_dotenv(ROOT / "src" / ".env")
-
 
 def main(argv: list[str] | None = None) -> int:
-    _load_shared_env()
     options = parse_args(argv)
     level = getattr(logging, str(options.log_level).upper(), logging.INFO)
     # Same formatter as the bot, so supervised output and the bot's own lines

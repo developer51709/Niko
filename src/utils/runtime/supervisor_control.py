@@ -63,6 +63,17 @@ def request(command: str, *, timeout: float = 5.0, **fields):
     return response
 
 
+def request_update(reason: str = "niko update", delay: float = 2.0) -> dict:
+    """Ask the supervisor to load the checkout a pull just wrote.
+
+    The supervisor restarts the bot child in place: the child hands its open
+    listening socket to the new image, so the port never closes.  """
+    response = request("update", reason=reason, delay=max(0.0, float(delay)))
+    if not response.get("ok"):
+        raise RuntimeError(str(response.get("error") or "the supervisor refused the update"))
+    return response
+
+
 def request_restart(
     reason: str = "control restart",
     delay: float = 2.0,
@@ -83,3 +94,45 @@ def request_restart(
     if not response.get("ok"):
         raise RuntimeError(str(response.get("error") or "the supervisor refused the restart"))
     return response
+
+
+def _main(argv: list[str] | None = None) -> int:
+    """Run one control command from a shell: ``niko update`` uses this."""
+    import argparse
+    import json as _json
+    import sys
+
+    parser = argparse.ArgumentParser(
+        description="Send one command to the supervisor's local control socket."
+    )
+    parser.add_argument(
+        "command", choices=("ping", "status", "update", "restart", "shutdown"),
+    )
+    parser.add_argument("--socket", help=f"control socket path (default: ${CONTROL_SOCKET_ENV})")
+    parser.add_argument("--reason", default="niko update")
+    parser.add_argument("--delay", type=float, default=2.0)
+    parser.add_argument("--child", help="restart target: a child name, or all")
+    args = parser.parse_args(argv)
+
+    if args.socket:
+        # The CLI knows the checkout's socket path; it does not inherit the
+        # supervisor's environment.
+        globals()["socket_path"] = lambda: args.socket  # noqa: F811
+
+    try:
+        if args.command == "update":
+            response = request_update(reason=args.reason, delay=args.delay)
+        elif args.command == "restart":
+            response = request_restart(reason=args.reason, delay=args.delay, child=args.child)
+        else:
+            response = request(args.command)
+    except RuntimeError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 1
+
+    print(_json.dumps(response, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(_main())

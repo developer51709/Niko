@@ -27,10 +27,9 @@ LOCAL_API_PATHS = (
     "/api/config",
     "/api/emojis",
     "/api/site/build",
-    # The update feed and the beta push/recovery routes read files and env, not
-    # the bot.  Keeping them in the dashboard child means beta can still serve
-    # source files while its own bot child restarts, and the supervisor's
-    # loopback-only force route is never reachable through the bridge.
+    # Only the bot child answers an update request, and only for the
+    # supervisor's per-run token.  The dashboard child answers this path itself
+    # (404 without the token), so the bridge never carries it to the bot.
     "/api/updates",
     # Only the bot child answers the Discord relay, and only for the supervisor's
     # per-run credential.  The dashboard child answers this path itself (with a

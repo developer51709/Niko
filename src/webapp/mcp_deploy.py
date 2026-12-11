@@ -214,7 +214,7 @@ def _reload(area: str, changes: list[dict], bot, current: dict) -> dict:
 def apply_payloads(files, bot=None, actor: str = "MCP") -> dict:
     """Write files from an MCP push and reload the areas they belong to.
 
-    The response is deliberately shaped like ``updates.apply`` so the staff page
+    The response is deliberately shaped like an update run so the staff page
     and MCP clients can read the same fields.
     """
     entries = _normalise(files)
@@ -286,7 +286,7 @@ def apply_payloads(files, bot=None, actor: str = "MCP") -> dict:
                         outcome["strategy"] = "requesting a supervised restart"
                         supervised_restart_needed = True
                     else:
-                        updates._inplace_handoff()
+                        updates.inplace_handoff()
                         outcome["strategy"] = "restarting this process in place"
                         handoff_needed = True
                 if name == "webapp" and updates._split_web() and supervisor_control.is_supervised():

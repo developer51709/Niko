@@ -105,8 +105,8 @@ def test_only_live_bot_api_paths_are_forwarded():
     assert should_forward("/api/discord/interactions") is True
     assert should_forward("/mcp") is True
     assert should_forward("/api/owner/logs") is False
-    assert should_forward("/api/updates/force") is False
-    assert should_forward("/api/updates/push") is False
+    # Only the bot child reloads, and only for the supervisor's token.
+    assert should_forward("/api/updates/restart") is False
     assert should_forward("/api/health") is False
     # The Discord relay belongs to the bot child and is answered only for the
     # supervisor's run credential; the public bridge must never hand it over.

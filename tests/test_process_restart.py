@@ -148,7 +148,7 @@ def test_the_probe_does_not_read_the_loaded_handoff_module(monkeypatch):
 def test_the_restart_runs_the_handoff_from_disk_not_the_stale_one(monkeypatch):
     monkeypatch.setitem(sys.modules, "utils.runtime.handoff", SimpleNamespace(schedule=lambda bot: None))
 
-    module = updates._inplace_handoff()
+    module = updates.inplace_handoff()
 
     assert module.INHERITED_FD_ENV == "NIKO_RESTART_FD"
     assert sys.modules["utils.runtime.handoff"] is module
@@ -165,7 +165,7 @@ def test_a_process_with_only_the_successor_handoff_is_told_what_to_do(monkeypatc
     monkeypatch.setitem(sys.modules, "old_handoff_pkg.handoff", previous)
 
     with pytest.raises(RuntimeError) as error:
-        updates._inplace_handoff()
+        updates.inplace_handoff()
 
     assert "apply the Utilities area first" in str(error.value)
     # Nothing is left holding the copy that was just refused.
@@ -194,74 +194,6 @@ def test_serving_falls_back_to_the_socket_on_an_older_api_server():
             pass
 
     assert updates._serving(SimpleNamespace(listening_socket_fd=refuse)) is False
-
-
-def test_a_bot_area_update_schedules_the_in_place_restart(monkeypatch):
-    change = {"path": "src/bot.py", "status": "modified", "bytes": 10, "sha": "sha"}
-    monkeypatch.setattr(updates, "plan", lambda areas=None: {
-        "ok": True,
-        "configured": True,
-        "beta": "https://beta.example",
-        "areas": {"bot": {"label": "Bot core", "changed": 1, "bytes": 10, "files": [change]}},
-        "total_changed": 1,
-        "total_bytes": 10,
-    })
-    monkeypatch.setattr(updates, "_stage_area", lambda name, files, run_id: {"written": 1, "removed": 0, "backup": "x"})
-    monkeypatch.setattr(updates, "_record", lambda run: None)
-    monkeypatch.setattr(updates, "_probe_bot", lambda: None)
-    monkeypatch.setattr(updates, "_inplace_handoff", lambda: handoff)
-    monkeypatch.setitem(sys.modules, "api_server", SimpleNamespace(serving=lambda: True))
-    scheduled = []
-    monkeypatch.setattr(handoff, "schedule", lambda *args, **kwargs: scheduled.append(args))
-
-    result = updates.apply(["bot"], object())
-
-    assert result["ok"] is True
-    assert result["areas"]["bot"]["strategy"] == "restarting this process in place"
-    assert scheduled == [()]
-
-
-def test_a_bot_core_that_cannot_import_fails_the_area(monkeypatch):
-    monkeypatch.setattr(
-        updates.subprocess,
-        "run",
-        lambda *args, **kwargs: SimpleNamespace(
-            returncode=1, stdout="", stderr="ImportError: No module named 'config.version'"
-        ),
-    )
-
-    with pytest.raises(RuntimeError) as error:
-        updates._probe_bot()
-
-    assert "config.version" in str(error.value)
-
-
-def test_a_bot_area_update_is_refused_when_nothing_is_serving(monkeypatch):
-    change = {"path": "src/bot.py", "status": "modified", "bytes": 10, "sha": "sha"}
-    monkeypatch.setattr(updates, "plan", lambda areas=None: {
-        "ok": True,
-        "configured": True,
-        "beta": "https://beta.example",
-        "areas": {"bot": {"label": "Bot core", "changed": 1, "bytes": 10, "files": [change]}},
-        "total_changed": 1,
-        "total_bytes": 10,
-    })
-    monkeypatch.setattr(updates, "_stage_area", lambda name, files, run_id: {"written": 1, "removed": 0, "backup": "x"})
-    monkeypatch.setattr(updates, "_record", lambda run: None)
-    monkeypatch.setattr(updates, "_restore_area", lambda name, files, run_id: None)
-    monkeypatch.setattr(updates, "_probe_bot", lambda: None)
-    monkeypatch.setattr(updates, "_rebuild_after_rollback", lambda name, bot: None)
-    monkeypatch.setattr(api_server, "serving", lambda: False)
-    scheduled = []
-    monkeypatch.setattr(handoff, "schedule", lambda *args, **kwargs: scheduled.append(True))
-
-    result = updates.apply(["bot"], None)
-
-    # Restarting onto a process with no socket would end with a site that cannot
-    # come back, so the area fails and the running process is left alone.
-    assert result["ok"] is False
-    assert "not serving" in result["areas"]["bot"]["error"]
-    assert scheduled == []
 
 
 def test_a_python_file_that_cannot_compile_is_refused_before_it_is_written():

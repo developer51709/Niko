@@ -156,7 +156,7 @@ class FakeHandler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         body = self._read_body()
         path = self.path.split("?", 1)[0]
-        if path == "/api/updates/force":
+        if path == "/api/updates/restart":
             try:
                 payload = json.loads(body or b"{}")
             except json.JSONDecodeError:
@@ -165,7 +165,9 @@ class FakeHandler(BaseHTTPRequestHandler):
                 200,
                 {
                     "ok": True,
-                    "areas": payload.get("areas"),
+                    "accepted": True,
+                    "delay": payload.get("delay"),
+                    "pid": os.getpid(),
                     "supervisor_token": bool(self.headers.get("X-Supervisor-Token")),
                 },
             )

@@ -381,6 +381,36 @@ def test_control_socket_is_private_and_rejects_unknown_commands(supervisor):
     assert status["status"]["state"] == "active"
 
 
+def test_an_update_reloads_the_bot_and_restarts_every_other_child(supervisor):
+    handle = supervisor("normal", args=["--split-web"])
+    handle.wait_ready()
+
+    def pids() -> dict:
+        children = handle.control("status")["status"]["children"]
+        return {name: entry["pid"] for name, entry in children.items()}
+
+    before = pids()
+    assert before["bot"] and before["web"]
+
+    result = handle.control("update")
+    assert result["ok"] is True
+    assert result["in_place"] == ["bot"]
+    assert result["restarted"] == ["web"]
+
+    deadline = time.monotonic() + 10
+    after = before
+    while time.monotonic() < deadline:
+        after = pids()
+        if after["web"] and after["web"] != before["web"]:
+            break
+        time.sleep(0.05)
+
+    # The bot answers the restart itself, so it keeps its pid; the dashboard has
+    # no handoff and is replaced, which is how it loads the pulled code too.
+    assert after["bot"] == before["bot"]
+    assert after["web"] != before["web"]
+
+
 def test_second_supervisor_fails_closed(supervisor):
     handle = supervisor("normal")
     handle.wait_ready()

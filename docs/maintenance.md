@@ -1,13 +1,23 @@
 # Maintenance Guide
 
 ## Updating the Bot
-To pull the latest changes:
+
+When the install has the `niko` command, let it pull and reload in one step:
+
 ```bash
-git pull origin main
-pip install -r requirements.txt
+niko update
 ```
-Restart Niko after updating (`python3 src/supervisor.py`); the supervisor restarts
-its children on their own when a dashboard or bot update only affects one area.
+
+It runs `git pull --ff-only`, then asks the supervisor to reload the checkout.
+The bot restarts in place and keeps its listening socket, so the site keeps
+answering; `niko update --no-pull` reloads code that is already in place. See
+[updates.md](updates.md).
+
+A pull that changes `requirements.txt` still needs the dependencies installed
+(`pip install -r requirements.txt`, or `.venv/bin/pip` in a virtual
+environment) before the restart. `niko service restart` stops and starts the
+supervisor; it loads the same code but drops the socket while it does, so use it
+for changes the in-place restart cannot apply.
 
 ## Backing Up Data
 - **JSON Data**: Regularly back up the `data/` folder.

@@ -1,19 +1,16 @@
-"""Owner-triggered updates pulled from the beta instance.
+"""Reload code into the running process, area by area, without a restart.
 
 Production is normally updated by deploying a new build from git, which costs
 the whole process: the gateway reconnects, every cog reloads, the dashboard is
-unreachable. Most updates do not need that. A cog fix needs one extension
-reloaded; a website change is just files in ``src/website/dist``; a route change
-needs the Flask app rebuilt and nothing else.
-
-This module stages files from beta and then applies them area by area:
+unreachable. Most changes do not need that, because one area of the tree can be
+reloaded in the process that is already serving:
 
 ===========  ==================================================================
 ``support``  shared ``src/config/*.py`` modules — a module the areas below
              import must exist before they reload. Existing config files keep
-             this deployment's own ids and copy, except ``config/links.py``,
-             which always carries production URLs and is replaced in full
-``website``  copied into ``src/website/dist``; Flask serves that folder from
+             this deployment's own ids and copy; ``config/links.py`` is the one
+             file that carries the production URLs and is replaced in full.
+``website``  files under ``src/website/dist``; Flask serves that folder from
              disk, so the next request is the new site. Nothing restarts.
 ``cogs``     the changed ``cogs/<package>`` modules are dropped from
              ``sys.modules`` (the cached import) and the affected extensions are
@@ -23,46 +20,36 @@ This module stages files from beta and then applies them area by area:
 ``database`` ``src/events/startup/database.py`` only: re-imported and its
              ``init_database`` run again, which creates missing tables, adds
              missing columns and repeats the idempotent migrations on the live
-             pool, so code applied later in the same run can use them. The
-             process keeps running.
+             pool, so code applied later in the same run can use them.
 ``webapp``   every ``webapp.*`` module is re-imported and the new Flask app is
              swapped into the running server, so the API keeps its socket and
              its thread while the routes change underneath it.
 ``events``   the gateway event modules (``src/events/on_*.py``) are re-imported and
              the name ``bot.py``'s callbacks look up is rebound, so the next
-             message runs the new handler. Nothing restarts; most of the startup
-             chain under ``src/events/startup/`` is not part of this area,
-             because it runs once and reloading it would change nothing.
+             message runs the new handler.
 ``startup``  ``src/events/startup/writers.py`` only: re-imported, its exports
              refreshed on the startup package, ``on_ready`` rebound and the
-             writers run again. It is called from the ready handler rather than
-             the bot core, so a writers change needs neither a process restart
-             nor a cog reload.
-``bot``      ``src/bot.py`` and the remaining startup chain: the only area Python cannot
-             reload into the same process, so the process replaces its own image
-             with ``execve``, keeping its PID and its listening socket (see
-             :mod:`utils.runtime.handoff`). The port is never closed and a supervisor
-             never sees an exit, which is what keeps a hosted deployment from
-             recreating the instance and discarding the files just written. It
-             also carries ``src/database/`` and ``src/db_child.py``; the restart
-             names the database child beside the bot so both halves of the
-             database API load the same files.
+             writers run again.
+``bot``      ``src/bot.py`` and the remaining startup chain: the only area Python
+             cannot reload into the same process, so the process replaces its own
+             image with ``execve``, keeping its PID and its listening socket (see
+             :mod:`utils.runtime.handoff`). The port is never closed and a
+             supervisor never sees an exit, which is what keeps a hosted
+             deployment from recreating the instance. ``niko update`` uses this
+             path after ``git pull``; it also carries ``src/database/`` and
+             ``src/db_child.py``.
 
-Every area is optional and applied in the order above, so selecting a cog fix
-and a website tweak does not touch the process at all.
+Nothing here downloads anything any more: the files are already on disk — put
+there by ``git pull`` or by the MCP deploy — and these helpers only load them.
 
 Safety:
 
-- Files are hashed against beta's manifest before they are written, and a bad
-  download leaves the previous file in place. A Python file that does not
-  compile is refused the same way.
+- A Python file that does not compile is refused before it is written.
+- Whatever is replaced is copied to ``data/updates/backups/<run>/`` first, so a
+  failed deploy can be undone.
 - The bot core is imported in a throwaway interpreter before the process is
-  restarted on it, so an update that cannot load is rolled back while the
-  running process is still serving.
-- Whatever is replaced is copied to ``data/updates/backups/<run>/`` first, and a
-  failed reload restores that area's files from it.
-- Without ``BETA_INSTANCE_URL`` and ``BETA_UPDATE_TOKEN`` the page reports the
-  update feed as unavailable and no endpoint can serve source files.
+  restarted on it, so a build that cannot load is refused while the running
+  process is still serving.
 """
 
 from __future__ import annotations
@@ -79,11 +66,8 @@ import threading
 import time
 from pathlib import Path
 
-import requests
 
 from utils.runtime import supervisor_control
-
-from . import locale_feed
 
 #: Repository root: ``src/webapp/updates.py`` → three levels up.
 ROOT = Path(__file__).resolve().parents[2]
@@ -97,16 +81,14 @@ AREAS: dict[str, dict] = {
         "label": "Shared modules",
         # ``src/config`` mostly holds each deployment's own ids and status copy,
         # so those files are additions only: a module that already exists here is
-        # never replaced and one beta dropped is never deleted. A *new* module
-        # has nothing to overwrite, and leaving it behind is what makes an update
-        # import something this deployment does not have — ``ModuleNotFoundError:
-        # No module named 'config.version'``. It applies before every other area
-        # for that reason.
+        # never replaced and one that was dropped is never deleted. A *new*
+        # module has nothing to overwrite, and leaving it behind is what makes a
+        # deploy import something this deployment does not have —
+        # ``ModuleNotFoundError: No module named 'config.version'``. It applies
+        # before every other area for that reason.
         #
-        # ``links.py`` is the exception. It is only ever written with the
-        # production URLs (beta reads PUBLIC_URL from its environment instead),
-        # so beta's copy is safe to replace here and saves a manual pull plus a
-        # full deployment restart for a link change.
+        # ``links.py`` is the exception: it carries the public URLs, so a deploy
+        # replaces it in full.
         "paths": ("src/config/",),
         "additive": True,
         "replace_paths": ("src/config/links.py",),
@@ -168,12 +150,7 @@ AREA_ORDER = ("support", "website", "cogs", "utils", "database", "webapp", "even
 SKIPPED_PARTS = {"__pycache__", ".pytest_cache", ".git", "node_modules"}
 SKIPPED_SUFFIXES = {".pyc", ".pyo", ".swp", ".tmp"}
 
-_MANIFEST_TTL = 10.0
-_manifest_cache: dict = {"at": 0.0, "document": None, "error": None}
-_lock = threading.Lock()
-#: One apply at a time, including between the owner page and a beta push.  The
-#: contention check used to sit after ``plan()``, so two callers that both
-#: started planning before either set ``_running`` could apply concurrently.
+#: One deployment at a time: the MCP deploy and the in-place restart share it.
 _apply_gate = threading.Lock()
 _running = {
     "active": False,
@@ -216,100 +193,6 @@ def progress() -> dict:
         "done": list(_running["done"]),
         "phase": _running["phase"],
         "started_at": _running["started_at"],
-    }
-
-
-# ──────────────────────────────────────────────────────────────────────────────
-# Beta
-# ──────────────────────────────────────────────────────────────────────────────
-def beta_base() -> str:
-    return locale_feed.BETA_INSTANCE_URL
-
-
-def token() -> str:
-    return (os.environ.get("BETA_UPDATE_TOKEN") or "").strip()
-
-
-def configured() -> bool:
-    return bool(beta_base() and token())
-
-
-def production_base() -> str:
-    """Origin of the production instance, as configured on beta."""
-    return (os.environ.get("PRODUCTION_INSTANCE_URL") or "").strip().rstrip("/")
-
-
-def push_to_production(areas=None) -> dict:
-    """Ask production's supervisor to apply an update, even if its site is down.
-
-    Beta is the only side that knows both the production origin and the shared
-    token, so this is the recovery action when the owner cannot open production's
-    dashboard.  The update itself still runs on production and still pulls from
-    beta; the request only tells it to run now.
-    """
-    base = production_base()
-    secret = token()
-    if not base:
-        return {
-            "ok": False,
-            "configured": False,
-            "error": "PRODUCTION_INSTANCE_URL is not set on this instance.",
-        }
-    if not secret:
-        return {
-            "ok": False,
-            "configured": False,
-            "error": "BETA_UPDATE_TOKEN is not set on this instance.",
-        }
-
-    payload: dict = {}
-    if areas is not None:
-        if isinstance(areas, str):
-            areas = [areas]
-        if not isinstance(areas, list) or not areas or not all(
-            isinstance(name, str) for name in areas
-        ):
-            return {"ok": False, "error": "areas must be a non-empty list of area names."}
-        unknown = [name for name in areas if name not in set(AREA_ORDER)]
-        if unknown:
-            return {"ok": False, "error": f"Unknown areas: {', '.join(unknown)}"}
-        payload["areas"] = list(areas)
-
-    try:
-        response = requests.post(
-            f"{base}/supervisor/update",
-            json=payload,
-            headers={"X-Update-Token": secret, "Accept": "application/json"},
-            # Do not follow a redirect with the shared token attached; the
-            # configured origin is the only host that may receive it.
-            allow_redirects=False,
-            # Applying a bot-core change can take minutes; a lost response does
-            # not mean production stopped, so the timeout is reported as such.
-            timeout=(5.0, 600.0),
-        )
-    except requests.Timeout:
-        return {
-            "ok": False,
-            "sent": True,
-            "production": base,
-            "error": "production did not answer within 10 minutes; the update may still be running there.",
-        }
-    except requests.RequestException as exc:
-        return {
-            "ok": False,
-            "production": base,
-            "error": f"could not reach production: {type(exc).__name__}: {exc}",
-        }
-
-    try:
-        data = response.json()
-    except ValueError:
-        data = {"error": response.text[:300]}
-    return {
-        "ok": response.status_code == 200 and isinstance(data, dict) and bool(data.get("ok")),
-        "status": response.status_code,
-        "production": base,
-        "result": data,
     }
 
 
@@ -371,7 +254,7 @@ def _files(area: str, root: Path = ROOT) -> list[str]:
 
 
 def area_files(area: str) -> list[str]:
-    """Public name for :func:`_files`, used by the beta-side manifest."""
+    """Public name for :func:`_files`."""
     return _files(area)
 
 
@@ -385,146 +268,6 @@ def _sha(path: Path) -> str:
         for chunk in iter(lambda: handle.read(65536), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def beta_manifest(force: bool = False) -> dict | None:
-    """Read beta's file list, or ``None`` when the feed is not usable."""
-    if not configured():
-        return None
-    now = time.monotonic()
-    with _lock:
-        cached = _manifest_cache["document"]
-        if cached and not force and now - _manifest_cache["at"] < _MANIFEST_TTL:
-            return cached
-    try:
-        response = requests.get(
-            f"{beta_base()}/api/updates/manifest.json",
-            headers={"X-Update-Token": token(), "Accept": "application/json"},
-            timeout=(2.0, 8.0),
-        )
-        if response.status_code != 200:
-            raise ValueError(f"beta answered {response.status_code}")
-        document = response.json()
-        if not isinstance(document, dict) or not isinstance(document.get("areas"), dict):
-            raise ValueError("beta returned no file list")
-        with _lock:
-            _manifest_cache.update({"document": document, "at": now, "error": None})
-        return document
-    except Exception as exc:
-        with _lock:
-            _manifest_cache.update({"error": f"{type(exc).__name__}: {exc}", "document": cached})
-            return cached
-
-
-def manifest_error() -> str | None:
-    return _manifest_cache["error"]
-
-
-# ──────────────────────────────────────────────────────────────────────────────
-# Plans
-# ──────────────────────────────────────────────────────────────────────────────
-def _selected(areas) -> list[str]:
-    """``None`` means every area; an empty list means none of them."""
-    if areas is None:
-        return list(AREA_ORDER)
-    if isinstance(areas, str):
-        areas = [areas]
-    return [name for name in AREA_ORDER if name in set(areas)]
-
-
-def plan(areas=None) -> dict:
-    """What beta has that this deployment does not, area by area."""
-    chosen = _selected(areas)
-    document = beta_manifest()
-    if document is None:
-        return {
-            "ok": False,
-            "configured": configured(),
-            "beta": beta_base() or None,
-            "error": (
-                manifest_error()
-                or "Set BETA_INSTANCE_URL and BETA_UPDATE_TOKEN to read updates from beta."
-            ),
-            "areas": {},
-            "total_changed": 0,
-            "total_bytes": 0,
-            "running": _running["active"],
-            "last": last_run(),
-        }
-
-    result: dict[str, dict] = {}
-    total_changed = 0
-    total_bytes = 0
-    for name in chosen:
-        published = document.get("areas", {}).get(name)
-        if published is None:
-            # Beta does not publish this area at all — an older build, or a
-            # feature it does not have yet. That is *not* "every file here was
-            # deleted": reading it that way offered to remove this deployment's
-            # ``src/events/on_*.py`` and then failed to re-import the modules it
-            # had just deleted (ModuleNotFoundError: No module named
-            # 'events.on_message').
-            result[name] = {
-                "label": AREAS[name]["label"],
-                "changed": 0,
-                "bytes": 0,
-                "files": [],
-                "truncated": 0,
-                "available": False,
-            }
-            continue
-        remote = (published or {}).get("files") or {}
-        # An additive area normally only ever adds: beta's copy of a file this
-        # deployment already has is a difference in configuration, not in code.
-        # ``replace_paths`` opts a file back into the ordinary diff.
-        additive = bool(AREAS[name].get("additive"))
-        local_files = set(_files(name))
-        changes = []
-        for relative, info in sorted(remote.items()):
-            if area_for_path(relative) != name:
-                continue
-            sha = (info or {}).get("sha")
-            size = int((info or {}).get("size") or 0)
-            if not isinstance(sha, str) or not sha:
-                continue
-            path = ROOT / relative
-            if not path.exists():
-                changes.append({"path": relative, "status": "added", "bytes": size, "sha": sha})
-            elif not additive or _replaceable(name, relative):
-                try:
-                    current = _sha(path)
-                except OSError:
-                    current = None
-                if current != sha:
-                    changes.append({"path": relative, "status": "modified", "bytes": size, "sha": sha})
-        if not additive:
-            for relative in sorted(local_files - set(remote)):
-                changes.append({"path": relative, "status": "removed", "bytes": 0, "sha": None})
-
-        count = len(changes)
-        size = sum(change["bytes"] for change in changes if change["status"] != "removed")
-        total_changed += count
-        total_bytes += size
-        result[name] = {
-            "label": AREAS[name]["label"],
-            "changed": count,
-            "bytes": size,
-            "files": changes[:60],
-            "truncated": max(0, count - 60),
-            "available": True,
-        }
-
-    return {
-        "ok": True,
-        "configured": True,
-        "beta": beta_base(),
-        "generated_at": int(document.get("generated_at") or 0),
-        "areas": result,
-        "total_changed": total_changed,
-        "total_bytes": total_bytes,
-        "running": _running["active"],
-        "last": last_run(),
-    }
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -569,21 +312,6 @@ def _clear_pending() -> None:
         _pending_file().unlink()
     except FileNotFoundError:
         pass
-
-
-def _download(relative: str, expected: str) -> bytes:
-    response = requests.get(
-        f"{beta_base()}/api/updates/file",
-        params={"path": relative},
-        headers={"X-Update-Token": token()},
-        timeout=(2.0, 20.0),
-    )
-    if response.status_code != 200:
-        raise ValueError(f"beta answered {response.status_code} for {relative}")
-    body = response.content
-    if hashlib.sha1(body).hexdigest() != expected:
-        raise ValueError(f"hash mismatch for {relative}")
-    return body
 
 
 def _write(relative: str, body: bytes) -> None:
@@ -639,34 +367,6 @@ def _drop_bytecode_path(path: Path) -> None:
         pass
 
 
-def _stage_area(name: str, changes: list[dict], run_id: str) -> dict:
-    """Write one area's changed files, keeping a backup of what was there."""
-    written = 0
-    removed = 0
-    try:
-        for change in changes:
-            relative = change["path"]
-            path = ROOT / relative
-            backup = _backup_path(run_id, relative)
-            if path.is_file():
-                backup.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(path, backup)
-            _drop_bytecode(relative)
-            if change["status"] == "removed":
-                if path.is_file():
-                    path.unlink()
-                    removed += 1
-                continue
-            body = _download(relative, change["sha"])
-            _python_check(relative, body)
-            _write(relative, body)
-            written += 1
-    except Exception:
-        _restore_area(name, changes, run_id)
-        raise
-    return {"written": written, "removed": removed, "backup": str(_backup_path(run_id, ".").parent)}
-
-
 #: Environment markers that describe *this* image, so a fresh child must start
 #: without them: the inherited fds, and the ``NIKO_HANDOFF_*`` / supervisor
 #: variables the predecessor set (stripped for a process that has not reloaded
@@ -713,7 +413,7 @@ def _set_package_attribute(name: str, module) -> None:
         setattr(parent, child, module)
 
 
-def _inplace_handoff():
+def inplace_handoff():
     """The handoff module the restart will run, loaded from the file on disk.
 
     A process that has been up since before the in-place restart still holds the
@@ -751,6 +451,17 @@ def _inplace_handoff():
             "together with the bot core in one run is fine), then retry."
         )
     return handoff
+
+
+def restart_in_place(delay: float = 2.0) -> None:
+    """Replace this image after *delay* seconds, keeping the listening socket.
+
+    The update path calls this after a pull: the new image is what the checkout
+    now holds, and the handoff gives it the open socket, so the port never
+    closes.  The module is loaded from disk, not from this process's import, so
+    the restart runs the handoff the pull delivered.
+    """
+    inplace_handoff().schedule(delay)
 
 
 def _serving(api_server) -> bool:
@@ -809,7 +520,11 @@ def _probe_bot() -> None:
         raise RuntimeError(f"The new bot core cannot import: {detail[-1] if detail else f'exit {result.returncode}'}")
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# Reloading
+# ──────────────────────────────────────────────────────────────────────────────
 def _restore_area(name: str, changes: list[dict], run_id: str) -> None:
+    """Put the files an update replaced back the way they were."""
     for change in changes:
         relative = change["path"]
         backup = _backup_path(run_id, relative)
@@ -828,9 +543,6 @@ def _restore_area(name: str, changes: list[dict], run_id: str) -> None:
             continue
 
 
-# ──────────────────────────────────────────────────────────────────────────────
-# Reloading
-# ──────────────────────────────────────────────────────────────────────────────
 def _forget_package_attribute(name: str, module) -> None:
     """Drop the attribute a purged module leaves on its parent package.
 
@@ -896,7 +608,7 @@ def reload_cogs(bot, extensions) -> dict:
         _purge([name])
         try:
             if not package.is_file():
-                # Deleted on beta: stop running it. Anything never loaded here is
+                # Gone from the new release: stop running it. Anything never loaded here is
                 # simply skipped, since unloading it would raise.
                 if name in loaded:
                     _run(bot.unload_extension(name))
@@ -1008,7 +720,7 @@ def reload_database(bot) -> dict:
     if not _module_source(SCHEMA_MODULE).exists():
         # A build that deleted it would break the next boot (bot.py imports it).
         raise RuntimeError(
-            "src/events/startup/database.py was removed on beta; this deployment still imports it."
+            "src/events/startup/database.py is gone; this deployment still imports it."
         )
     _module, init = _import_schema_module()
     # Migrations touch every guild's rows, so this is given more room than a
@@ -1102,7 +814,7 @@ def reload_startup_writers(bot=None, files=None, run_writers=True) -> dict:
             "reloaded": [],
             "rebound": [],
             "failed": [
-                f"{STARTUP_WRITERS_MODULE}: the file was removed on beta; the loaded module stays until the next restart"
+                f"{STARTUP_WRITERS_MODULE}: the file is gone; the loaded module stays until the next restart"
             ],
         }
     try:
@@ -1193,12 +905,12 @@ def reload_events(files=None) -> dict:
     if not names:
         return {"reloaded": [], "rebound": [], "failed": []}
 
-    # A file beta removed cannot be imported, and a module ``bot.py`` imports at
+    # A file the new release removed cannot be imported, and a module ``bot.py`` imports at
     # boot cannot be unloaded: keep the loaded handler and say why. (This is the
-    # pathological case; an area beta simply does not publish is handled in
+    # pathological case; an area a deploy does not carry is handled in
     # :func:`plan`, which never offers the files as deletions.)
     removed = [name for name in names if not _module_source(name).exists()]
-    failed = [f"{name}: the file was removed on beta; the loaded module stays until the next restart" for name in removed]
+    failed = [f"{name}: the file is gone; the loaded module stays until the next restart" for name in removed]
     names = [name for name in names if name not in removed]
     if not names:
         return {"reloaded": [], "rebound": [], "failed": failed}
@@ -1350,9 +1062,9 @@ def reload_webapp(bot) -> dict:
     return {"swapped": True, "routes": len(fresh.app.url_map._rules)}
 
 
-#: What the updater owns rather than defines: a reload must not forget a run in
-#: flight, the lock that guards it, or the beta manifest it just read.
-_UPDATER_STATE = ("_lock", "_running", "_manifest_cache")
+#: What the updater owns rather than defines: a reload must not forget the run
+#: in flight or the lock that guards it.
+_UPDATER_STATE = ("_running", "_apply_gate")
 
 
 def reload_updates_module() -> bool:
@@ -1399,265 +1111,6 @@ def last_run() -> dict | None:
         return None
 
 
-def apply(areas, bot=None) -> dict:
-    """Stage and apply the selected areas, or refuse if one is already running."""
-    # Keep the lock in a local: a webapp/utils update reloads this module at the
-    # end of the run, so the module-level name would point at a new lock by the
-    # time the finally block releases it.
-    gate = _apply_gate
-    if not gate.acquire(blocking=False):
-        return {
-            "ok": False,
-            "configured": configured(),
-            "error": "An update is already being applied.",
-            "areas": {},
-            "total_changed": 0,
-            "last": last_run(),
-        }
-    try:
-        return _apply_locked(areas, bot)
-    finally:
-        gate.release()
-
-
-def _apply_locked(areas, bot=None) -> dict:
-    """Stage and apply the selected areas, then report what each one did."""
-    chosen = _selected(areas)
-    # A new shared module is a precondition for the areas that import it, not a
-    # choice: applying a route that imports ``config.version`` without writing
-    # ``config/version.py`` is precisely the ModuleNotFoundError this prevents. So
-    # a pending support module rides along with any run, before anything reloads.
-    if chosen and "support" not in chosen:
-        pending = (plan(["support"])["areas"].get("support") or {}).get("changed")
-        if pending:
-            chosen = ["support", *chosen]
-    current = plan(chosen)
-    if not current["ok"]:
-        return current
-    if _running["active"]:
-        return {**current, "ok": False, "error": "An update is already being applied."}
-
-    _running.update({
-        "active": True,
-        "areas": list(chosen),
-        "started_at": int(time.time()),
-        "area": chosen[0] if chosen else None,
-        "index": 0,
-        "total": len(chosen),
-        "done": [],
-        "phase": "starting",
-    })
-    run_id = time.strftime("%Y%m%d-%H%M%S")
-    started = int(time.time())
-    results: dict[str, dict] = {}
-    handoff_needed = False
-    supervised_restart_needed = False
-    # A split deployment serves the dashboard from its own child, so new webapp
-    # code needs that child replaced.  The bot keeps running.
-    web_restart_needed = False
-
-    try:
-        for index, name in enumerate(chosen):
-            _set_progress(area=name, index=index, phase="pulling")
-            changes = (current["areas"].get(name) or {}).get("changed", 0)
-            if not changes:
-                results[name] = {"changed": 0, "strategy": "nothing to do"}
-                _running["done"].append(name)
-                _set_progress(phase="skipped")
-                continue
-            try:
-                staged = _stage_area(name, current["areas"][name]["files"], run_id)
-            except Exception as exc:
-                results[name] = {"ok": False, "error": f"{type(exc).__name__}: {exc}", "rolled_back": True}
-                _set_progress(phase="failed")
-                _record({"id": run_id, "started_at": started, "finished_at": int(time.time()), "areas": results})
-                return {**current, "ok": False, "run": run_id, "areas": results, "last": last_run()}
-
-            _set_progress(phase="applying")
-            outcome = {"ok": True, "changed": changes, **staged}
-            try:
-                if name == "support":
-                    # Written before the areas below reload on top of them. New
-                    # modules are not imported yet; ``links.py`` is safe to pull
-                    # because every deployment uses the production URL.
-                    replaced = any(
-                        _replaceable(name, change["path"])
-                        for change in current["areas"][name]["files"]
-                    )
-                    outcome["strategy"] = (
-                        "updated shared modules" if replaced
-                        else "added new shared modules"
-                    )
-                elif name == "cogs":
-                    if bot is None:
-                        raise RuntimeError("The bot is not running.")
-                    names = _extensions_for([change["path"] for change in current["areas"][name]["files"]])
-                    outcome.update(_reload_summary(reload_cogs(bot, names)))
-                    outcome["strategy"] = "reloaded extensions"
-                elif name == "utils":
-                    if bot is None:
-                        raise RuntimeError("The bot is not running.")
-                    # Each entry is a change record, not a path: the prefix
-                    # helper reads ``path`` off it like the extension one does.
-                    prefixes = _utils_prefixes(
-                        [change["path"] for change in current["areas"][name]["files"]]
-                    )
-                    outcome["purged"] = _purge(prefixes)
-                    outcome.update(_reload_summary(reload_extensions(bot)))
-                    outcome.update({"dashboard": reload_webapp(bot)})
-                    outcome["strategy"] = "reloaded modules, extensions and the dashboard"
-                elif name == "webapp":
-                    # Rebuilding the Flask app needs the gateway only for the
-                    # routes that read it, so an API update is not held back by
-                    # a bot that is still connecting — or absent entirely.
-                    outcome["dashboard"] = reload_webapp(bot)
-                    if _split_web() and supervisor_control.is_supervised():
-                        web_restart_needed = True
-                        outcome["strategy"] = "rebuilt the dashboard app; the dashboard child will restart"
-                    else:
-                        outcome["strategy"] = "rebuilt the dashboard app"
-                elif name == "database":
-                    # Import the new schema module and run it against the live
-                    # pool: tables are created with IF NOT EXISTS and migrations
-                    # only add what is missing, so re-running is how a change
-                    # takes effect without a restart.
-                    outcome.update(reload_database(bot))
-                    outcome["strategy"] = "re-ran the database schema setup"
-                elif name == "events":
-                    outcome.update(_reload_summary(reload_events(
-                        [change["path"] for change in current["areas"][name]["files"]]
-                    )))
-                    outcome["strategy"] = "re-imported the gateway event handlers"
-                elif name == "startup":
-                    # The startup package imports this file at boot, so a beta
-                    # that deleted it cannot be applied: roll the removal back
-                    # rather than leave a deployment that fails its next start.
-                    if any(change["status"] == "removed" for change in current["areas"][name]["files"]):
-                        raise RuntimeError(
-                            "src/events/startup/writers.py was removed on beta; this deployment still imports it."
-                        )
-                    outcome.update(reload_startup_writers(
-                        bot, [change["path"] for change in current["areas"][name]["files"]]
-                    ))
-                    outcome["strategy"] = "re-imported the startup writers"
-                elif name == "website":
-                    outcome["strategy"] = "served from disk on the next request"
-                elif name == "bot":
-                    # The files are in place; prove they import before the old
-                    # process is stopped.  A supervised child must not run the
-                    # in-place handoff: the supervisor owns the public socket
-                    # and is the only component allowed to replace this child.
-                    _probe_bot()
-                    import api_server
-
-                    if not _serving(api_server):
-                        # Restarting onto a process that is not serving would
-                        # trade the old bot for a site with no socket: refuse
-                        # instead, so the area rolls back and says why.
-                        raise RuntimeError("The dashboard is not serving; a bot-core restart would leave the site down.")
-                    if supervisor_control.is_supervised():
-                        if not supervisor_control.socket_path():
-                            raise RuntimeError(
-                                "This is a supervised child but no supervisor control socket is configured."
-                            )
-                        outcome["strategy"] = "requesting a supervised restart"
-                        supervised_restart_needed = True
-                    else:
-                        # Resolve the restart code from disk for the direct-run
-                        # fallback; this process may hold the predecessor's.
-                        _inplace_handoff()
-                        outcome["strategy"] = "restarting this process in place"
-                        handoff_needed = True
-            except Exception as exc:
-                _restore_area(name, current["areas"][name]["files"], run_id)
-                outcome = {"ok": False, "error": f"{type(exc).__name__}: {exc}", "rolled_back": True}
-                _rebuild_after_rollback(name, bot)
-                _set_progress(phase="failed")
-            results[name] = outcome
-            _running["done"].append(name)
-            _set_progress(phase="applied")
-    finally:
-        _progress_reset()
-
-    run = {
-        "id": run_id,
-        "started_at": started,
-        "finished_at": int(time.time()),
-        "areas": results,
-        "handoff": handoff_needed,
-        "supervised_restart": supervised_restart_needed,
-    }
-    _record(run)
-
-    if handoff_needed:
-        from utils.runtime import handoff
-
-        handoff.schedule()
-    elif supervised_restart_needed:
-        # Ask after the run is persisted.  The supervisor answers immediately
-        # and stops this child after a short delay, leaving time for this HTTP
-        # response to flush; a rejection is rolled back while the old process is
-        # still healthy.
-        try:
-            # The supervisor needs to know what this restart replaced: if the
-            # replacement never becomes ready, it restores these files and
-            # boots the last-good release instead of restarting into a crash.
-            _mark_pending(run_id, "bot", current["areas"]["bot"]["files"])
-            supervisor_control.request_restart(
-                reason="bot update applied",
-                delay=float(os.environ.get("NIKO_SUPERVISED_RESTART_DELAY", "2.0") or 2.0),
-                # With split children this must name the bot: restarting the
-                # dashboard as well would be the interference this split exists
-                # to remove.  The database child is restarted with it because
-                # it holds the freshly updated database modules.
-                child=(
-                    ["bot", "db"]
-                    if _split_db()
-                    else ("bot" if _split_web() else None)
-                ),
-            )
-        except Exception as exc:
-            _clear_pending()
-            _restore_area("bot", current["areas"]["bot"]["files"], run_id)
-            _rebuild_after_rollback("bot", bot)
-            results["bot"].update({
-                "ok": False,
-                "error": f"{type(exc).__name__}: {exc}",
-                "rolled_back": True,
-            })
-            run.update({
-                "ok": False,
-                "error": f"supervised restart was not requested: {type(exc).__name__}: {exc}",
-                "finished_at": int(time.time()),
-            })
-            _record(run)
-
-    if web_restart_needed and not handoff_needed:
-        try:
-            supervisor_control.request_restart(
-                reason="webapp update applied",
-                delay=float(os.environ.get("NIKO_SUPERVISED_RESTART_DELAY", "2.0") or 2.0),
-                child="web",
-            )
-        except Exception as exc:
-            # The new code is on disk and the bot child already reloaded it;
-            # only the dashboard child is still serving the previous modules.
-            # Say so rather than claiming the update fully applied.
-            results["webapp"].update({
-                "ok": False,
-                "error": f"the dashboard child was not restarted: {type(exc).__name__}: {exc}",
-            })
-
-    result = {**current, "ok": all(item.get("ok", True) for item in results.values()), "run": run_id, "areas": results, "last": last_run()}
-    # Last, and only when this run replaced API code: the rebuilt modules read
-    # the new files, and this module — pinned while it was executing — now does
-    # too. Nothing below this point may use a module-level name, because the
-    # reload swaps this module's dictionary under the frame returning the result.
-    if any(name in results for name in ("utils", "webapp")):
-        reload_updates_module()
-    return result
-
-
 def _reload_summary(result: dict) -> dict:
     summary = {}
     if result.get("reloaded"):
@@ -1671,20 +1124,6 @@ def _reload_summary(result: dict) -> dict:
     if result.get("failed"):
         summary["failed"] = result["failed"]
     return summary
-
-
-def _utils_prefixes(files) -> list[str]:
-    """``src/utils/ai/config.py`` → ``utils.ai`` so the whole package reloads."""
-    prefixes = set()
-    for relative in files:
-        if not isinstance(relative, str):
-            continue
-        parts = Path(relative).parts
-        if len(parts) >= 4 and parts[0] == "src" and parts[1] == "utils":
-            prefixes.add(f"utils.{parts[2]}")
-        elif len(parts) == 3 and parts[:2] == ("src", "utils") and parts[2].endswith(".py"):
-            prefixes.add(f"utils.{parts[2][:-3]}")
-    return sorted(prefixes)
 
 
 def _rebuild_after_rollback(name: str, bot) -> None:
@@ -1712,3 +1151,17 @@ def _rebuild_after_rollback(name: str, bot) -> None:
                     _run(bot.reload_extension(extension))
     except Exception:
         pass
+
+
+def _utils_prefixes(files) -> list[str]:
+    """``src/utils/ai/config.py`` → ``utils.ai`` so the whole package reloads."""
+    prefixes = set()
+    for relative in files:
+        if not isinstance(relative, str):
+            continue
+        parts = Path(relative).parts
+        if len(parts) >= 4 and parts[0] == "src" and parts[1] == "utils":
+            prefixes.add(f"utils.{parts[2]}")
+        elif len(parts) == 3 and parts[:2] == ("src", "utils") and parts[2].endswith(".py"):
+            prefixes.add(f"utils.{parts[2][:-3]}")
+    return sorted(prefixes)
