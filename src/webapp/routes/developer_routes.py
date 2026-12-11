@@ -452,6 +452,81 @@ def api_developer_revoke_key(key_id):
     return jsonify({"ok": True})
 
 
+@app.route("/api/developer/keys/<key_id>", methods=["PATCH"])
+@require_auth
+@require_csrf
+def api_developer_update_key(key_id):
+    access, error = _portal_access()
+    if error:
+        return error
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return error_response("INVALID_BODY", "A JSON object is required.", 400, docs="/developers/authentication")
+    try:
+        key = portal.update_key(
+            _current_user_id(),
+            key_id,
+            str(payload.get("name") or ""),
+            payload.get("scopes"),
+            allow_any=access["is_owner"],
+        )
+    except LookupError as error_value:
+        return error_response("KEY_NOT_FOUND", str(error_value), 404, docs="/developers/authentication")
+    except PermissionError as error_value:
+        return error_response(
+            "ACCESS_SUSPENDED" if "suspended" in str(error_value).lower() else "ACCESS_NOT_GRANTED",
+            str(error_value),
+            403,
+            docs="/developers/policies",
+        )
+    except ValueError as error_value:
+        return error_response("INVALID_KEY", str(error_value), 400, docs="/developers/authentication")
+    return jsonify({"ok": True, "key": key})
+
+
+@app.route("/api/developer/keys/<key_id>/rotate", methods=["POST"])
+@require_auth
+@require_csrf
+def api_developer_rotate_key(key_id):
+    access, error = _portal_access()
+    if error:
+        return error
+    try:
+        key, raw_key = portal.rotate_key(
+            _current_user_id(),
+            key_id,
+            allow_any=access["is_owner"],
+        )
+    except LookupError as error_value:
+        return error_response("KEY_NOT_FOUND", str(error_value), 404, docs="/developers/authentication")
+    except PermissionError as error_value:
+        return error_response(
+            "ACCESS_SUSPENDED" if "suspended" in str(error_value).lower() else "ACCESS_NOT_GRANTED",
+            str(error_value),
+            403,
+            docs="/developers/policies",
+        )
+    except ValueError as error_value:
+        return error_response("INVALID_KEY", str(error_value), 400, docs="/developers/authentication")
+    return jsonify({"ok": True, "key": key, "secret": raw_key})
+
+
+@app.route("/api/developer/keys/<key_id>/delete", methods=["POST"])
+@require_auth
+@require_csrf
+def api_developer_delete_key(key_id):
+    access, error = _portal_access()
+    if error:
+        return error
+    try:
+        portal.delete_key(_current_user_id(), key_id, allow_any=access["is_owner"])
+    except LookupError as error_value:
+        return error_response("KEY_NOT_FOUND", str(error_value), 404, docs="/developers/authentication")
+    except ValueError as error_value:
+        return error_response("INVALID_KEY", str(error_value), 400, docs="/developers/authentication")
+    return jsonify({"ok": True})
+
+
 @app.route("/api/developer/logs")
 @require_auth
 def api_developer_logs():

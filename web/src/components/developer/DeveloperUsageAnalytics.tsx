@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Icon } from "../Icon";
 import { SectionTitle } from "../dashboard/SectionTitle";
 import { Switch } from "../dashboard/Switch";
 import type { DeveloperAnalytics } from "../../types";
@@ -191,6 +192,8 @@ export function DeveloperUsageAnalytics({
   isOwner,
   allDevelopers,
   onAllDevelopersChange,
+  onRefresh,
+  refreshing,
 }: {
   data: DeveloperAnalytics | null;
   loading: boolean;
@@ -200,6 +203,8 @@ export function DeveloperUsageAnalytics({
   isOwner: boolean;
   allDevelopers: boolean;
   onAllDevelopersChange: (value: boolean) => void;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }) {
   const total = data?.totals.requests ?? 0;
   const statuses = data?.statuses ?? { success: 0, client_error: 0, server_error: 0 };
@@ -238,6 +243,17 @@ export function DeveloperUsageAnalytics({
                   </button>
                 ))}
               </div>
+              {onRefresh ? (
+                <button
+                  type="button"
+                  className="button button-small button-muted"
+                  onClick={onRefresh}
+                  disabled={refreshing}
+                  aria-label="Refresh analytics"
+                >
+                  <Icon name="refresh" /> Refresh
+                </button>
+              ) : null}
             </div>
           }
         />

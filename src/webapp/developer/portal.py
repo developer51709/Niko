@@ -663,6 +663,118 @@ def revoke_key(user_id: str, key_id: str, *, allow_any: bool = False) -> bool:
     return True
 
 
+def _own_key(store: dict, key_id: str, user_id: str, *, allow_any: bool) -> dict:
+    """The key this account may change, or LookupError when it holds none."""
+    key = store["keys"].get(str(key_id or "").strip())
+    if not isinstance(key, dict):
+        raise LookupError("Key not found.")
+    if not allow_any and str(key.get("user_id")) != user_id:
+        raise LookupError("Key not found.")
+    return key
+
+
+def _checked_key_scopes(access: dict, key: dict, name, scopes) -> tuple[str, list[str]]:
+    """The same rules as creation, applied to a key that already exists.
+
+    An edit never changes the application binding: an app-bound key stays bound
+    and its permissions still have to be approved for that application.
+    """
+    clean_name = " ".join(str(name or "").split()).strip()
+    if not clean_name:
+        raise ValueError("Give the key a name so you can recognise it later.")
+    if len(clean_name) > 60:
+        raise ValueError("Key names must be 60 characters or fewer.")
+    cleaned = _clean_scopes(scopes)
+    if not cleaned:
+        raise ValueError("Choose at least one API permission.")
+    if [scope for scope in cleaned if scope not in access["scopes"]]:
+        raise PermissionError("One or more permissions have not been granted to this account.")
+    application_id = str(key.get("application_id") or "")
+    if application_id:
+        from . import applications
+
+        application = applications.get_application(application_id)
+        if not isinstance(application, dict) or str(application.get("owner_id")) != str(key.get("user_id")):
+            raise PermissionError("That application does not belong to this account.")
+        approved = set(application.get("approved_scopes") or [])
+        if any(scope not in approved for scope in cleaned):
+            raise PermissionError("One or more permissions have not been approved for this application.")
+    elif any(str(scope).startswith("warns:") for scope in cleaned):
+        raise PermissionError("Warn permissions require an app-bound key.")
+    elif any(scope in RESTRICTED_SCOPES for scope in cleaned):
+        raise PermissionError("Special scopes require a reviewed application.")
+    return clean_name, cleaned
+
+
+def update_key(user_id: str, key_id: str, name: str, scopes, *, allow_any: bool = False) -> dict:
+    """Rename an active key and narrow or widen its permissions."""
+    user_id = str(user_id or "").strip()
+    access = developer_access(user_id)
+    if access["suspended"] and not allow_any:
+        raise PermissionError("Developer access is suspended. Submit an appeal in Discord.")
+    if not access["enabled"]:
+        raise PermissionError("Developer access has not been granted.")
+    with _LOCK:
+        store = _load()
+        key = _own_key(store, key_id, user_id, allow_any=allow_any)
+        if key.get("revoked_at"):
+            raise ValueError("A revoked key cannot be changed. Create a new key instead.")
+        clean_name, cleaned = _checked_key_scopes(access, key, name, scopes)
+        key["name"] = clean_name
+        key["scopes"] = cleaned
+        key["updated_at"] = _now()
+        _save(store)
+        return public_key(key)
+
+
+def rotate_key(user_id: str, key_id: str, *, allow_any: bool = False) -> tuple[dict, str]:
+    """Replace one key's secret and keep its record, name, scopes and binding.
+
+    The record keeps its id, so the usage log still shows one key rather than a
+    revoke followed by an unrelated create.
+    """
+    user_id = str(user_id or "").strip()
+    access = developer_access(user_id)
+    if access["suspended"] and not allow_any:
+        raise PermissionError("Developer access is suspended. Submit an appeal in Discord.")
+    if not access["enabled"]:
+        raise PermissionError("Developer access has not been granted.")
+    if not access["policy_accepted"] and not allow_any:
+        raise PermissionError("Accept the developer guidelines before creating a key.")
+    raw_key = f"niko_dev_{secrets.token_urlsafe(32)}"
+    with _LOCK:
+        store = _load()
+        key = _own_key(store, key_id, user_id, allow_any=allow_any)
+        if key.get("revoked_at"):
+            raise ValueError("A revoked key cannot be rotated. Create a new key instead.")
+        now = _now()
+        key["prefix"] = raw_key[:18]
+        key["hash"] = _hash_key(raw_key)
+        key["created_at"] = now
+        key["rotated_at"] = now
+        key["last_used_at"] = None
+        _save(store)
+        return public_key(key), raw_key
+
+
+def delete_key(user_id: str, key_id: str, *, allow_any: bool = False) -> bool:
+    """Remove a revoked key from the list for good.
+
+    Only a revoked key may go: an active secret has to be stopped first, which
+    keeps one click from ending a working integration by accident.
+    """
+    user_id = str(user_id or "").strip()
+    key_id = str(key_id or "").strip()
+    with _LOCK:
+        store = _load()
+        key = _own_key(store, key_id, user_id, allow_any=allow_any)
+        if not key.get("revoked_at"):
+            raise ValueError("Revoke the key before you delete it.")
+        store["keys"].pop(key_id, None)
+        _save(store)
+    return True
+
+
 def usage_rows(user_id: str, *, limit: int = 100, all_users: bool = False) -> list[dict]:
     user_id = str(user_id or "").strip()
     try:

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   acceptDeveloperPolicy,
   createDeveloperKey,
+  deleteDeveloperKey,
   getAuth,
   getDeveloperAccess,
   getDeveloperAnalytics,
@@ -14,6 +15,8 @@ import {
   reviewDeveloperAppeal,
   revokeDeveloperAccess,
   revokeDeveloperKey,
+  rotateDeveloperKey,
+  updateDeveloperKey,
 } from "../api";
 import { AuthScreen, DiscordSignIn } from "../components/AuthScreen";
 import { ConfirmDialog } from "../components/dashboard/ConfirmDialog";
@@ -21,13 +24,18 @@ import { DashboardShell, type ShellTab } from "../components/dashboard/Dashboard
 import { StatCard } from "../components/dashboard/DashboardViews";
 import { Field } from "../components/dashboard/FormField";
 import { SectionTitle } from "../components/dashboard/SectionTitle";
-import { Select } from "../components/dashboard/Select";
 import { SettingCard, SettingCards } from "../components/dashboard/SettingCards";
 import { Switch } from "../components/dashboard/Switch";
 import { MemberAvatar } from "../components/dashboard/UserAvatar";
 import { DeveloperApplicationView } from "../components/developer/DeveloperApplicationDetail";
 import { DeveloperApplicationReviewView, DeveloperApplicationsView } from "../components/developer/DeveloperApplicationsView";
 import { DeveloperPage, DeveloperScopePicker } from "../components/developer/DeveloperLayout";
+import {
+  DeveloperKeyDialog,
+  DeveloperKeyMenu,
+  DeveloperSecretDialog,
+  type DeveloperKeyFormValues,
+} from "../components/developer/DeveloperKeyDialogs";
 import { DeveloperUsageAnalytics } from "../components/developer/DeveloperUsageAnalytics";
 import { Icon } from "../components/Icon";
 import { useStrings } from "../i18n";
@@ -41,6 +49,7 @@ import type {
   DeveloperAppeal,
   DeveloperKey,
   DeveloperMe,
+  DeveloperScope,
   DeveloperUsageEntry,
 } from "../types";
 import { notifyError, notifySuccess } from "../utils/toast";
@@ -102,13 +111,15 @@ export function DeveloperPortalPage() {
   // should not change the logs tab's filter when either one moves.
   const [windowDays, setWindowDays] = useState<number>(14);
   const [allDevelopers, setAllDevelopers] = useState(false);
-  const [keyName, setKeyName] = useState("");
-  const [keyScopes, setKeyScopes] = useState<string[]>([]);
-  const [keyApplicationId, setKeyApplicationId] = useState("");
   const [keyApplications, setKeyApplications] = useState<DeveloperApplication[]>([]);
-  const [newSecret, setNewSecret] = useState("");
+  // The create and edit forms live in a popup, so the page only records which
+  // key (if any) the popup is working on.
+  const [keyDialog, setKeyDialog] = useState<{ mode: "create" } | { mode: "edit"; key: DeveloperKey } | null>(null);
+  const [keySecret, setKeySecret] = useState<{ title: string; name: string; secret: string } | null>(null);
   const [savingKey, setSavingKey] = useState(false);
   const [confirmRevokeKey, setConfirmRevokeKey] = useState("");
+  const [confirmRotateKey, setConfirmRotateKey] = useState("");
+  const [confirmDeleteKey, setConfirmDeleteKey] = useState("");
   const [accessUserId, setAccessUserId] = useState("");
   const [accessNotes, setAccessNotes] = useState("");
   const [accessScopes, setAccessScopes] = useState<string[]>([]);
@@ -230,15 +241,6 @@ export function DeveloperPortalPage() {
     if (tab === "access") void loadAccess();
   }, [tab, me?.access.enabled, loadKeys, loadLogs, loadAccess]);
 
-  useEffect(() => {
-    if (!me) return;
-    const application = keyApplications.find((item) => item.id === keyApplicationId);
-    const allowed = application
-      ? application.approved_scopes.filter((scope) => me.access.scopes.includes(scope))
-      : me.access.scopes.filter((scope) => !scope.startsWith("warns:") && !["blacklist:read", "blacklist:write", "guilds:cross_server"].includes(scope));
-    setKeyScopes((current) => current.filter((scope) => allowed.includes(scope)));
-  }, [me?.access.scopes.join(","), keyApplicationId, keyApplications]);
-
   // The overview is the only tab that shows analytics, so the poll only runs
   // while it is open. Owners can widen the figures to every developer.
   const analytics = useLiveResource(
@@ -252,7 +254,6 @@ export function DeveloperPortalPage() {
   );
 
   const changeTab = (next: string) => {
-    setNewSecret("");
     // The path is the tab: pushing it is what the shell's own popstate listener
     // reads back, and it keeps the address shareable and reloadable.
     // Inside an application the shell only offers that application's pages.
@@ -278,35 +279,38 @@ export function DeveloperPortalPage() {
     }
   };
 
-  const createKey = async () => {
-    if (!auth?.csrf_token || savingKey) return;
-    if (!me?.access.policy_accepted) {
-      notifyError("Accept the developer guidelines before creating a key.", "developer-key");
-      return;
-    }
-    setSavingKey(true);
-    try {
-      const result = await createDeveloperKey(keyName, keyScopes, auth.csrf_token, keyApplicationId || undefined);
-      setNewSecret(result.secret);
-      setKeys((current) => [result.key, ...current]);
-      setKeyName("");
-      setKeyScopes([]);
-      setKeyApplicationId("");
-      setMe((current) => current ? { ...current, key_count: current.key_count + 1 } : current);
-      notifySuccess("API key created. Copy it now; it will not be shown again.", "developer-key");
-    } catch (reason) {
-      notifyError(reason instanceof Error ? reason.message : "The API key could not be created.", "developer-key");
-    } finally {
-      setSavingKey(false);
-    }
+  // The permissions a key may carry for one application: the application's
+  // approved scopes inside the developer's own grant. A generic key leaves out
+  // the restricted scopes and the warn pair, which need a reviewed application.
+  const scopesForApplication = (applicationId: string): DeveloperScope[] => {
+    if (!me) return [];
+    const application = keyApplications.find((item) => item.id === applicationId);
+    return application
+      ? me.scopes.filter((scope) => me.access.scopes.includes(scope.key) && application.approved_scopes.includes(scope.key))
+      : me.scopes.filter((scope) => me.access.scopes.includes(scope.key) && !scope.restricted && !scope.key.startsWith("warns:"));
   };
 
-  const copySecret = async () => {
+  const saveKey = async (values: DeveloperKeyFormValues) => {
+    if (!auth?.csrf_token || savingKey) return;
+    const dialog = keyDialog;
+    setSavingKey(true);
     try {
-      await navigator.clipboard.writeText(newSecret);
-      notifySuccess("API key copied.", "developer-key");
-    } catch {
-      notifyError("The browser blocked clipboard access. Select the key and copy it manually.", "developer-key");
+      if (dialog?.mode === "edit") {
+        const result = await updateDeveloperKey(dialog.key.id, values.name, values.scopes, auth.csrf_token);
+        setKeys((current) => current.map((key) => key.id === result.key.id ? result.key : key));
+        notifySuccess("API key updated.", "developer-key");
+      } else {
+        const result = await createDeveloperKey(values.name, values.scopes, auth.csrf_token, values.applicationId || undefined);
+        setKeys((current) => [result.key, ...current]);
+        setMe((current) => current ? { ...current, key_count: current.key_count + 1 } : current);
+        setKeySecret({ title: "Your new API key", name: result.key.name, secret: result.secret });
+        notifySuccess("API key created. Copy it now; it will not be shown again.", "developer-key");
+      }
+      setKeyDialog(null);
+    } catch (reason) {
+      notifyError(reason instanceof Error ? reason.message : "The API key could not be saved.", "developer-key");
+    } finally {
+      setSavingKey(false);
     }
   };
 
@@ -320,6 +324,34 @@ export function DeveloperPortalPage() {
       notifySuccess("API key revoked.", "developer-key");
     } catch (reason) {
       notifyError(reason instanceof Error ? reason.message : "The key could not be revoked.", "developer-key");
+    }
+  };
+
+  // A rotation keeps the key's name, permissions and binding and only replaces
+  // the secret, so the card stays where it is and the old secret stops working.
+  const rotateKey = async (keyId: string) => {
+    if (!auth?.csrf_token) return;
+    const key = keys.find((item) => item.id === keyId);
+    try {
+      const result = await rotateDeveloperKey(keyId, auth.csrf_token);
+      setKeys((current) => current.map((item) => item.id === result.key.id ? result.key : item));
+      setConfirmRotateKey("");
+      setKeySecret({ title: "Your rotated API key", name: result.key.name, secret: result.secret });
+      notifySuccess("API key rotated. The old secret no longer works.", "developer-key");
+    } catch (reason) {
+      notifyError(reason instanceof Error ? reason.message : `The key ${key ? `for ${key.name} ` : ""}could not be rotated.`, "developer-key");
+    }
+  };
+
+  const removeKey = async (keyId: string) => {
+    if (!auth?.csrf_token) return;
+    try {
+      await deleteDeveloperKey(keyId, auth.csrf_token);
+      setKeys((current) => current.filter((key) => key.id !== keyId));
+      setConfirmDeleteKey("");
+      notifySuccess("Revoked key deleted.", "developer-key");
+    } catch (reason) {
+      notifyError(reason instanceof Error ? reason.message : "The key could not be deleted.", "developer-key");
     }
   };
 
@@ -484,11 +516,6 @@ export function DeveloperPortalPage() {
     </AuthScreen>;
   }
 
-  const selectedKeyApplication = keyApplications.find((application) => application.id === keyApplicationId);
-  const availableKeyScopes = selectedKeyApplication
-    ? me.scopes.filter((scope) => me.access.scopes.includes(scope.key) && selectedKeyApplication.approved_scopes.includes(scope.key))
-    : me.scopes.filter((scope) => me.access.scopes.includes(scope.key) && !scope.restricted && !scope.key.startsWith("warns:"));
-
   const policyOpen = !me.access.policy_accepted && !policyDismissed;
   const policyModal = policyOpen ? (
     <div className="developer-policy-backdrop">
@@ -532,8 +559,6 @@ export function DeveloperPortalPage() {
       text="Your keys, the traffic they carry, and the permissions behind them. Every figure covers the window you pick and comes from the portal's own request log."
       actions={<>
         <button className="button button-primary" onClick={() => changeTab("applications")}>Register a bot application <Icon name="arrow" /></button>
-        <button className="button button-muted" onClick={() => changeTab("keys")}>Create an API key</button>
-        <button className="button button-muted" onClick={analytics.refresh} disabled={analytics.loading}><Icon name="refresh" /> Refresh</button>
         <a className="button button-muted" href={siteHref("/developers")}>Developer documentation <Icon name="external" /></a>
       </>}
     >
@@ -577,6 +602,8 @@ export function DeveloperPortalPage() {
         isOwner={me.access.is_owner}
         allDevelopers={allDevelopers}
         onAllDevelopersChange={setAllDevelopers}
+        onRefresh={analytics.refresh}
+        refreshing={analytics.loading}
       />
 
       <div className="developer-usage-columns">
@@ -606,17 +633,20 @@ export function DeveloperPortalPage() {
     </DeveloperPage>
   );
 
-  const keyApplicationOptions = [
-    { value: "", label: "Generic key (no application)" },
-    ...keyApplications.map((application) => ({ value: application.id, label: `${application.name} · ${application.bot_user_id}` })),
-  ];
-
   const keysPanel = (
     <DeveloperPage
       eyebrow="Credentials"
       title="API keys"
       text="Each key carries a subset of your approved permissions. Bind it to an approved application for warn sync and webhook delivery."
-      actions={<a className="button button-muted button-small" href={siteHref("/developers/authentication")}>Key safety <Icon name="external" /></a>}
+      actions={<>
+        <button
+          className="button button-primary"
+          onClick={() => (me.access.policy_accepted ? setKeyDialog({ mode: "create" }) : setPolicyDismissed(false))}
+        >
+          Create API key <Icon name="plus" />
+        </button>
+        <a className="button button-muted" href={siteHref("/developers/authentication")}>Key safety <Icon name="external" /></a>
+      </>}
     >
       {!me.access.policy_accepted && (
         <div className="notice warning" role="status">
@@ -625,37 +655,14 @@ export function DeveloperPortalPage() {
         </div>
       )}
 
-      {newSecret && (
-        <section className="dash-panel settings-panel developer-secret">
-          <SectionTitle label="Copy this now" title="Your new API key" detail="This secret is shown once. Store it in a password manager or the environment of the service that will use it." icon="lock" />
-          <div className="developer-secret-value"><code>{newSecret}</code><button className="button button-small button-primary" onClick={copySecret}><Icon name="copy" /> Copy</button></div>
-          <button className="developer-inline-button" onClick={() => setNewSecret("")}>I have stored it</button>
-        </section>
-      )}
-
       <section className="dash-panel settings-panel">
-        <SectionTitle label="New credential" title="Create a key" detail="Name the integration and choose the exact permissions it needs." icon="plus" />
-        <div className="form-grid">
-          <Field label="Key name" hint="Use a name that identifies the service holding this key."><input value={keyName} maxLength={60} placeholder="My leveling bridge" onChange={(event) => setKeyName(event.target.value)} /></Field>
-          <Field label="Application" hint="App-bound keys are limited to the application's approved permissions and guilds shared with its bot.">
-            <Select options={keyApplicationOptions} value={keyApplicationId} placeholder="Generic key (no application)" onChange={setKeyApplicationId} />
-          </Field>
-        </div>
-        <div className="developer-field-wide">
-          <Field label="Permissions" hint="Only request the scopes this key actually needs.">
-            <DeveloperScopePicker scopes={availableKeyScopes} selected={keyScopes} onToggle={(scope) => setKeyScopes((current) => current.includes(scope) ? current.filter((item) => item !== scope) : [...current, scope])} disabled={!me.access.policy_accepted} />
-          </Field>
-        </div>
-        <div className="setting-footer">
-          <span role="status">Secrets are shown once. Revoking a key takes effect immediately.</span>
-          <button className="button button-primary" onClick={createKey} disabled={savingKey || !me.access.policy_accepted || !keyName.trim() || keyScopes.length === 0}>
-            {savingKey ? "Creating…" : "Create API key"}
-          </button>
-        </div>
-      </section>
-
-      <section className="dash-panel settings-panel">
-        <SectionTitle label="Your keys" title={`${keys.filter((key) => !key.revoked_at).length} active`} detail="Keys are bound to the permissions they were created with." icon="lock" action={<button className="button button-muted button-small" onClick={loadKeys} disabled={loadingPanel}><Icon name="refresh" /> Refresh</button>} />
+        <SectionTitle
+          label="Your keys"
+          title={`${keys.filter((key) => !key.revoked_at).length} active`}
+          detail="Every key you hold. The menu on a key can edit it, rotate its secret, revoke it, or delete it once it is revoked."
+          icon="lock"
+          action={<button className="button button-muted button-small" onClick={loadKeys} disabled={loadingPanel}><Icon name="refresh" /> Refresh</button>}
+        />
         {loadingPanel && keys.length === 0 ? <div className="empty-state">Loading keys…</div> : keys.length === 0 ? <div className="empty-state">No API keys yet.</div> : (
           <div className="developer-key-list">
             {keys.map((key) => (
@@ -665,9 +672,18 @@ export function DeveloperPortalPage() {
                   <div className="developer-key-meta"><span>Created {when(key.created_at)}</span><span>Last used {when(key.last_used_at)}</span>{key.application_id ? <span>App {keyApplications.find((application) => application.id === key.application_id)?.name || key.application_id}</span> : <span>Generic key</span>}{key.revoked_at ? <span className="developer-key-revoked">Revoked</span> : null}</div>
                   <div className="developer-key-scopes">{key.scopes.map((scope) => <code key={scope}>{scope}</code>)}</div>
                 </div>
-                {!key.revoked_at && (confirmRevokeKey === key.id ? (
-                  <div className="developer-confirm"><span>Revoke this key?</span><button className="button button-small developer-danger" onClick={() => revokeKey(key.id)}>Revoke</button><button className="button button-small button-muted" onClick={() => setConfirmRevokeKey("")}>Cancel</button></div>
-                ) : <button className="button button-small button-muted" onClick={() => setConfirmRevokeKey(key.id)}>Revoke</button>)}
+                <DeveloperKeyMenu
+                  label={key.name}
+                  items={key.revoked_at
+                    ? [
+                      { id: "delete", label: "Delete key", icon: "trash", danger: true, onSelect: () => setConfirmDeleteKey(key.id) },
+                    ]
+                    : [
+                      { id: "edit", label: "Edit key", icon: "edit", onSelect: () => setKeyDialog({ mode: "edit", key }) },
+                      { id: "rotate", label: "Rotate secret", icon: "rotate", onSelect: () => setConfirmRotateKey(key.id) },
+                      { id: "revoke", label: "Revoke key", icon: "close", danger: true, onSelect: () => setConfirmRevokeKey(key.id) },
+                    ]}
+                />
               </article>
             ))}
           </div>
@@ -873,5 +889,64 @@ export function DeveloperPortalPage() {
           : tab === "access"
             ? accessPanel
             : overview;
-  return <>{shell(content)}{policyModal}</>;
+  const keyName = (keyId: string) => keys.find((key) => key.id === keyId)?.name || "this key";
+
+  // Both key forms and the one-time secret are popups, so the page keeps the
+  // cards in place behind them and only the popup changes.
+  const keyDialogs = (
+    <>
+      {keyDialog ? (
+        <DeveloperKeyDialog
+          mode={keyDialog.mode}
+          initialName={keyDialog.mode === "edit" ? keyDialog.key.name : ""}
+          initialScopes={keyDialog.mode === "edit" ? keyDialog.key.scopes : []}
+          initialApplicationId={keyDialog.mode === "edit" ? keyDialog.key.application_id || "" : ""}
+          applications={keyApplications}
+          scopesForApplication={scopesForApplication}
+          busy={savingKey}
+          onSubmit={saveKey}
+          onClose={() => setKeyDialog(null)}
+        />
+      ) : null}
+      {keySecret ? (
+        <DeveloperSecretDialog
+          title={keySecret.title}
+          name={keySecret.name}
+          secret={keySecret.secret}
+          onClose={() => setKeySecret(null)}
+        />
+      ) : null}
+      <ConfirmDialog
+        open={Boolean(confirmRevokeKey)}
+        title="Revoke API key"
+        body={`${keyName(confirmRevokeKey)} stops working immediately. Any service still sending it gets an error. The key stays in the list until you delete it.`}
+        confirmLabel="Revoke key"
+        cancelLabel="Cancel"
+        danger
+        onConfirm={() => revokeKey(confirmRevokeKey)}
+        onCancel={() => setConfirmRevokeKey("")}
+      />
+      <ConfirmDialog
+        open={Boolean(confirmRotateKey)}
+        title="Rotate the secret"
+        body={`The current secret for ${keyName(confirmRotateKey)} stops working immediately. A new secret is shown once, so update the service that holds it.`}
+        confirmLabel="Rotate secret"
+        cancelLabel="Cancel"
+        onConfirm={() => rotateKey(confirmRotateKey)}
+        onCancel={() => setConfirmRotateKey("")}
+      />
+      <ConfirmDialog
+        open={Boolean(confirmDeleteKey)}
+        title="Delete the key"
+        body={`${keyName(confirmDeleteKey)} is removed from the list for good. Its past requests stay in the usage log.`}
+        confirmLabel="Delete key"
+        cancelLabel="Cancel"
+        danger
+        onConfirm={() => removeKey(confirmDeleteKey)}
+        onCancel={() => setConfirmDeleteKey("")}
+      />
+    </>
+  );
+
+  return <>{shell(content)}{policyModal}{keyDialogs}</>;
 }

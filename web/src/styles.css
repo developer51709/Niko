@@ -2025,8 +2025,23 @@ button.transcript-author-button:hover { text-decoration: underline; }
 .developer-secret-value { display: flex; align-items: center; gap: 8px; padding: 8px; background: #101214; border: 1px solid var(--line); border-radius: 7px; }
 .developer-secret-value code { flex: 1; min-width: 0; padding: 2px 4px; overflow-wrap: anywhere; color: #b5cea8; font: 10px/1.6 "Space Mono", monospace; }
 .developer-key-list { display: grid; gap: 10px; }
-.developer-key-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 11px; }
+.developer-key-row { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 52px 14px 16px; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 11px; }
 .developer-key-row.is-revoked { opacity: .55; }
+/* The one menu button per key sits at the card's top right; the list it opens is
+   drawn on the page itself so it is not clipped by the card or the panel. */
+.developer-key-menu { position: absolute; top: 6px; right: 6px; }
+@media (max-width: 640px) { .developer-key-row { padding-right: 46px; } }
+.developer-key-menu-button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; color: var(--muted); background: transparent; border: 1px solid transparent; border-radius: 7px; cursor: pointer; }
+.developer-key-menu-button:hover, .developer-key-menu-button[aria-expanded="true"] { color: var(--ink); background: rgba(255, 255, 255, .06); border-color: var(--line-soft); }
+.developer-key-menu-button:focus-visible { outline: 2px solid rgba(213, 220, 229, .45); outline-offset: 1px; }
+.developer-key-menu-button svg { width: 15px; height: 15px; }
+.developer-key-menu-popup { position: fixed; z-index: 1300; display: grid; gap: 1px; min-width: 180px; padding: 5px; background: #101215; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 48px rgba(0, 0, 0, .55); }
+.developer-key-menu-item { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 9px; color: var(--muted); text-align: left; background: none; border: 0; border-radius: 6px; font: inherit; font-size: 10.5px; cursor: pointer; }
+.developer-key-menu-item:hover, .developer-key-menu-item:focus-visible { color: var(--ink); background: rgba(255, 255, 255, .05); outline: 0; }
+.developer-key-menu-item.is-danger { color: #f0a596; }
+.developer-key-menu-item.is-danger:hover, .developer-key-menu-item.is-danger:focus-visible { color: #ffb4a8; background: rgba(244, 135, 113, .12); }
+.developer-key-dialog { width: min(620px, 100%); gap: 16px; }
+.developer-secret-dialog { width: min(560px, 100%); }
 .developer-key-main { display: grid; flex: 1; gap: 6px; min-width: 0; }
 .developer-key-main > div:first-child { display: flex; align-items: baseline; gap: 9px; min-width: 0; }
 .developer-key-main strong { font-size: 11px; overflow-wrap: anywhere; }

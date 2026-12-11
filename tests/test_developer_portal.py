@@ -905,3 +905,74 @@ def test_analytics_cover_every_developer_only_for_the_owner(store, monkeypatch):
     self_view = signed_in_client("42").get("/api/developer/analytics?all=1").get_json()
     assert self_view["scope"] == "self"
     assert self_view["totals"]["requests"] == 1
+
+
+# ── Key menu: edit, rotate, delete ───────────────────────────────────────────
+
+
+def test_a_key_can_be_edited_rotated_and_then_deleted(store):
+    grant(scopes=("economy:read", "levels:read"))
+    portal.accept_policy("42")
+    key, raw = portal.create_key("42", "bridge", ["economy:read", "levels:read"])
+
+    edited = portal.update_key("42", key["id"], "renamed bridge", ["economy:read"])
+    assert edited["name"] == "renamed bridge"
+    assert edited["scopes"] == ["economy:read"]
+    assert portal.authenticate(raw)["scopes"] == ["economy:read"]
+
+    rotated, rotated_raw = portal.rotate_key("42", key["id"])
+    assert rotated["id"] == key["id"]
+    assert rotated["name"] == "renamed bridge"
+    assert rotated["scopes"] == ["economy:read"]
+    assert rotated_raw.startswith("niko_dev_")
+    assert rotated_raw != raw
+    assert portal.authenticate(raw) is None
+    assert portal.authenticate(rotated_raw)["key"]["id"] == key["id"]
+
+    with pytest.raises(ValueError, match="Revoke the key"):
+        portal.delete_key("42", key["id"])
+    portal.revoke_key("42", key["id"])
+    assert portal.delete_key("42", key["id"]) is True
+    assert portal.list_keys("42") == []
+
+
+def test_a_key_edit_cannot_widen_the_grant_or_reach_another_developer(store):
+    grant(scopes=("economy:read",))
+    grant("43", scopes=("economy:read",))
+    portal.accept_policy("42")
+    portal.accept_policy("43")
+    key, _raw = portal.create_key("42", "bridge", ["economy:read"])
+
+    with pytest.raises(PermissionError, match="not been granted"):
+        portal.update_key("42", key["id"], "bridge", ["economy:read", "levels:read"])
+    with pytest.raises(LookupError):
+        portal.update_key("43", key["id"], "stolen", ["economy:read"])
+    with pytest.raises(LookupError):
+        portal.delete_key("43", key["id"])
+
+
+def test_the_key_endpoints_edit_rotate_and_delete_only_revoked_keys(store):
+    grant(scopes=("economy:read",))
+    raw = accepted_key()
+    portal.accept_policy("42")
+    client = signed_in_client("42")
+    csrf = {"X-CSRF-Token": "test-csrf"}
+    key_id = client.get("/api/developer/keys").get_json()["keys"][0]["id"]
+
+    edited = client.patch(f"/api/developer/keys/{key_id}", json={"name": "renamed", "scopes": ["economy:read"]}, headers=csrf)
+    assert edited.status_code == 200
+    assert edited.get_json()["key"]["name"] == "renamed"
+
+    rotated = client.post(f"/api/developer/keys/{key_id}/rotate", json={}, headers=csrf)
+    assert rotated.status_code == 200
+    assert rotated.get_json()["secret"] != raw
+    assert portal.authenticate(raw) is None
+    assert portal.authenticate(rotated.get_json()["secret"]) is not None
+
+    still_active = client.post(f"/api/developer/keys/{key_id}/delete", json={}, headers=csrf)
+    assert still_active.status_code == 400
+
+    assert client.delete(f"/api/developer/keys/{key_id}", headers=csrf).status_code == 200
+    assert client.post(f"/api/developer/keys/{key_id}/delete", json={}, headers=csrf).status_code == 200
+    assert client.get("/api/developer/keys").get_json()["keys"] == []
+    assert client.post(f"/api/developer/keys/{key_id}/delete", json={}, headers=csrf).status_code == 404
