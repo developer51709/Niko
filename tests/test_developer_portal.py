@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import hmac
 import io
+import sqlite3
 import sys
 import time
 from copy import deepcopy
@@ -14,7 +15,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from webapp import app, auth, runtime, staff  # noqa: E402
+from webapp import app, auth, beta as webapp_beta, runtime, staff  # noqa: E402
 from webapp import api_errors, config as webapp_config, security  # noqa: E402
 from webapp.developer import applications, portal, webhooks  # noqa: E402
 from webapp.developer import store as storage  # noqa: E402
@@ -1025,3 +1026,37 @@ def test_auth_status_reports_the_grant_and_the_members_own_switch(store, monkeyp
     monkeypatch.setattr(runtime, "_discord_bot", SimpleNamespace(cxn=_BetaPool(None)))
     no_grant = signed_in_client("42").get("/auth/status").get_json()["beta"]
     assert no_grant == {"granted": False, "mode": False}
+
+
+def test_beta_reads_the_shared_database_when_the_bot_is_not_running(store, monkeypatch, tmp_path):
+    # The split dashboard child has no gateway, so the row has to come from the
+    # database both processes share.
+    database = tmp_path / "bot.sqlite"
+    conn = sqlite3.connect(database)
+    conn.execute("CREATE TABLE premium_users (user_id INTEGER PRIMARY KEY, beta_mode INTEGER)")
+    conn.execute("INSERT INTO premium_users (user_id, beta_mode) VALUES (42, 1)")
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr(runtime, "_discord_bot", None)
+    monkeypatch.delenv("MONGODB_URL", raising=False)
+    monkeypatch.setattr(webapp_beta, "sqlite_connect", lambda: sqlite3.connect(database))
+
+    assert webapp_beta.access_state("42") == {"granted": True, "mode": True}
+    assert webapp_beta.access_state("43") == {"granted": False, "mode": False}
+
+
+def test_a_switched_on_row_still_needs_the_grant(store, monkeypatch):
+    # The switch alone is not access: a row with no beta_mode is a grant on the
+    # normal site, and no row at all is no beta either way.
+    monkeypatch.setattr(runtime, "run_on_bot_loop", lambda awaitable: awaitable)
+    monkeypatch.setattr(runtime, "_discord_bot", SimpleNamespace(cxn=_BetaPool({"user_id": 42, "beta_mode": True})))
+    assert webapp_beta.access_state("42") == {"granted": True, "mode": True}
+
+    monkeypatch.setattr(runtime, "_discord_bot", SimpleNamespace(cxn=_BetaPool({"user_id": 42, "beta_mode": "0"})))
+    assert webapp_beta.access_state("42") == {"granted": True, "mode": False}
+
+    monkeypatch.setattr(webapp_beta, "sqlite_connect", lambda: None)
+    monkeypatch.delenv("MONGODB_URL", raising=False)
+    monkeypatch.setattr(runtime, "_discord_bot", SimpleNamespace(cxn=_BetaPool(None)))
+    assert webapp_beta.access_state("42") == {"granted": False, "mode": False}
