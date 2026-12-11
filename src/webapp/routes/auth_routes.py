@@ -2,6 +2,7 @@
 
 from utils import logging
 
+from .. import runtime
 from .. import server as _server
 from .. import test_access
 
@@ -311,6 +312,33 @@ def auth_logout():
     session.clear()
     return _drop_legacy_session_cookie(redirect("/"))
 
+def _beta_access_state(user_id: str) -> dict:
+    """The member's beta grant and beta-mode switch, read from the bot's pool.
+
+    Beta is granted in Discord with ``.staff beta add`` and switched on with
+    ``.beta enable``; both live on the member's ``premium_users`` row, which the
+    website does not own. A deployment with no bot running (and therefore no
+    pool) answers with the normal state, so beta-only UI stays hidden.
+    """
+    bot = getattr(runtime, "_discord_bot", None)
+    pool = getattr(bot, "cxn", None) if bot is not None else None
+    if pool is None:
+        return {"granted": False, "mode": False}
+    try:
+        row = runtime.run_on_bot_loop(
+            pool.documents("premium_users").read_one({"user_id": int(user_id)})
+        )
+    except Exception:
+        return {"granted": False, "mode": False}
+    if not isinstance(row, dict):
+        return {"granted": False, "mode": False}
+    try:
+        mode = int(row.get("beta_mode") or 0) == 1
+    except (TypeError, ValueError):
+        mode = False
+    return {"granted": True, "mode": mode}
+
+
 @app.route("/auth/status")
 def auth_status():
     if not ensure_access_token():
@@ -333,4 +361,7 @@ def auth_status():
         "csrf_token":      session["csrf_token"],
         "blacklisted":     bool(blacklist_entry),
         "blacklist_reason": (blacklist_entry.get("reason") or "No reason provided.") if blacklist_entry else None,
+        # Beta access and the member's own switch. The site only shows beta UI
+        # when both are true, so a revoke also hides it on the next page load.
+        "beta":            _beta_access_state(str(session["user"].get("id") or "")),
     })

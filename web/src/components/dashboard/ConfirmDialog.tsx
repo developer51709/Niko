@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
+import { betaUiEnabled, useBetaAccess } from "../../beta";
 import { Icon } from "../Icon";
+import { BetaConfirmDialog } from "./BetaConfirmDialog";
 
 type Props = {
   open: boolean;
@@ -24,6 +26,10 @@ type Props = {
  * the page, so a destructive action asks in a glass card over the app instead:
  * Escape or the backdrop cancels, the safe button takes focus, and the
  * destructive one only fires on an explicit click or Enter on itself.
+ *
+ * A member with beta access and beta mode switched on sees the beta prompt
+ * instead. It asks the same question and keeps the same keys, so only the look
+ * changes while the new layout is being tried.
  */
 export function ConfirmDialog({
   open,
@@ -36,9 +42,11 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: Props) {
+  const beta = useBetaAccess();
   const headingId = useId();
   const bodyId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const useBetaLook = betaUiEnabled(beta);
 
   useEffect(() => {
     if (!open) return;
@@ -54,6 +62,22 @@ export function ConfirmDialog({
   }, [open, busy, onCancel]);
 
   if (!open) return null;
+
+  if (useBetaLook) {
+    return (
+      <BetaConfirmDialog
+        open={open}
+        title={title}
+        body={body}
+        confirmLabel={confirmLabel}
+        cancelLabel={cancelLabel}
+        danger={danger}
+        busy={busy}
+        onConfirm={onConfirm}
+        onCancel={onCancel}
+      />
+    );
+  }
 
   return createPortal(
     <div

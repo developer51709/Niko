@@ -915,6 +915,41 @@ em { color: var(--accent); font-style: normal; }
 @keyframes confirm-dialog-in { from { opacity: 0; transform: translateY(8px) scale(.97); } to { opacity: 1; transform: none; } }
 @media (max-width: 460px) { .confirm-dialog { padding: 18px; } .confirm-dialog-actions { flex-direction: column-reverse; } .confirm-dialog .button { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .confirm-backdrop, .confirm-dialog { animation: none; } }
+
+/* The beta confirmation prompt: an icon tile over a centred question, and a
+   tinted footer holding the two answers. It is only rendered for members who
+   have beta access switched on, so the rest of the site keeps the plain card. */
+.beta-confirm-backdrop { position: fixed; inset: 0; z-index: 2200; display: grid; place-items: center; padding: 20px; background: rgba(0, 0, 0, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: beta-confirm-fade .2s ease-out both; }
+.beta-confirm { display: grid; width: min(100%, 27rem); padding: 24px; color: var(--ink); background: #101215; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 30px 100px rgba(0, 0, 0, .6); animation: beta-confirm-in .45s cubic-bezier(.17, .67, .51, 1) both; transform-style: preserve-3d; }
+.beta-confirm-header { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.beta-confirm-media { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 6px; color: var(--muted); background: rgba(255, 255, 255, .06); border-radius: 9px; }
+.beta-confirm.is-danger .beta-confirm-media { color: #f48771; background: rgba(244, 135, 113, .12); }
+.beta-confirm-title { margin: 0; font-size: 17px; letter-spacing: -.02em; }
+.beta-confirm-text { margin: 0; color: var(--muted); font-size: 11.5px; line-height: 1.7; text-wrap: balance; }
+.beta-confirm-footer { display: flex; flex-direction: column-reverse; gap: 8px; margin: 18px -24px -24px; padding: 16px 24px; background: rgba(255, 255, 255, .03); border-top: 1px solid var(--line); border-radius: 0 0 12px 12px; }
+.beta-confirm-footer .button { width: 100%; min-height: 40px; }
+/* The popup is portalled outside the dashboard shell, so the destructive and
+   quiet button colours are repeated here. */
+.beta-confirm .button-danger { color: #ffd8d4; background: rgba(164, 53, 48, .17); border-color: rgba(221, 102, 92, .3); }
+.beta-confirm .button-danger:hover { background: rgba(164, 53, 48, .27); border-color: rgba(221, 102, 92, .5); }
+.beta-confirm .button-muted { color: var(--muted); background: transparent; border-color: var(--line); }
+.beta-confirm .button-muted:hover { color: var(--ink); background: rgba(255, 255, 255, .05); }
+@media (min-width: 480px) {
+  .beta-confirm-footer { flex-direction: row; justify-content: flex-end; }
+  .beta-confirm-footer .button { width: auto; }
+}
+@keyframes beta-confirm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes beta-confirm-in {
+  from { opacity: 0; filter: blur(10px); transform: perspective(500px) translateZ(-100px) rotateY(25deg) rotateX(5deg); }
+  to { opacity: 1; filter: blur(0); transform: perspective(500px) translateZ(0) rotateY(0deg) rotateX(0deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .beta-confirm-backdrop, .beta-confirm { animation: none; }
+}
+@media (max-width: 640px) {
+  .beta-confirm { padding: 22px 18px; }
+  .beta-confirm-footer { margin: 16px -18px -22px; padding: 14px 18px; }
+}
 @media (max-width: 640px) { .dashboard-layout .staff-report-row { flex-wrap: wrap; }.dashboard-layout .staff-report-row .staff-guild-title strong { white-space: normal; overflow-wrap: anywhere; }.dashboard-layout .staff-report-details { padding: 0 12px 14px; }.dashboard-layout .staff-report-details pre { padding: 12px; font-size: 9px; } }
 @media (max-width: 520px) { .dashboard-layout .staff-report-row { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; grid-template-areas: "mark title chevron" "status status status"; row-gap: 10px; }.dashboard-layout .staff-report-mark { grid-area: mark; }.dashboard-layout .staff-report-row .staff-guild-title { grid-area: title; }.dashboard-layout .staff-report-row .staff-guild-status { grid-area: status; display: inline-flex; justify-self: start; }.dashboard-layout .staff-report-row .staff-guild-chevron { grid-area: chevron; align-self: center; }.dashboard-layout .staff-report-status { width: 100%; min-width: 0; }.dashboard-layout .staff-report-status-note { padding-bottom: 0; }.dashboard-layout .staff-report-actions { flex-direction: column; }.dashboard-layout .staff-report-actions .button { width: 100%; }.dashboard-layout .staff-report-summary { align-items: flex-start; flex-direction: column; gap: 4px; } }
 @media (max-width: 760px) { .dashboard-layout .staff-report-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }.dashboard-layout .staff-report-context { grid-template-columns: 1fr; } }

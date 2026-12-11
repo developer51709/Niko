@@ -938,7 +938,7 @@ export function DeveloperPortalPage() {
       <ConfirmDialog
         open={Boolean(confirmDeleteKey)}
         title="Delete the key"
-        body={`${keyName(confirmDeleteKey)} is removed from the list for good. Its past requests stay in the usage log.`}
+        body={`${keyName(confirmDeleteKey)} will be removed from the list for good. Its past requests stay in the usage log.`}
         confirmLabel="Delete key"
         cancelLabel="Cancel"
         danger

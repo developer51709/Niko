@@ -1463,9 +1463,17 @@ export type StaffCustomStatus = {
   emoji?: StaffEmoji | null;
 };
 
+/** Beta access as the site sees it: the Discord grant plus the member's switch. */
+export type BetaAccess = {
+  granted: boolean;
+  mode: boolean;
+};
+
 export type AuthStatus = {
   authenticated: boolean;
   oauth_available: boolean;
+  /** Present once the site can read the member's beta grant. */
+  beta?: BetaAccess;
   /** Configured owner sessions see the in-page devtools button. */
   owner?: boolean;
   user?: User;

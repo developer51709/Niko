@@ -358,7 +358,7 @@ export function DeveloperApplicationView({
         <ConfirmDialog
           open={confirmRemove}
           title="Remove application"
-          body={`${application.name} and its review history are deleted. You can submit the same bot ID again with a corrected screenshot.`}
+          body={`${application.name} and its review history will be deleted. You can submit the same bot ID again with a corrected screenshot.`}
           confirmLabel="Remove application"
           cancelLabel="Cancel"
           danger
