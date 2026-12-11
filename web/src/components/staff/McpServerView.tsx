@@ -6,7 +6,6 @@ import { notifyError, notifySuccess } from "../../utils/toast";
 import { Icon } from "../Icon";
 import { LoadingCard } from "../LoadingCard";
 import { LocaleSyncView } from "./LocaleSyncView";
-import { UpdatesView } from "./UpdatesView";
 
 const mcpStyles = `
 .mcp-view{display:grid;gap:26px}.mcp-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}.mcp-heading h2{margin:6px 0 7px}.mcp-heading p{max-width:72ch;margin:0;color:var(--muted);font-size:11px;line-height:1.65}.mcp-state{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;color:var(--dim);background:var(--surface-muted);border:1px solid var(--line-soft);border-radius:999px;font:700 9px "Space Mono",monospace;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}.mcp-state i{width:6px;height:6px;border-radius:50%;background:#d17c72}.mcp-state.is-on{color:var(--sage)}.mcp-state.is-on i{background:var(--sage)}.mcp-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:12px;align-items:start}.mcp-card{padding:17px;background:var(--surface);border:1px solid var(--line);border-radius:10px}.mcp-card h3{margin:5px 0 7px;font-size:14px}.mcp-card p{margin:0 0 12px;color:var(--muted);font-size:10px;line-height:1.65}.mcp-kicker{color:var(--dim);font:700 8px "Space Mono",monospace;letter-spacing:.1em;text-transform:uppercase}.mcp-endpoint{display:flex;align-items:center;gap:7px;min-width:0}.mcp-endpoint code,.mcp-auth code{display:block;min-width:0;overflow:hidden;padding:8px 9px;color:var(--ink);background:var(--surface-muted);border:1px solid var(--line-soft);border-radius:6px;font:10px "Space Mono",monospace;text-overflow:ellipsis;white-space:nowrap}.mcp-endpoint code{flex:1}.mcp-copy{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex:0 0 auto;padding:0;color:var(--muted);background:var(--surface-muted);border:1px solid var(--line-soft);border-radius:6px;cursor:pointer}.mcp-copy:hover{color:var(--ink);border-color:var(--line)}.mcp-copy .icon{width:12px;height:12px}.mcp-auth{display:flex;align-items:center;gap:7px;margin-top:7px}.mcp-auth code{flex:1;white-space:normal;overflow-wrap:anywhere}.mcp-note{margin-top:11px;padding:9px 10px;color:var(--muted);background:var(--callout);border-left:2px solid var(--accent);font-size:10px;line-height:1.6}.mcp-note strong{color:var(--ink)}.mcp-note.is-error{border-left-color:#d17c72;color:#e4a39b}.mcp-steps{display:grid;gap:7px;margin:12px 0 0;padding:0;list-style:none;counter-reset:mcp-step}.mcp-steps li{position:relative;padding-left:23px;color:var(--muted);font-size:10px;line-height:1.55;counter-increment:mcp-step}.mcp-steps li:before{position:absolute;top:0;left:0;display:grid;place-items:center;width:16px;height:16px;color:var(--accent-dark);background:var(--surface-muted);border:1px solid var(--line-soft);border-radius:50%;font:700 8px "Space Mono",monospace;content:counter(mcp-step)}.mcp-tools{display:grid;gap:6px;max-height:420px;overflow:auto;padding-right:2px}.mcp-tool{padding:9px 10px;background:var(--surface-muted);border:1px solid var(--line-soft);border-radius:7px}.mcp-tool code{color:var(--accent-dark);font:9px "Space Mono",monospace}.mcp-tool p{margin:3px 0 0;color:var(--dim);font-size:9px;line-height:1.55}.mcp-key-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 12px}.mcp-key-facts div{min-width:0;padding:8px 9px;background:var(--surface-muted);border:1px solid var(--line-soft);border-radius:6px}.mcp-key-facts span{display:block;margin-bottom:3px;color:var(--dim);font:700 7px "Space Mono",monospace;letter-spacing:.08em;text-transform:uppercase}.mcp-key-facts strong{display:block;overflow:hidden;color:var(--ink);font:9px "Space Mono",monospace;text-overflow:ellipsis;white-space:nowrap}.mcp-secret{margin-top:12px;padding:12px;background:var(--callout);border:1px solid var(--accent);border-radius:8px}.mcp-secret h4{margin:4px 0 6px;font-size:12px}.mcp-secret p{margin:0 0 8px;color:var(--muted);font-size:9px;line-height:1.55}.mcp-secret .mcp-endpoint code,.mcp-secret .mcp-auth code{color:var(--ink)}.mcp-secret .mcp-endpoint code{white-space:normal;overflow-wrap:anywhere}.mcp-secret-actions{display:flex;align-items:center;gap:8px;margin-top:8px}.mcp-actions{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin-top:14px}.mcp-actions small{color:var(--dim);font-size:9px;line-height:1.5}.mcp-embed{min-width:0;padding-top:24px;border-top:1px solid var(--line)}@media(max-width:800px){.mcp-grid{grid-template-columns:1fr}.mcp-heading{display:block}.mcp-state{margin-top:12px}.mcp-key-facts{grid-template-columns:1fr}}`;
@@ -136,9 +135,6 @@ export function McpServerView({ csrfToken }: { csrfToken?: string }) {
           <li>{t("mcp.stepThree")}</li>
         </ol>
 
-        {data.beta_configured && <div className="mcp-note" role="note">
-          {t("mcp.betaStillSet")}
-        </div>}
       </section>
 
       <section className="mcp-card">
@@ -154,9 +150,6 @@ export function McpServerView({ csrfToken }: { csrfToken?: string }) {
 
     <section className="mcp-embed" aria-label={t("mcp.localeSection")}>
       <LocaleSyncView csrfToken={csrfToken} />
-    </section>
-    <section className="mcp-embed" aria-label={t("mcp.updateSection")}>
-      <UpdatesView csrfToken={csrfToken} />
     </section>
   </div>;
 }

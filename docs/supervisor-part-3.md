@@ -79,6 +79,10 @@ releases:
 
 ## 4. Hostile update inputs
 
+> **Superseded (2026-12).** The manifest branches below belonged to the
+> beta-instance feed, which was removed with the beta instance. Updates now run
+> through `niko update`; see [updates.md](updates.md).
+
 These branches already existed and are now covered by named tests:
 
 - a malformed beta manifest is reported and `plan` returns no areas;

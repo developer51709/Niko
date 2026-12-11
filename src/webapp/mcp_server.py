@@ -400,7 +400,6 @@ def _status() -> dict:
         "update": {
             "progress": updates.progress(),
             "last": updates.last_run(),
-            "beta_configured": updates.configured(),
             "handoff": None,
         },
     }
@@ -609,7 +608,6 @@ def _update_status() -> dict:
     return {
         "progress": updates.progress(),
         "last": updates.last_run(),
-        "beta_configured": updates.configured(),
     }
 
 
@@ -972,6 +970,5 @@ def staff_payload() -> dict:
         "auth_header": AUTH_HEADER,
         "key": summary,
         "tools": tool_catalog(),
-        "beta_configured": updates.configured(),
         "last": updates.last_run(),
     }

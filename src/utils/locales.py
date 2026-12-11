@@ -36,12 +36,11 @@ follows it: ``en.json`` is the only file a cog must have, a language it has not
 reached yet serves English there, and a language grows one catalogue at a time
 without a deploy, a reload or a restart.
 
-A translation written on the beta instance does not have to wait for a deploy.
-:mod:`webapp.locale_feed` fetches beta's catalogues and calls
-:func:`apply_overlay`; the tables returned here read through that overlay, so a
-cog that captured its ``MESSAGES`` at import time serves the new wording on its
-next reply. The files on disk remain the fallback and the source of the key
-list, so an overlay can never add a key the code does not know about.
+A catalogue edited in place does not have to wait for a restart. The tables
+returned here re-resolve when a file's mtime changes, so a cog that captured its
+``MESSAGES`` at import time serves the new wording on its next reply. The files
+on disk are the source of the key list, so an edit can never add a key the code
+does not know about.
 """
 
 from __future__ import annotations
@@ -70,14 +69,13 @@ LOCALES_DIRNAME = "locales"
 #: with the same name) cannot share a stale entry.
 _CACHE: dict[str, tuple[tuple[float, ...], dict[str, dict[str, Any]]]] = {}
 
-#: Live catalogues pulled from the beta instance: ``package → language → table``.
-#: Replaced wholesale so a reader never sees a half-applied set of files.
-_OVERLAY: dict[str, dict[str, dict[str, Any]]] = {}
-_OVERLAY_REVISION = 0
-_OVERLAY_LOCK = threading.Lock()
+#: Bumped whenever a catalogue is re-read from disk, so a live table knows to
+#: resolve again.
+_REVISION = 0
+_STATE_LOCK = threading.Lock()
 
 #: Resolved tables, keyed by everything that can change one: package, namespace,
-#: language, overlay revision, and the mtimes of the files on disk.
+#: language, revision, and the mtimes of the files on disk.
 _RESOLVED: dict[tuple[str, str | None, str, int, tuple[float, ...]], dict[str, Any]] = {}
 
 #: The catalogue signature this process has already read, for the disk watcher:
@@ -214,54 +212,8 @@ def _validate(package: str, raw: dict[str, dict[str, Any]]) -> None:
         _validate_language(package, lang, raw.get(lang) or {})
 
 
-def apply_overlay(catalogues: dict[str, dict[str, dict[str, Any]]] | None) -> int:
-    """Replace the live overlay with catalogues fetched from beta.
-
-    ``catalogues`` is ``{package: {language: catalogue}}`` — the shape the feed
-    publishes. Anything malformed is dropped rather than trusted, and a package
-    without an English table is skipped because English is the key list every
-    other language falls back to. Returns the new revision, which is what the
-    resolved-table cache keys on.
-
-    Call it with ``{}`` (or ``None``) to drop the overlay and go back to the
-    files this deployment shipped.
-    """
-    global _OVERLAY, _OVERLAY_REVISION
-    clean: dict[str, dict[str, dict[str, Any]]] = {}
-    for package, sections in (catalogues or {}).items():
-        if not isinstance(package, str) or not isinstance(sections, dict):
-            continue
-        languages = {
-            lang: table
-            for lang, table in sections.items()
-            if lang in SUPPORTED_LANGUAGES and isinstance(table, dict) and table
-        }
-        if not languages.get(FALLBACK_LANGUAGE):
-            continue
-        try:
-            # A catalogue from another machine must look like one of ours before
-            # any cog is allowed to read it.
-            _validate(package, {lang: languages.get(lang, {}) for lang in SUPPORTED_LANGUAGES})
-        except LocaleError:
-            continue
-        clean[package] = languages
-    with _OVERLAY_LOCK:
-        _OVERLAY = clean
-        _OVERLAY_REVISION += 1
-        _RESOLVED.clear()
-        return _OVERLAY_REVISION
-
-
-def overlay_revision() -> int:
-    """How many times the live overlay has been replaced in this process."""
-    return _OVERLAY_REVISION
-
-
 def _raw_language(package: str, lang: str) -> dict[str, Any]:
-    """One language's catalogue: beta's copy when the overlay has it, else disk."""
-    overlay = _OVERLAY.get(package)
-    if overlay and lang in overlay:
-        return overlay[lang]
+    """One language's catalogue, read from disk."""
     return _catalogues(package)[lang]
 
 
@@ -275,7 +227,7 @@ def _section(catalogue: dict[str, Any], namespace: str | None) -> dict[str, Any]
 
 def _resolve(package: str, namespace: str | None, lang: str) -> dict[str, Any]:
     """One language's table, English-filled, from whichever copy is current."""
-    key = (package, namespace, lang, _OVERLAY_REVISION, _signature(locales_path(package)))
+    key = (package, namespace, lang, _REVISION, _signature(locales_path(package)))
     cached = _RESOLVED.get(key)
     if cached is not None:
         return cached
@@ -288,17 +240,17 @@ def _resolve(package: str, namespace: str | None, lang: str) -> dict[str, Any]:
 
 
 class LocaleTable(dict):
-    """One language's strings, re-resolved when beta's overlay changes.
+    """One language's strings, re-resolved when the file is re-read.
 
     A cog captures the table returned by :func:`load_locales` when it is
-    imported. Making that table read through to the current overlay is what lets
-    a translation land in a running bot: ``MESSAGES[lang][key]`` and
+    imported. Making that table read through to the current file is what lets an
+    edited catalogue land in a running bot: ``MESSAGES[lang][key]`` and
     ``MESSAGES.get(lang, {}).get(key)`` both see the new wording without the cog
     being reloaded. When nothing has changed, a lookup costs one integer compare.
 
     The reads resolve against a private table that is replaced whole, never
     mutated, so a reply being built on the bot's event loop can never see a
-    half-applied catalogue while the feed swaps one in from its own thread.
+    half-written catalogue while the watcher reads it from its own thread.
     """
 
     __slots__ = ("_package", "_namespace", "_lang", "_revision", "_table")
@@ -309,11 +261,11 @@ class LocaleTable(dict):
         self._package = package
         self._namespace = namespace
         self._lang = lang
-        self._revision = _OVERLAY_REVISION
+        self._revision = _REVISION
         self._table = table
 
     def _current(self) -> dict[str, Any]:
-        revision = _OVERLAY_REVISION
+        revision = _REVISION
         if revision != self._revision:
             try:
                 self._table = _resolve(self._package, self._namespace, self._lang)
@@ -394,7 +346,7 @@ def load_locales(package: str, namespace: str | None = None) -> dict[str, dict[s
             "pass one to load_locales()"
         )
 
-    # Each table resolves lazily, so a catalogue fetched from beta while the
+    # Each table resolves lazily, so a catalogue edited on disk while the
     # process is running is picked up without the caller reloading anything.
     return {lang: LocaleTable(package, namespace, lang) for lang in SUPPORTED_LANGUAGES}
 
@@ -430,12 +382,10 @@ def missing_translations(package: str) -> dict[str, list[str]]:
 def reload_locales(package: str | None = None) -> None:
     """Drop cached catalogues (tests, and tools that edit JSON at runtime).
 
-    The overlay is left in place on purpose: an update area may rewrite a cog's
-    files, and any language the overlay already holds should keep being served
-    until the feed replaces it. Bumping the revision makes every live table pick
-    the new files up on its next read.
+    Bumping the revision makes every live table pick the new files up on its
+    next read.
     """
-    global _OVERLAY_REVISION
+    global _REVISION
     if package is None:
         _CACHE.clear()
         _SIGNATURES.clear()
@@ -443,8 +393,8 @@ def reload_locales(package: str | None = None) -> None:
         key = str(locales_path(package))
         _CACHE.pop(key, None)
         _SIGNATURES.pop(key, None)
-    with _OVERLAY_LOCK:
-        _OVERLAY_REVISION += 1
+    with _STATE_LOCK:
+        _REVISION += 1
         _RESOLVED.clear()
 
 
@@ -467,14 +417,13 @@ def catalogue_signature() -> tuple:
 def refresh_from_disk() -> bool:
     """Re-read the catalogues when a file on this instance changed.
 
-    Production serves beta's wording through the overlay, but beta itself reads
-    its own files — and a table a cog captured at import time only re-resolves
-    when the revision moves. This is what moves it: the translator saves a JSON
-    file, the watcher notices the new mtime, and the next reply uses it. No
-    restart, no cog reload. Returns whether anything changed.
+    A table a cog captured at import time only re-resolves when the revision
+    moves. This is what moves it: the translator saves a JSON file, the watcher
+    notices the new mtime, and the next reply uses it. No restart, no cog
+    reload. Returns whether anything changed.
     """
     signature = catalogue_signature()
-    with _OVERLAY_LOCK:
+    with _STATE_LOCK:
         if _WATCH.get("signature") == signature:
             return False
         _WATCH["signature"] = signature

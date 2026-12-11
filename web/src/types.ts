@@ -118,82 +118,6 @@ export type OwnerLocales = {
   synced_at?: number;
 };
 
-/** One file an update would add, replace or delete. */
-export type OwnerUpdateFile = {
-  path: string;
-  status: "added" | "modified" | "removed";
-  bytes: number;
-};
-
-export type OwnerUpdateArea = {
-  label: string;
-  changed: number;
-  bytes: number;
-  files: OwnerUpdateFile[];
-  truncated: number;
-  /** False when beta's build does not publish this area at all. */
-  available?: boolean;
-};
-
-/** What one area did when an update was applied. */
-export type OwnerUpdateRunArea = {
-  ok?: boolean;
-  changed?: number;
-  written?: number;
-  removed?: number;
-  strategy?: string;
-  error?: string;
-  rolled_back?: boolean;
-  reloaded?: string[];
-  loaded?: string[];
-  unloaded?: string[];
-  /** Event handlers whose name was rebound to a re-imported module. */
-  rebound?: string[];
-  failed?: string[];
-  dashboard?: { swapped?: boolean; routes?: number };
-  purged?: string[];
-};
-
-export type OwnerUpdateRun = {
-  id: string;
-  started_at: number;
-  finished_at: number;
-  areas: Record<string, OwnerUpdateRunArea>;
-  handoff?: boolean;
-};
-
-/** The plan the owner's update page reads, and the result of applying it. */
-export type OwnerUpdates = {
-  ok: boolean;
-  configured: boolean;
-  beta: string | null;
-  error?: string;
-  generated_at?: number;
-  areas: Record<string, OwnerUpdateArea>;
-  total_changed: number;
-  total_bytes: number;
-  running?: boolean;
-  last?: OwnerUpdateRun | null;
-  token_set?: boolean;
-  handoff?: {
-    state: string;
-    pid?: number;
-    port?: number;
-    at: number;
-    error?: string;
-  } | null;
-};
-
-export type OwnerUpdateApply = {
-  ok: boolean;
-  error?: string;
-  beta?: string | null;
-  run?: string;
-  areas: Record<string, OwnerUpdateRunArea>;
-  last?: OwnerUpdateRun | null;
-  handoff?: OwnerUpdates["handoff"];
-};
-
 /** One remote MCP tool exposed by the owner server. */
 export type StaffMcpTool = {
   name: string;
@@ -224,9 +148,6 @@ export type StaffMcpServer = {
   auth_header: string;
   key: StaffMcpKey;
   tools: StaffMcpTool[];
-  /** Still true on deployments that have not removed their beta source yet. */
-  beta_configured: boolean;
-  last: OwnerUpdateRun | null;
 };
 
 /** A live snapshot of the update currently being applied. */

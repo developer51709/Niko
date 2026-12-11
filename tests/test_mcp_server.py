@@ -52,7 +52,6 @@ def _owner_session(client, csrf="csrf-token"):
 
 def test_mcp_ignores_environment_keys(monkeypatch):
     monkeypatch.setenv("MCP_API_KEY", "env-only")
-    monkeypatch.setenv("BETA_UPDATE_TOKEN", "beta-only")
     client = app.test_client()
 
     assert _initialize(client, "env-only").status_code == 401

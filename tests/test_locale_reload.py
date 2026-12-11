@@ -14,7 +14,7 @@ from webapp.routes import owner_routes
 
 
 def test_reload_keeps_the_module_and_its_caches():
-    beta, local, bot, loop = feed._beta, feed._local, feed._bot, feed._loop
+    local, loop, settings = feed._local, feed._loop, feed._settings
 
     assert updates.reload_locale_feed() is True
 
@@ -22,12 +22,11 @@ def test_reload_keeps_the_module_and_its_caches():
     # reads the reloaded functions without being re-imported itself.
     assert feed is __import__("webapp.locale_feed", fromlist=["locale_feed"])
     assert callable(feed.coverage_rows)
-    # Same caches: the site keeps serving beta's manifest and the bot its overlay
-    # instead of falling back to the build for the first request after an update.
-    assert feed._beta is beta
+    # Same caches: the site keeps serving its scanned manifest instead of
+    # rescanning for the first request after an update.
     assert feed._local is local
-    assert feed._bot is bot
     assert feed._loop is loop
+    assert feed._settings is settings
 
 
 def test_reload_without_a_loaded_feed_is_harmless(monkeypatch):
@@ -46,7 +45,6 @@ def test_payload_survives_a_feed_older_than_its_route(monkeypatch):
 
     monkeypatch.setattr(feed, "coverage_rows", older_signature)
     monkeypatch.setattr(owner_routes, "_MERGED_COVERAGE", False)
-    monkeypatch.setattr(feed, "BETA_INSTANCE_URL", "")
 
     payload = owner_routes._locale_payload()
 
@@ -57,7 +55,6 @@ def test_payload_survives_a_feed_older_than_its_route(monkeypatch):
 
 
 def test_payload_counts_the_bot_when_the_feed_can(monkeypatch):
-    monkeypatch.setattr(feed, "BETA_INSTANCE_URL", "")
     monkeypatch.setattr(owner_routes, "_MERGED_COVERAGE", True)
 
     payload = owner_routes._locale_payload()

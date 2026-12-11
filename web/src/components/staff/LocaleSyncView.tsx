@@ -222,17 +222,6 @@ export function LocaleSyncView({ csrfToken }: { csrfToken?: string }) {
         </div>
       </header>
 
-      {!data.configured && (
-        <div className="owner-notice">
-          <Icon name="doc" />
-          <div>
-            <strong>{t("owner.locales.notConfigured")}</strong>
-            <p>{t("owner.locales.notConfiguredBody")}</p>
-            <code>BETA_INSTANCE_URL=https://beta.example.com</code>
-          </div>
-        </div>
-      )}
-
       <section className="owner-card">
         <div className="owner-card-head">
           <div>

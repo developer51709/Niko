@@ -150,11 +150,10 @@ Observed on the live child:
 - Manual interaction verification passed: slash commands are fully functional in
   the test guild through the supervised child (confirmed by the project owner on
   2026-11-06).
-- The preview runs a beta instance, so it correctly has no `BETA_INSTANCE_URL`.
-  `BETA_UPDATE_TOKEN` is present for the beta feed’s read side, but the owner
-  update feed needs `BETA_INSTANCE_URL` to discover changed files, and that value
-  belongs only on an instance that pulls *from* beta. Its absence here is
-  expected configuration, not a missing secret.
+- That preview carried no `BETA_INSTANCE_URL`, which was expected of the beta
+  instance itself. The beta feed, `BETA_UPDATE_TOKEN` and the recovery route
+  were removed in 2026-12 when updates moved to `niko update`; see
+  [updates.md](updates.md).
 
 ## 7. Status panel API probe fix
 
@@ -195,8 +194,14 @@ full startup chain green. Probing the child’s recorded loopback port directly
 
 ## 8. Bot-area update gate without a second host
 
-`tests/supervisor/test_beta_update_gate.py` runs the update/rollback gate
-entirely on one machine. It starts no second bot and opens no second gateway
+> **Superseded (2026-12).** The beta feed and
+> `tests/supervisor/test_beta_update_gate.py` were removed with the beta
+> instance. Updates now run through `niko update`, which asks the supervisor for
+> `POST /api/updates/restart` on the bot child; see [updates.md](updates.md).
+> The rest of this section records how the gate worked.
+
+`tests/supervisor/test_beta_update_gate.py` ran the update/rollback gate
+entirely on one machine. It started no second bot and opened no second gateway
 session.
 
 What stands in for production:
@@ -292,10 +297,6 @@ PYTHONPATH=src .venv/bin/python -m pytest tests/supervisor \
 
 ### Remaining Part 2 gate
 
-Still required before production rollout:
-
-- One confirmation run of the cold update and rollback on a real production-like
-  instance configured with both `BETA_INSTANCE_URL` and `BETA_UPDATE_TOKEN`
-  before rollout. The preview is the beta instance itself, so it correctly has no
-  `BETA_INSTANCE_URL`; the local gate above covers the same code paths.
-- Recording that run in the staging runbook.
+Closed. The beta-instance feed this gate was waiting to confirm was removed when
+updates moved to `niko update`, so there is no second-host configuration left to
+confirm.

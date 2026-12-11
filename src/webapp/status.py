@@ -358,10 +358,8 @@ def locale_status(force: bool = False) -> dict:
     """Bot and website translation coverage, cached for a few seconds.
 
     The rows are built from this deployment's files and then handed to
-    :func:`webapp.locale_feed.decorate`, which swaps in the beta instance's
-    catalogues when ``BETA_INSTANCE_URL`` is set — so a translation written on beta
-    shows up here without a deploy, and ``source`` always says which copy the
-    figures describe.
+    :func:`webapp.locale_feed.decorate`, which rescans the same catalogues the
+    site is served, so the page and the browser cannot disagree about coverage.
     """
     from . import locale_feed
 

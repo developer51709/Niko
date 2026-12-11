@@ -52,9 +52,6 @@ import type {
   HoneypotSettings,
   OwnerLocales,
   OwnerLogsResponse,
-  OwnerUpdates,
-  OwnerUpdateApply,
-  OwnerUpdateProgress,
   StatusPayload,
   TeamRecruitmentOpening,
   TeamRecruitmentSettings,
@@ -172,17 +169,6 @@ export const saveOwnerHoneypotSettings = (settings: HoneypotSettings, csrfToken?
   headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
   body: JSON.stringify(settings),
 });
-/** What beta has that this deployment does not, area by area. */
-export const getOwnerUpdates = () => api<OwnerUpdates>("/api/owner/updates");
-/** Where the update in flight has got to. */
-export const getOwnerUpdateProgress = () => api<OwnerUpdateProgress>("/api/owner/updates/progress");
-/** Stage and apply the selected areas, reloading only what changed. */
-export const applyOwnerUpdates = (areas: string[], csrfToken?: string) => api<OwnerUpdateApply>("/api/owner/updates/apply", {
-  method: "POST",
-  headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
-  body: JSON.stringify({ areas }),
-});
-
 export const resolveDiscordText = (text: string, guildId?: string) => api<{
   text: string;
   mention_names: Partial<Record<"user" | "channel" | "role", Record<string, string>>>;
