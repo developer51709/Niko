@@ -2080,6 +2080,20 @@ button.transcript-author-button:hover { text-decoration: underline; }
 .developer-key-menu-button:focus-visible { outline: 2px solid rgba(213, 220, 229, .45); outline-offset: 1px; }
 .developer-key-menu-button svg { width: 15px; height: 15px; }
 .developer-key-menu-popup { position: fixed; z-index: 1300; display: grid; gap: 1px; min-width: 180px; padding: 5px; background: #101215; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 48px rgba(0, 0, 0, .55); }
+/* Beta only: the menu grows out of its button and shrinks back into it. */
+.developer-key-menu-popup.is-beta { transform-origin: top right; animation: developer-key-menu-in .17s cubic-bezier(.17, .67, .51, 1) both; }
+.developer-key-menu-popup.is-closing { animation: developer-key-menu-out .17s ease-in both; pointer-events: none; }
+@keyframes developer-key-menu-in {
+  from { opacity: 0; filter: blur(6px); transform: scale(.94) translateY(-4px); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+@keyframes developer-key-menu-out {
+  from { opacity: 1; filter: blur(0); transform: none; }
+  to { opacity: 0; filter: blur(6px); transform: scale(.96) translateY(-4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .developer-key-menu-popup.is-beta, .developer-key-menu-popup.is-closing { animation: none; }
+}
 .developer-key-menu-item { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px 9px; color: var(--muted); text-align: left; background: none; border: 0; border-radius: 6px; font: inherit; font-size: 10.5px; cursor: pointer; }
 .developer-key-menu-item:hover, .developer-key-menu-item:focus-visible { color: var(--ink); background: rgba(255, 255, 255, .05); outline: 0; }
 .developer-key-menu-item.is-danger { color: #f0a596; }
