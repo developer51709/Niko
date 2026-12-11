@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { betaUiEnabled, useBetaAccess } from "../beta";
 import { Icon } from "./Icon";
 
 export type SelectOption<T extends string = string> = {
@@ -34,10 +35,35 @@ export function SelectMenu<T extends string>({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  // Beta only: the list stays on the page while it closes, so the fade can run.
+  const beta = betaUiEnabled(useBetaAccess());
+  const [visible, setVisible] = useState(open);
+  const [closing, setClosing] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const optionRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const selected = options.find((option) => option.value === value) ?? options[0];
+
+  useEffect(() => {
+    if (open) {
+      setVisible(true);
+      setClosing(false);
+      return;
+    }
+    if (!visible) return;
+    if (!beta) {
+      setVisible(false);
+      return;
+    }
+    const reduced = typeof window !== "undefined"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setClosing(true);
+    const timer = window.setTimeout(() => {
+      setVisible(false);
+      setClosing(false);
+    }, reduced ? 0 : 160);
+    return () => window.clearTimeout(timer);
+  }, [open, visible, beta]);
 
   useEffect(() => {
     if (!open) return;
@@ -89,9 +115,9 @@ export function SelectMenu<T extends string>({
           <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </button>
-      {open && (
+      {visible && (
         <div
-          className="select-menu-list"
+          className={`select-menu-list${beta ? " is-beta" : ""}${closing ? " is-closing" : ""}`}
           role="listbox"
           aria-label={label}
           onKeyDown={(event) => {

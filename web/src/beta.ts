@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import type { BetaAccess } from "./types";
 
 /**
@@ -45,4 +45,25 @@ export function useBetaAccess(): BetaAccess {
 /** Whether beta-only interface should render for a granted member with it on. */
 export function betaUiEnabled(access: BetaAccess = state): boolean {
   return access.granted && access.mode;
+}
+
+/**
+ * Marks the document while beta interface is on.
+ *
+ * Transitions that need no component state — a panel fading in, a page rising
+ * as it loads — hang off a `data-beta` attribute on the root element, so one
+ * flag lights them up for every page instead of a prop threaded through each
+ * component. Taking the flag away restores the plain site at once.
+ */
+export function useBetaDocumentFlag(): boolean {
+  const enabled = betaUiEnabled(useBetaAccess());
+  useEffect(() => {
+    const root = document.documentElement;
+    if (enabled) root.dataset.beta = "on";
+    else delete root.dataset.beta;
+    return () => {
+      delete root.dataset.beta;
+    };
+  }, [enabled]);
+  return enabled;
 }

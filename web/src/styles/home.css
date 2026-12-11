@@ -196,6 +196,20 @@
   border-radius: 8px;
   box-shadow: var(--shadow-soft);
 }
+/* Beta only: the list opens downwards from the trigger and closes back into it. */
+.select-menu-list.is-beta { transform-origin: top right; animation: beta-menu-in .16s cubic-bezier(.17, .67, .51, 1) both; }
+.select-menu-list.is-closing { animation: beta-menu-out .16s ease-in both; pointer-events: none; }
+@keyframes beta-menu-in {
+  from { opacity: 0; filter: blur(5px); transform: scale(.96) translateY(-3px); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+@keyframes beta-menu-out {
+  from { opacity: 1; filter: blur(0); transform: none; }
+  to { opacity: 0; filter: blur(5px); transform: scale(.97) translateY(-3px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .select-menu-list.is-beta, .select-menu-list.is-closing { animation: none; }
+}
 .select-menu-option {
   display: flex;
   align-items: center;

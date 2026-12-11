@@ -21,6 +21,12 @@
   backdrop-filter: blur(18px) saturate(140%);
   animation: dash-menu-in .16s ease both;
 }
+/* Beta only: a softer open, and a close that runs instead of a hard cut. */
+.dashboard-menu-popover.is-beta { transform-origin: top right; animation: beta-menu-in .17s cubic-bezier(.17, .67, .51, 1) both; }
+.dashboard-menu-popover.is-closing { animation: beta-menu-out .17s ease-in both; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-menu-popover.is-beta, .dashboard-menu-popover.is-closing { animation: none; }
+}
 .dashboard-menu-popover a {
   display: flex;
   align-items: center;

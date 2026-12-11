@@ -938,6 +938,22 @@ em { color: var(--accent); font-style: normal; }
   .beta-confirm-footer { flex-direction: row; justify-content: flex-end; }
   .beta-confirm-footer .button { width: auto; }
 }
+/* Beta transitions. One attribute on the root element turns them on for every
+   page, so a panel or a dialog needs no prop from its page to animate. */
+[data-beta="on"] .dash-panel { animation: beta-panel-in .3s cubic-bezier(.17, .67, .51, 1) both; }
+[data-beta="on"] .developer-form-dialog { animation: beta-dialog-in .3s cubic-bezier(.17, .67, .51, 1) both; }
+@keyframes beta-panel-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes beta-dialog-in {
+  from { opacity: 0; filter: blur(6px); transform: translateY(8px) scale(.985); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-beta="on"] .dash-panel, [data-beta="on"] .developer-form-dialog { animation: none; }
+}
+
 /* Closing plays the entrance backwards: the card blurs, fades and turns away,
    and the backdrop fades with it. */
 .beta-confirm.is-closing { animation: beta-confirm-out .3s cubic-bezier(.67, .17, .62, .64) both; pointer-events: none; }

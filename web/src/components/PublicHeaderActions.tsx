@@ -1,5 +1,6 @@
-import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
+import { betaUiEnabled, useBetaAccess } from "../beta";
 import { useStrings } from "../i18n";
 import { dashboardHref } from "../router";
 import { Icon } from "./Icon";
@@ -32,13 +33,38 @@ export function PublicHeaderActions({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLElement>(null);
   const [placement, setPlacement] = useState<{ top: number; right: number } | null>(null);
+  // Beta only: the menu stays on the page while it closes, so the fade can run.
+  const beta = betaUiEnabled(useBetaAccess());
+  const [visible, setVisible] = useState(menuOpen);
+  const [closing, setClosing] = useState(false);
+
+  useEffect(() => {
+    if (menuOpen) {
+      setVisible(true);
+      setClosing(false);
+      return;
+    }
+    if (!visible) return;
+    if (!beta) {
+      setVisible(false);
+      return;
+    }
+    const reduced = typeof window !== "undefined"
+      && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setClosing(true);
+    const timer = window.setTimeout(() => {
+      setVisible(false);
+      setClosing(false);
+    }, reduced ? 0 : 180);
+    return () => window.clearTimeout(timer);
+  }, [menuOpen, visible, beta]);
 
   // The menu is portalled to <body>: the header carries a backdrop-filter, which
   // turns it into a backdrop root, so a menu nested inside it has only the
   // header's own wash to blur and ends up looking transparent. Out here it frosts
   // the page and the animated backdrop like every other glass panel.
   useLayoutEffect(() => {
-    if (!menuOpen) {
+    if (!visible) {
       setPlacement(null);
       return;
     }
@@ -61,7 +87,7 @@ export function PublicHeaderActions({
       window.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
     };
-  }, [menuOpen]);
+  }, [visible]);
 
   // On a site that serves the dashboard from its own subdomain this is an
   // absolute URL to that host; there is then nothing to intercept, and the
@@ -83,11 +109,11 @@ export function PublicHeaderActions({
           <Icon name={menuOpen ? "close" : "menu"} />
           <span>{t("header.menu")}</span>
         </button>
-        {menuOpen && createPortal(
+        {visible && createPortal(
           <nav
             id="dashboard-navigation-menu"
             ref={popoverRef}
-            className="dashboard-menu-popover"
+            className={`dashboard-menu-popover${beta ? " is-beta" : ""}${closing ? " is-closing" : ""}`}
             aria-label={t("header.dashboardNavigation")}
             style={{
               top: placement?.top ?? 0,

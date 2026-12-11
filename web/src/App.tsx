@@ -36,9 +36,13 @@ import { OwnerDevtools } from "./components/OwnerDevtools";
 import { ShaderBackground } from "./components/ShaderBackground";
 import { currentPath, pageFromPath, unknownHost, type Page } from "./router";
 import { usePageTitle } from "./i18n";
+import { useBetaDocumentFlag } from "./beta";
 
 export function App() {
   const [page, setPage] = useState<Page>(pageFromPath);
+  // One flag on the root element turns on every beta transition below, so a
+  // page never has to pass it down to its panels and menus.
+  useBetaDocumentFlag();
   // Client-side navigation never asks the server for a new document, so the tab
   // title is re-stamped here from the page's catalogue in the chosen language.
   usePageTitle(page);
