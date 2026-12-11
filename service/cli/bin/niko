@@ -31,6 +31,8 @@ Usage: niko <command> [args]
   help                 Show this help
   start                Run the bot in the foreground (Ctrl+C stops it)
   edit-env             Open the bot's .env file in $EDITOR
+  env-regen            Rebuild .env from env.example, keeping current values
+  update [--no-pull]   Pull the latest code and load it with no downtime
 
 Service (the bot running in the background):
   service start        Start the service
@@ -58,6 +60,30 @@ usage_service() {
 Usage: niko service <command>
 
   start | stop | restart | status | logs | enable | disable | edit | mode
+EOF
+}
+
+usage_update() {
+    cat <<'EOF'
+Usage: niko update [options]
+
+Pulls the latest code into this checkout, then asks the running supervisor to
+load it. The bot restarts in place and keeps its listening socket, so the site
+keeps answering while it does.
+
+  --no-pull        Load the checkout as it is, without a git pull
+  --delay <secs>   Wait this long before the restart (default 2)
+  -h, --help       Show this help
+EOF
+}
+
+usage_env_regen() {
+    cat <<'EOF'
+Usage: niko env-regen
+
+Rewrites the bot's .env from env.example. Every value already set is carried
+over as it is, so new settings appear with their example values and nothing is
+lost. The previous file is saved outside the checkout before it is replaced.
 EOF
 }
 
@@ -443,6 +469,137 @@ cmd_edit_env() {
 
     command -v "$editor" >/dev/null 2>&1 || fail "editor '$editor' not found; set EDITOR to one you have"
     exec "$editor" "$NIKO_ENV_FILE"
+}
+
+# Ask the running supervisor to do something over its local control socket.
+# The CLI knows the socket path; it does not inherit the supervisor's
+# environment, which is why the path is passed on the command line.
+supervisor_control() { # supervisor_control <command> [extra args]
+    local socket="$NIKO_WORKDIR/data/run/supervisor.sock"
+    [ -x "$NIKO_PYTHON" ] || fail "$NIKO_PYTHON is missing; re-run service/update.sh"
+    [ -S "$socket" ] || fail "the supervisor is not answering on $socket; start it with 'niko service start'"
+    PYTHONPATH="$NIKO_WORKDIR/src" "$NIKO_PYTHON" \
+        -m utils.runtime.supervisor_control "$@" --socket "$socket"
+}
+
+cmd_update() {
+    local pull=1 delay=2 before after
+
+    while [ $# -gt 0 ]; do
+        case "$1" in
+            --no-pull) pull=0 ;;
+            --delay)
+                shift
+                [ $# -gt 0 ] || fail "--delay needs a number of seconds"
+                delay="$1"
+                ;;
+            -h|--help) usage_update; return 0 ;;
+            *) fail "unknown option: $1 (try: niko help)" ;;
+        esac
+        shift
+    done
+
+    if [ "$pull" -eq 1 ]; then
+        [ -d "$NIKO_WORKDIR/.git" ] \
+            || fail "$NIKO_WORKDIR is not a git checkout; use --no-pull to load it as it is"
+        command -v git >/dev/null 2>&1 || fail "git is not installed; install it or use --no-pull"
+        before="$(git -C "$NIKO_WORKDIR" rev-parse --short HEAD 2>/dev/null || true)"
+        echo "Pulling from $(git -C "$NIKO_WORKDIR" remote get-url origin 2>/dev/null || echo origin) ..."
+        git -C "$NIKO_WORKDIR" pull --ff-only \
+            || fail "git pull failed; fix the checkout, then run 'niko update --no-pull'"
+        after="$(git -C "$NIKO_WORKDIR" rev-parse --short HEAD 2>/dev/null || true)"
+        if [ "$before" = "$after" ]; then
+            note "Already up to date ($after)."
+        else
+            note "Updated $before -> $after."
+        fi
+    else
+        note "Skipped the pull (--no-pull)."
+    fi
+
+    if ! service_running; then
+        echo "Niko is not running, so there is nothing to reload. The new code loads on the next start."
+        return 0
+    fi
+
+    echo "Asking the supervisor to load the new code ..."
+    supervisor_control update --delay "$delay" \
+        || fail "the update was not started; the bot is still running the old code"
+    note "The bot restarts in place. The port stays open, so the site keeps answering."
+    note "Commands come back in a few seconds. Watch it with: niko service logs"
+}
+
+cmd_env_regen() {
+    local example="$NIKO_WORKDIR/env.example"
+    local current="$NIKO_ENV_FILE"
+    local tmp line key value backup kept=0 extra=0
+
+    [ -f "$example" ] || fail "no env.example in $NIKO_WORKDIR"
+    [ -f "$current" ] || fail "no $current yet; run 'niko edit-env' once to create it"
+
+    tmp="$(mktemp)" || fail "cannot create a temporary file"
+    chmod 600 "$tmp" 2>/dev/null || true
+
+    # Values already set win over the example, whatever comment sits above them.
+    local -A old=()
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"
+        case "$line" in ''|'#'*) continue ;; esac
+        key="${line%%=*}"
+        key="$(printf '%s' "$key" | tr -d '[:space:]')"
+        [ -n "$key" ] || continue
+        old["$key"]="${line#*=}"
+    done <"$current"
+
+    # Follow env.example line by line, so its comments and order survive.
+    while IFS= read -r line || [ -n "$line" ]; do
+        line="${line%$'\r'}"
+        key="${line%%=*}"
+        if [ "$line" != "$key" ] && [[ "$key" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+            if [ -n "${old[$key]+set}" ]; then
+                printf '%s=%s\n' "$key" "${old[$key]}" >>"$tmp"
+                unset "old[$key]"
+                kept=$((kept + 1))
+            else
+                printf '%s\n' "$line" >>"$tmp"
+            fi
+        else
+            printf '%s\n' "$line" >>"$tmp"
+        fi
+    done <"$example"
+
+    # Settings the example dropped still matter: keep them rather than lose a
+    # value that only this install uses.
+    if [ "${#old[@]}" -gt 0 ]; then
+        {
+            printf '\n# Kept from the previous file, not in env.example:\n'
+            for key in $(printf '%s\n' "${!old[@]}" | sort); do
+                printf '%s=%s\n' "$key" "${old[$key]}"
+                extra=$((extra + 1))
+            done
+        } >>"$tmp"
+    fi
+
+    if cmp -s "$tmp" "$current"; then
+        rm -f "$tmp"
+        echo "$current already matches env.example, so it was left alone."
+        return 0
+    fi
+
+    mkdir -p "$NIKO_STATE_DIR" || fail "cannot create $NIKO_STATE_DIR"
+    backup="$NIKO_STATE_DIR/env.$(date +%Y%m%d-%H%M%S).bak"
+    cp -p "$current" "$backup" || { rm -f "$tmp"; fail "cannot back up $current"; }
+    chmod 600 "$backup" 2>/dev/null || true
+    mv "$tmp" "$current" || { rm -f "$tmp"; fail "cannot write $current"; }
+    chmod 600 "$current" 2>/dev/null || true
+
+    echo "Rebuilt $current from env.example."
+    note "Kept $kept values from the old file."
+    if [ "$extra" -gt 0 ]; then
+        note "Kept $extra settings the example no longer lists."
+    fi
+    note "Previous file saved as $backup"
+    note "Restart to apply: niko service restart"
 }
 
 # --------------------------------------------------------------------------
@@ -907,6 +1064,8 @@ case "${1:-}" in
     "") usage >&2; exit 1 ;;
     start) cmd_start ;;
     edit-env) cmd_edit_env ;;
+    env-regen) shift; cmd_env_regen "$@" ;;
+    update) shift; cmd_update "$@" ;;
     service) shift; cmd_service "$@" ;;
     tunnel) shift; cmd_tunnel "$@" ;;
     *) usage >&2; exit 1 ;;
