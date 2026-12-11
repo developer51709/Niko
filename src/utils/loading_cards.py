@@ -84,7 +84,7 @@ def loading_card_url(base: str, file_name: str) -> str:
 #: cover a slow render, so a fast one waits out the remainder and the swap
 #: always reads loading → card. Every placeholder-swapping card (economy and
 #: Last.fm) holds this window, so the number lives here and changes once.
-PLACEHOLDER_MIN_SECONDS = 0.4
+PLACEHOLDER_MIN_SECONDS = 0.8
 
 
 async def _wait(seconds: float) -> None:
