@@ -848,3 +848,60 @@ def test_application_screenshots_follow_the_database(application_store, monkeypa
 
     storage.reset()
     assert applications.screenshot_bytes(app_id) == (PNG, "image/png")
+
+
+# ── Overview analytics ───────────────────────────────────────────────────────
+
+
+def test_the_overview_analytics_summarise_the_stored_requests(store, monkeypatch):
+    grant(scopes=("economy:read",))
+    raw = accepted_key(scopes=("economy:read",))
+    stub_leaderboard(monkeypatch)
+    client = app.test_client()
+    for _ in range(3):
+        assert client.get(
+            "/api/v1/economy/leaderboard",
+            headers={"Authorization": f"Bearer {raw}"},
+        ).status_code == 200
+
+    payload = signed_in_client("42").get("/api/developer/analytics?days=7").get_json()
+
+    assert payload["scope"] == "self"
+    assert payload["window_days"] == 7
+    assert payload["totals"]["requests"] == 3
+    assert payload["totals"]["success_rate"] == 100.0
+    assert payload["totals"]["endpoints"] == 1
+    assert payload["statuses"] == {"success": 3, "client_error": 0, "server_error": 0}
+    assert len(payload["daily"]) == 7
+    assert payload["daily"][-1]["requests"] == 3
+    assert sum(slot["requests"] for slot in payload["hourly"]) == 3
+    assert payload["peak"]["hour"] is not None
+    assert payload["endpoints"][0]["method"] == "GET"
+    assert payload["endpoints"][0]["path"] == "/v1/economy/leaderboard"
+    assert payload["keys"][0]["requests"] == 3
+
+
+def test_analytics_cover_every_developer_only_for_the_owner(store, monkeypatch):
+    grant(scopes=("economy:read",))
+    grant("43", scopes=("economy:read",))
+    keys = {
+        "42": accepted_key(scopes=("economy:read",)),
+        "43": accepted_key("43", scopes=("economy:read",)),
+    }
+    stub_leaderboard(monkeypatch)
+    client = app.test_client()
+    for user_id, raw in keys.items():
+        assert client.get(
+            "/api/v1/economy/leaderboard",
+            headers={"X-API-Key": raw},
+        ).status_code == 200
+
+    owner_view = signed_in_client(OWNER).get("/api/developer/analytics?all=1&days=30").get_json()
+    assert owner_view["scope"] == "all"
+    assert owner_view["totals"]["requests"] == 2
+    assert {row["requests"] for row in owner_view["keys"]} == {1}
+
+    # A developer cannot widen their own figures to everyone else's traffic.
+    self_view = signed_in_client("42").get("/api/developer/analytics?all=1").get_json()
+    assert self_view["scope"] == "self"
+    assert self_view["totals"]["requests"] == 1

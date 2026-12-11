@@ -4,6 +4,7 @@ import {
   createDeveloperKey,
   getAuth,
   getDeveloperAccess,
+  getDeveloperAnalytics,
   getDeveloperApplications,
   getDeveloperKeys,
   getDeveloperLogs,
@@ -26,9 +27,12 @@ import { Switch } from "../components/dashboard/Switch";
 import { MemberAvatar } from "../components/dashboard/UserAvatar";
 import { DeveloperApplicationView } from "../components/developer/DeveloperApplicationDetail";
 import { DeveloperApplicationReviewView, DeveloperApplicationsView } from "../components/developer/DeveloperApplicationsView";
-import { DeveloperPage, DeveloperScopePicker, DeveloperScopeSummary } from "../components/developer/DeveloperLayout";
+import { DeveloperPage, DeveloperScopePicker } from "../components/developer/DeveloperLayout";
+import { DeveloperUsageAnalytics } from "../components/developer/DeveloperUsageAnalytics";
 import { Icon } from "../components/Icon";
 import { useStrings } from "../i18n";
+import { useLiveResource } from "../hooks/useLiveResource";
+import { formatNumber } from "../utils/format";
 import { currentPath, dashboardServersPath, dashboardUserPath, developerApplicationPath, developerApplicationRoute, developerPortalPath, developerTabFromPath, navigate, publicPath, siteHref, type DeveloperApplicationPage } from "../router";
 import type {
   AuthStatus,
@@ -94,6 +98,10 @@ export function DeveloperPortalPage() {
   const [accessData, setAccessData] = useState<DeveloperAccessList | null>(null);
   const [loadingPanel, setLoadingPanel] = useState(false);
   const [allLogs, setAllLogs] = useState(false);
+  // Analytics has its own window and its own owner-wide switch: the overview
+  // should not change the logs tab's filter when either one moves.
+  const [windowDays, setWindowDays] = useState<number>(14);
+  const [allDevelopers, setAllDevelopers] = useState(false);
   const [keyName, setKeyName] = useState("");
   const [keyScopes, setKeyScopes] = useState<string[]>([]);
   const [keyApplicationId, setKeyApplicationId] = useState("");
@@ -230,6 +238,18 @@ export function DeveloperPortalPage() {
       : me.access.scopes.filter((scope) => !scope.startsWith("warns:") && !["blacklist:read", "blacklist:write", "guilds:cross_server"].includes(scope));
     setKeyScopes((current) => current.filter((scope) => allowed.includes(scope)));
   }, [me?.access.scopes.join(","), keyApplicationId, keyApplications]);
+
+  // The overview is the only tab that shows analytics, so the poll only runs
+  // while it is open. Owners can widen the figures to every developer.
+  const analytics = useLiveResource(
+    `developer-analytics:${windowDays}:${allDevelopers ? "all" : "self"}`,
+    () => getDeveloperAnalytics(windowDays, allDevelopers),
+    {
+      enabled: Boolean(me?.access.enabled) && !applicationId && tab === "overview",
+      intervalMs: 30_000,
+      fallbackError: "Analytics could not be loaded.",
+    },
+  );
 
   const changeTab = (next: string) => {
     setNewSecret("");
@@ -498,34 +518,91 @@ export function DeveloperPortalPage() {
     </div>
   ) : null;
 
+  const totals = analytics.data?.totals;
+  const peakHour = analytics.data?.peak.hour ?? null;
+  const grantedScopes = me.scopes.filter((scope) => me.access.scopes.includes(scope.key));
+  const changeNote = totals && totals.change_percent !== null
+    ? `${totals.change_percent > 0 ? "+" : ""}${totals.change_percent}% vs the ${windowDays} days before`
+    : "No earlier window to compare";
+
   const overview = (
     <DeveloperPage
       eyebrow="Developer portal"
       title="Build with Niko."
-      text="A small, scoped API for integrations that need leaderboard, leveling, economy, or moderation context. Register a bot application to receive warning events instead of polling."
+      text="Your keys, the traffic they carry, and the permissions behind them. Every figure covers the window you pick and comes from the portal's own request log."
       actions={<>
         <button className="button button-primary" onClick={() => changeTab("applications")}>Register a bot application <Icon name="arrow" /></button>
-        <a className="button button-muted" href={siteHref("/developers")}>Developer documentation <Icon name="external" /></a>
         <button className="button button-muted" onClick={() => changeTab("keys")}>Create an API key</button>
+        <button className="button button-muted" onClick={analytics.refresh} disabled={analytics.loading}><Icon name="refresh" /> Refresh</button>
+        <a className="button button-muted" href={siteHref("/developers")}>Developer documentation <Icon name="external" /></a>
       </>}
     >
       <div className="dash-stats developer-overview-stats">
-        <StatCard label="Access" value="Approved" note={me.access.is_owner ? "Bot owner · full scope" : "Granted by the Niko owner"} />
-        <StatCard label="Active keys" value={String(me.key_count)} note="Secrets are shown once" />
-        <StatCard label="Policy" value={me.access.policy_accepted ? "Accepted" : "Action needed"} note={`Version ${me.policy_version} · ${me.policy_updated}`} />
+        <StatCard label={`Requests · ${windowDays} days`} value={formatNumber(totals?.requests ?? 0)} note={changeNote} />
+        <StatCard label="Success rate" value={`${totals?.success_rate ?? 0}%`} note={`${formatNumber(totals?.errors ?? 0)} errors recorded`} />
+        <StatCard label="Average latency" value={`${totals?.average_ms ?? 0} ms`} note={`95th percentile ${totals?.p95_ms ?? 0} ms`} />
+        <StatCard
+          label="Peak hour"
+          value={peakHour === null ? "—" : `${String(peakHour).padStart(2, "0")}:00`}
+          note={peakHour === null ? "No traffic yet" : `${formatNumber(analytics.data?.peak.hour_requests ?? 0)} requests then · UTC`}
+        />
       </div>
 
+      {analytics.stale ? (
+        <div className="notice warning" role="status">These figures are the last ones that loaded. The portal is retrying in the background.</div>
+      ) : null}
+
       <section className="dash-panel settings-panel">
-        <SectionTitle label="Your permissions" title="Granted scopes" detail="Every permission this developer account can use across its keys and applications." icon="lock" />
-        <DeveloperScopeSummary scopes={me.scopes.filter((scope) => me.access.scopes.includes(scope.key))} />
+        <SectionTitle label="Account" title="Access at a glance" detail="The grant, the agreement, and the keys that carry your calls." icon="shield" />
+        <div className="developer-overview-facts">
+          <div><span>Access</span><strong>Approved</strong><small>{me.access.is_owner ? "Bot owner · full scope" : "Granted by the Niko owner"}</small></div>
+          <div><span>Policy</span><strong>{me.access.policy_accepted ? "Accepted" : "Action needed"}</strong><small>Version {me.policy_version} · {me.policy_updated}</small></div>
+          <div><span>Active keys</span><strong>{me.key_count}</strong><small>Secrets are shown once</small></div>
+          <div><span>Last request</span><strong>{when(totals?.last_request_at)}</strong><small>{totals?.endpoints ? `${totals.endpoints} endpoint${totals.endpoints === 1 ? "" : "s"} used` : "No calls in this window"}</small></div>
+        </div>
+        {!me.access.policy_accepted ? (
+          <div className="notice warning" role="status">
+            <strong>Accept the guidelines to create keys.</strong>{" "}
+            <button className="developer-inline-button" onClick={() => setPolicyDismissed(false)}>Open the agreement</button>
+          </div>
+        ) : null}
       </section>
 
-      <section className="dash-panel settings-panel developer-quickstart">
-        <SectionTitle label="Quick start" title="Your first request" detail="Send the key as a bearer token against the website API base URL." icon="terminal" />
-        <p>Send the key as a bearer token. The base URL is <code>/api/v1</code> on the website; an API subdomain omits the <code>/api</code> prefix.</p>
-        <pre><code>{`curl https://nikobot.cc/api/v1/economy/leaderboard \
+      <DeveloperUsageAnalytics
+        data={analytics.data}
+        loading={analytics.loading}
+        error={analytics.error}
+        windowDays={windowDays}
+        onWindowChange={setWindowDays}
+        isOwner={me.access.is_owner}
+        allDevelopers={allDevelopers}
+        onAllDevelopersChange={setAllDevelopers}
+      />
+
+      <div className="developer-usage-columns">
+        <section className="dash-panel settings-panel developer-quickstart">
+          <SectionTitle label="Quick start" title="Your first request" detail="Send the key as a bearer token against the website API base URL." icon="terminal" />
+          <p>Send the key as a bearer token. The base URL is <code>/api/v1</code> on the website; an API subdomain omits the <code>/api</code> prefix.</p>
+          <pre><code>{`curl https://nikobot.cc/api/v1/economy/leaderboard \
   -H "Authorization: Bearer niko_dev_..."`}</code></pre>
-      </section>
+        </section>
+
+        <section className="dash-panel settings-panel">
+          <SectionTitle label="Your permissions" title="Granted scopes" detail="Every permission this developer account can use across its keys and applications." icon="lock" />
+          {grantedScopes.length === 0 ? (
+            <div className="empty-state">No scopes have been granted yet.</div>
+          ) : (
+            <div className="developer-overview-scopes">
+              {grantedScopes.map((scope) => (
+                <span key={scope.key} title={scope.description}>
+                  <code>{scope.key}</code>
+                  <small>{scope.label}</small>
+                </span>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </DeveloperPage>
   );
 

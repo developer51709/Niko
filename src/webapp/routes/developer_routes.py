@@ -470,6 +470,22 @@ def api_developer_logs():
     })
 
 
+@app.route("/api/developer/analytics")
+@require_auth
+def api_developer_analytics():
+    access, error = _portal_access()
+    if error:
+        return error
+    all_users = access["is_owner"] and request.args.get("all") == "1"
+    return jsonify(
+        portal.usage_analytics(
+            _current_user_id(),
+            days=request.args.get("days", "14"),
+            all_users=all_users,
+        )
+    )
+
+
 # ── Portal: owner access management ──────────────────────────────────────────
 
 @app.route("/api/developer/access")

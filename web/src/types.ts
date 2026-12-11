@@ -1750,6 +1750,46 @@ export type DeveloperUsageEntry = {
   latency_ms: number;
 };
 
+/** One measured slice of the request log: a day, an hour, or an endpoint. */
+export type DeveloperAnalyticsBucket = {
+  requests: number;
+  errors: number;
+  success_rate: number;
+  average_ms: number;
+  p95_ms: number;
+};
+
+/** The portal overview's usage figures, derived from the stored request log. */
+export type DeveloperAnalytics = {
+  scope: "all" | "self";
+  window_days: number;
+  generated_at: number;
+  totals: DeveloperAnalyticsBucket & {
+    keys: number;
+    endpoints: number;
+    last_request_at: number | null;
+    previous_requests: number;
+    change_percent: number | null;
+  };
+  statuses: { success: number; client_error: number; server_error: number };
+  daily: (DeveloperAnalyticsBucket & { date: string })[];
+  hourly: { hour: number; requests: number; errors: number }[];
+  peak: {
+    day: string | null;
+    day_requests: number;
+    hour: number | null;
+    hour_requests: number;
+  };
+  endpoints: (DeveloperAnalyticsBucket & { method: string; path: string })[];
+  scopes: { scope: string; requests: number }[];
+  keys: (DeveloperAnalyticsBucket & {
+    key_id: string;
+    key_name: string;
+    key_prefix: string;
+    last_request_at: number;
+  })[];
+};
+
 export type DeveloperAccessRow = DeveloperAccess & {
   username: string;
   display_name: string;

@@ -2007,7 +2007,7 @@ button.transcript-author-button:hover { text-decoration: underline; }
    set the whole column wider than the page. Grid items default to
    `min-width: auto`, which lets their min-content stretch every panel at once. */
 .developer-settings-stack > * { min-width: 0; }
-/* Three live figures instead of the overview's four-column stat row. */
+/* The overview's stat row: requests, success, latency and the peak hour. */
 .developer-overview-stats { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 0; }
 /* Scopes wear the guild settings cards: the picker is a toggle card per
    permission, the overview is the same card without the switch. The badges sit
@@ -2145,6 +2145,50 @@ button.transcript-author-button:hover { text-decoration: underline; }
 .developer-analytics-bar { display: block; height: 5px; overflow: hidden; background: rgba(255, 255, 255, .05); border-radius: 999px; }
 .developer-analytics-bar i { display: block; height: 100%; background: var(--sage); border-radius: inherit; }
 .developer-analytics-value { color: var(--dim); font: 8.5px "Space Mono", monospace; white-space: nowrap; }
+
+/* The overview opens on the account facts, then the analytics: one panel of
+   charts, the endpoint and key lists side by side, and the quick start beside
+   the granted scopes. Every block uses the same raised surface as the guild
+   settings so the portal keeps one rhythm. */
+.developer-overview-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+.developer-overview-facts div { display: grid; gap: 4px; min-width: 0; padding: 12px 14px; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 10px; }
+.developer-overview-facts span { color: var(--dim); font: 8px "Space Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.developer-overview-facts strong { color: var(--ink); font-size: 12px; overflow-wrap: anywhere; }
+.developer-overview-facts small { color: var(--muted); font-size: 9.5px; line-height: 1.5; }
+.developer-usage-panel { display: grid; gap: 16px; }
+.developer-usage-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.developer-usage-toggle { display: inline-flex; align-items: center; gap: 8px; color: var(--dim); font: 9px "Space Mono", monospace; }
+.developer-usage-window { display: inline-flex; gap: 4px; }
+.developer-usage-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1px; overflow: hidden; background: var(--line-soft); border: 1px solid var(--line-soft); border-radius: 11px; }
+.developer-usage-head > div { display: grid; gap: 4px; min-width: 0; padding: 13px 15px; background: var(--surface-raised); }
+.developer-usage-head span { color: var(--dim); font: 8px "Space Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.developer-usage-head strong { color: var(--ink); font-size: 20px; letter-spacing: -.03em; }
+.developer-usage-head small { color: var(--muted); font: 8.5px "Space Mono", monospace; }
+.developer-usage-chart-block { display: grid; gap: 8px; }
+.developer-usage-chart-block h4 { margin: 0; color: var(--dim); font: 8px "Space Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
+.developer-usage-chart { width: 100%; height: auto; overflow: visible; }
+.developer-usage-gridline { stroke: var(--line-soft); stroke-width: 1; }
+.developer-usage-axis { fill: var(--dim); font: 8px "Space Mono", monospace; }
+.developer-usage-bar { fill: rgba(139, 213, 177, .55); }
+.developer-usage-bar.is-error { fill: #f48771; }
+.developer-usage-bar.is-peak { fill: var(--sage); }
+.developer-usage-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font: 9px "Space Mono", monospace; }
+.developer-usage-legend > div { display: inline-flex; align-items: center; gap: 6px; }
+.developer-usage-legend strong { color: var(--ink); }
+.developer-usage-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--sage); }
+.developer-usage-dot.is-warn { background: #f2b25c; }
+.developer-usage-dot.is-error { background: #f48771; }
+.developer-usage-split { display: flex; height: 6px; overflow: hidden; background: rgba(255, 255, 255, .05); border-radius: 999px; }
+.developer-usage-split i { display: block; height: 100%; }
+.developer-usage-split .is-success { background: var(--sage); }
+.developer-usage-split .is-warn { background: #f2b25c; }
+.developer-usage-split .is-error { background: #f48771; }
+.developer-usage-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; align-items: start; }
+.developer-usage-columns > * { min-width: 0; }
+.developer-overview-scopes { display: grid; gap: 8px; }
+.developer-overview-scopes > span { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding: 10px 12px; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 9px; }
+.developer-overview-scopes code { color: var(--muted); font: 9px "Space Mono", monospace; }
+.developer-overview-scopes small { color: var(--dim); font-size: 9.5px; text-align: right; }
 .developer-review-card { display: grid; gap: 12px; }
 .developer-review-card.is-pending { border-color: rgba(242, 178, 92, .22); }
 .developer-review-card.is-denied { opacity: .8; }

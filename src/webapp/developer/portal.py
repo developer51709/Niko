@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import math
 import secrets
 import threading
 import time
@@ -675,6 +676,153 @@ def usage_rows(user_id: str, *, limit: int = 100, all_users: bool = False) -> li
     rows = [row for row in rows if isinstance(row, dict)]
     rows.reverse()
     return rows[:limit]
+
+
+#: The windows the overview offers. The usage log keeps the last 5,000 rows,
+#: so a window is only as complete as what is still stored.
+USAGE_ANALYTICS_WINDOWS = (7, 14, 30)
+
+
+def _usage_at(row: dict) -> float:
+    try:
+        return float(row.get("at") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _usage_bucket(rows: list[dict]) -> dict:
+    latencies = sorted(int(row.get("latency_ms") or 0) for row in rows)
+    total = len(rows)
+    errors = sum(1 for row in rows if int(row.get("status") or 0) >= 400)
+    return {
+        "requests": total,
+        "errors": errors,
+        "success_rate": round(((total - errors) / total) * 100, 1) if total else 0.0,
+        "average_ms": round(sum(latencies) / total) if total else 0,
+        "p95_ms": latencies[min(total - 1, math.ceil(total * 0.95) - 1)] if total else 0,
+    }
+
+
+def _usage_endpoint(row: dict) -> str:
+    """The endpoint label used by both the API host and the apex prefix."""
+    path = str(row.get("path") or "")
+    if path.startswith("/api/v1"):
+        path = path[len("/api"):]
+    return f"{row.get('method') or 'GET'} {path}"
+
+
+def usage_analytics(user_id: str, *, days: int = 14, all_users: bool = False) -> dict:
+    """Totals, a daily series, and the busiest hours for the stored request log.
+
+    The log keeps the last 5,000 rows, so these figures describe that log and
+    not all time: a busy month clips the oldest rows before the window ends.
+    Timestamps group in UTC, which is what the log stores. Every figure is
+    derived here so the portal and the tests read the same arithmetic.
+    """
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        days = 14
+    if days not in USAGE_ANALYTICS_WINDOWS:
+        days = 14
+    user_id = str(user_id or "").strip()
+    now = _now()
+    start = now - days * 86400
+    with _LOCK:
+        rows = [row for row in _load()["usage"] if isinstance(row, dict)]
+    if not all_users:
+        rows = [row for row in rows if str(row.get("user_id")) == user_id]
+
+    current = [row for row in rows if _usage_at(row) >= start]
+    previous = [row for row in rows if start - days * 86400 <= _usage_at(row) < start]
+
+    daily = []
+    for offset in range(days - 1, -1, -1):
+        stamp = time.strftime("%Y-%m-%d", time.gmtime(now - offset * 86400))
+        bucket = [row for row in current if time.strftime("%Y-%m-%d", time.gmtime(_usage_at(row))) == stamp]
+        daily.append({"date": stamp, **_usage_bucket(bucket)})
+
+    hourly = [{"hour": hour, "requests": 0, "errors": 0} for hour in range(24)]
+    for row in current:
+        slot = hourly[time.gmtime(_usage_at(row)).tm_hour]
+        slot["requests"] += 1
+        if int(row.get("status") or 0) >= 400:
+            slot["errors"] += 1
+
+    endpoints: dict[str, list[dict]] = {}
+    keys: dict[str, list[dict]] = {}
+    scopes: dict[str, int] = {}
+    for row in current:
+        endpoints.setdefault(_usage_endpoint(row), []).append(row)
+        keys.setdefault(str(row.get("key_id") or ""), []).append(row)
+        scope = str(row.get("scope") or "")
+        if scope:
+            scopes[scope] = scopes.get(scope, 0) + 1
+
+    endpoint_rows = sorted(
+        (
+            {"method": label.split(" ", 1)[0], "path": label.split(" ", 1)[1] if " " in label else label, **_usage_bucket(group)}
+            for label, group in endpoints.items()
+        ),
+        key=lambda item: item["requests"],
+        reverse=True,
+    )[:8]
+    key_rows = sorted(
+        (
+            {
+                "key_id": key_id,
+                "key_name": str(group[-1].get("key_name") or "API key"),
+                "key_prefix": str(group[-1].get("key_prefix") or ""),
+                **_usage_bucket(group),
+                "last_request_at": max(_usage_at(row) for row in group),
+            }
+            for key_id, group in keys.items()
+        ),
+        key=lambda item: item["requests"],
+        reverse=True,
+    )
+
+    busiest_day = max(daily, key=lambda item: item["requests"], default=None)
+    busiest_hour = max(hourly, key=lambda item: item["requests"], default=None)
+    current_totals = _usage_bucket(current)
+    previous_total = len(previous)
+    change = None
+    if previous_total:
+        change = round(((current_totals["requests"] - previous_total) / previous_total) * 100, 1)
+
+    return {
+        "scope": "all" if all_users else "self",
+        "window_days": days,
+        "generated_at": now,
+        "totals": {
+            **current_totals,
+            "keys": len(keys),
+            "endpoints": len(endpoints),
+            "last_request_at": max((_usage_at(row) for row in current), default=None),
+            "previous_requests": previous_total,
+            "change_percent": change,
+        },
+        "statuses": {
+            "success": sum(1 for row in current if int(row.get("status") or 0) < 400),
+            "client_error": sum(1 for row in current if 400 <= int(row.get("status") or 0) < 500),
+            "server_error": sum(1 for row in current if int(row.get("status") or 0) >= 500),
+        },
+        "daily": daily,
+        "hourly": hourly,
+        "peak": {
+            "day": busiest_day["date"] if busiest_day and busiest_day["requests"] else None,
+            "day_requests": busiest_day["requests"] if busiest_day else 0,
+            "hour": busiest_hour["hour"] if busiest_hour and busiest_hour["requests"] else None,
+            "hour_requests": busiest_hour["requests"] if busiest_hour else 0,
+        },
+        "endpoints": endpoint_rows,
+        "scopes": sorted(
+            ({"scope": scope, "requests": count} for scope, count in scopes.items()),
+            key=lambda item: item["requests"],
+            reverse=True,
+        ),
+        "keys": key_rows,
+    }
 
 
 # ── Suspensions, abuse signals, and appeals ──────────────────────────────────

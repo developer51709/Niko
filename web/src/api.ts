@@ -57,6 +57,7 @@ import type {
   TeamRecruitmentSettings,
   TeamRecruitmentSubmission,
   DeveloperAccessList,
+  DeveloperAnalytics,
   DeveloperApplication,
   DeveloperApplicationList,
   DeveloperApplicationReviewList,
@@ -424,6 +425,7 @@ export const getDeveloperKeys = () => api<{ keys: DeveloperKey[] }>("/api/develo
 export const createDeveloperKey = (name: string, scopes: string[], csrfToken?: string, applicationId?: string) => api<{ ok: boolean; key: DeveloperKey; secret: string }>("/api/developer/keys", { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined, body: JSON.stringify({ name, scopes, application_id: applicationId || undefined }) });
 export const revokeDeveloperKey = (keyId: string, csrfToken?: string) => api<{ ok: boolean }>(`/api/developer/keys/${encodeURIComponent(keyId)}`, { method: "DELETE", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined });
 export const getDeveloperLogs = (all = false) => api<{ entries: DeveloperUsageEntry[]; scope: "all" | "self" }>(`/api/developer/logs?limit=200${all ? "&all=1" : ""}`);
+export const getDeveloperAnalytics = (days = 14, all = false) => api<DeveloperAnalytics>(`/api/developer/analytics?days=${days}${all ? "&all=1" : ""}`);
 export const getDeveloperAccess = () => api<DeveloperAccessList>("/api/developer/access");
 export const grantDeveloperAccess = (userId: string, body: { scopes: string[]; enabled?: boolean; notes?: string }, csrfToken?: string) => api<{ ok: boolean; access: DeveloperMe["access"] }>(`/api/developer/access/${encodeURIComponent(userId)}`, { method: "PUT", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined, body: JSON.stringify(body) });
 export const revokeDeveloperAccess = (userId: string, csrfToken?: string) => api<{ ok: boolean }>(`/api/developer/access/${encodeURIComponent(userId)}`, { method: "DELETE", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined });
