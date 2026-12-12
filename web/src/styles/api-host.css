@@ -1,0 +1,183 @@
+/* The API host's page: it is an index of what the host serves, not a 404.
+   No ghosted numeral and no "not found" copy — the panel is the site's glass
+   card, but the content is the endpoint list, so the page reads as an API. */
+
+.api-host-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 56px 0;
+}
+
+.api-host-card {
+  width: min(640px, 100%);
+  padding: 42px 40px 34px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background:
+    radial-gradient(120% 90% at 50% -20%, rgba(139, 213, 177, .10), transparent 62%),
+    linear-gradient(160deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .015) 48%),
+    rgba(9, 10, 12, .55);
+  box-shadow: var(--shadow-soft), inset 0 1px 0 rgba(255, 255, 255, .05);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+.api-host-brand {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 20px;
+}
+
+.api-host-code {
+  display: inline-block;
+  color: var(--sage);
+  font: 700 10px "Space Mono", monospace;
+  letter-spacing: .26em;
+  text-transform: uppercase;
+}
+
+.api-host-card h1 {
+  margin: 12px 0;
+  font-size: clamp(27px, 4.6vw, 38px);
+  line-height: 1.06;
+  letter-spacing: -.05em;
+  text-wrap: balance;
+}
+
+.api-host-body {
+  margin: 0 auto;
+  max-width: 46ch;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+
+/* One row per endpoint, monospaced and clickable, so the list is the answer
+   to "what does this address serve?". */
+.api-host-paths {
+  display: grid;
+  gap: 8px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.api-host-paths li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 12px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
+}
+
+.api-host-method {
+  flex: none;
+  color: var(--sage);
+  font: 700 10px "Space Mono", monospace;
+  letter-spacing: .12em;
+}
+
+.api-host-paths a {
+  min-width: 0;
+  color: var(--accent-dark);
+}
+
+.api-host-paths code {
+  color: inherit;
+  font-family: "Space Mono", monospace;
+  font-size: 11.5px;
+}
+
+.api-host-paths a:hover code {
+  text-decoration: underline;
+}
+
+.api-host-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+
+.api-host-actions .button {
+  flex: 0 0 auto;
+  min-width: 158px;
+}
+
+.api-host-target {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  margin: 20px auto 0;
+  padding: 7px 13px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+.api-host-target svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  color: var(--dim);
+}
+
+.api-host-target code {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--accent-dark);
+  font-family: "Space Mono", monospace;
+  font-size: 10.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .api-host-page {
+    padding: 32px 0;
+  }
+
+  .api-host-card {
+    padding: 32px 22px 26px;
+    border-radius: 16px;
+  }
+
+  .api-host-brand {
+    margin-bottom: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .api-host-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .api-host-actions .button {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .api-host-card {
+    background: var(--surface);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}

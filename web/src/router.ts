@@ -60,8 +60,8 @@ export function unknownHost() {
 
 /**
  * True when the server answered because this host serves the developer API.
- * The host has no website pages, so every path is the API card, whatever it
- * asks for.
+ * The host has no website pages, so every path is that host's own page
+ * (`ApiHostPage`), whatever it asks for.
  */
 export function apiHost() {
   return SHELL.api === true;

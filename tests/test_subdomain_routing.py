@@ -60,24 +60,28 @@ def test_the_api_host_serves_the_versioned_developer_api(subdomains, monkeypatch
     assert "prefix" not in state
 
 
-def test_the_api_host_root_does_not_serve_the_home_page(subdomains, monkeypatch):
+def test_the_api_host_root_answers_with_its_own_page(subdomains, monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
 
     response = app.test_client().get("/", base_url="https://api.nikobot.cc", headers={"Accept": "text/html"})
 
-    assert response.status_code == 404
+    # The root is the host's index, not a missing page: it answers 200 and the
+    # client shows what the host serves instead of the home page.
+    assert response.status_code == 200
     state = json.loads(response.get_data(as_text=True).split("window.__NIKO_SHELL__=", 1)[1].split("</script>", 1)[0])
     assert state["api"] is True
 
 
-def test_the_client_shows_the_api_card_before_any_site_page():
+def test_the_client_shows_the_api_page_before_any_site_page():
     # The shell flag only helps if the client reads it first: every page of the
-    # site is decided after this one branch.
+    # site is decided after this one branch. The host gets its own page, not the
+    # 404 the site shows for a path it does not have.
     app_source = _web_source("App.tsx")
 
-    api_branch = app_source.index('if (apiHost()) pageContent = <NotFoundPage variant="api" />;')
+    api_branch = app_source.index('if (apiHost()) pageContent = <ApiHostPage />;')
     assert api_branch < app_source.index('if (unknownHost())')
     assert api_branch < app_source.index('pageContent = <HomePage />;')
+    assert "NotFoundPage variant=\"api\"" not in app_source
 
 
 def test_the_openapi_document_is_served_on_both_prefixes(subdomains, monkeypatch):

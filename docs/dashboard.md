@@ -136,6 +136,11 @@ the home page), and `NotFoundPage` has two variants:
   would land back on the same 404, so it stands alone and links out to the real
   site with absolute URLs (`siteOrigin`, injected by the server).
 
+The API host is not a 404: `ApiHostPage` (`web/src/pages/ApiHostPage.tsx`) is
+its own page, listing the paths the host answers and linking to the reference.
+Its root is a `200`; every other page path there is a `404` that still renders
+that page, so the API's address never looks like a missing page.
+
 The server picks the variant, not the client: it knows which hosts belong to the
 site, and answers those with a 404 status. A path on a *used* host stays a 200 —
 the server cannot see the client's route table (the status endpoint has no Flask

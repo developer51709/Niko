@@ -13,10 +13,10 @@ import { siteOrigin } from "../router";
  * inside the normal chrome, with the paths that do work underneath. `subdomain`
  * is a host that serves no site at all; every relative link on it would land
  * back on this same 404, so it stands alone, carries the mark itself and links
- * out to the real site with absolute URLs. `api` is the API host: it has no
- * pages, so it says what it serves instead of showing the page the path names.
+ * out to the real site with absolute URLs. The API host is not a 404 at all and
+ * has its own page (`ApiHostPage`).
  */
-export function NotFoundPage({ variant }: { variant: "page" | "subdomain" | "api" }) {
+export function NotFoundPage({ variant }: { variant: "page" | "subdomain" }) {
   const { t } = useStrings("not-found");
   const { t: tShared } = useStrings("shared");
   const path = window.location.pathname;
@@ -28,10 +28,6 @@ export function NotFoundPage({ variant }: { variant: "page" | "subdomain" | "api
     const home = site ? `${site}/` : "/";
     const support = site ? `${site}/support` : "/support";
     const siteLabel = site.replace(/^https?:\/\//, "") || window.location.host;
-    const api = variant === "api";
-    // The API host has no pages of its own, so its one action leaves for the
-    // reference on the site rather than naming a page on this host.
-    const docs = site ? `${site}/developers` : "/developers";
 
     // No header or footer on a host that serves no site, so this card owns the
     // whole viewport instead of the space below the site chrome.
@@ -39,9 +35,9 @@ export function NotFoundPage({ variant }: { variant: "page" | "subdomain" | "api
       <main className="shell page-main not-found-page not-found-page-alone">
         <section className="not-found-card not-found-card-alone">
           <div className="not-found-brand"><Brand /></div>
-          <span className="not-found-code">{t(api ? "api.eyebrow" : "subdomain.eyebrow")}</span>
-          <h1>{t(api ? "api.title" : "subdomain.title")}</h1>
-          <p className="not-found-body">{t(api ? "api.body" : "subdomain.body")}</p>
+          <span className="not-found-code">{t("subdomain.eyebrow")}</span>
+          <h1>{t("subdomain.title")}</h1>
+          <p className="not-found-body">{t("subdomain.body")}</p>
           {/* The two addresses side by side: what was asked for, and where the
               site actually is. */}
           <p className="not-found-target" title={t("subdomain.hint", { host: window.location.host, site: siteLabel })}>
@@ -50,10 +46,8 @@ export function NotFoundPage({ variant }: { variant: "page" | "subdomain" | "api
             <code>{siteLabel}</code>
           </p>
           <div className="not-found-actions">
-            <a className="button button-primary" href={api ? docs : home}>{t(api ? "action.api" : "action.site")} <Icon name="arrow" /></a>
-            {api
-              ? <a className="button button-muted" href={home}>{t("action.site")}</a>
-              : <a className="button button-muted" href={support}>{t("action.support")}</a>}
+            <a className="button button-primary" href={home}>{t("action.site")} <Icon name="arrow" /></a>
+            <a className="button button-muted" href={support}>{t("action.support")}</a>
           </div>
         </section>
       </main>

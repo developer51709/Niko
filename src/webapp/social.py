@@ -473,7 +473,7 @@ def render_site_shell(path: str = None):
         state["prefix"] = prefix
     if config.is_api_host(runtime.request_host()):
         # The API host serves an API, not a site: whatever page path was asked
-        # for, the client shows the API card instead of booting the website.
+        # for, the client shows the host's own page instead of booting the site.
         state["api"] = True
         site = config.canonical_origin()
         if site:

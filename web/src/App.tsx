@@ -19,6 +19,7 @@ import { ChangelogSlugPage } from "./pages/ChangelogSlugPage";
 import { TeamPage, TeamMemberPage } from "./pages/TeamPage";
 import { RenderLabPage } from "./pages/RenderLabPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { ApiHostPage } from "./pages/ApiHostPage";
 import { StaffDashboardPage } from "./pages/StaffDashboardPage";
 import { StaffEmailPage } from "./pages/StaffEmailPage";
 import { StaffEmailReportsPage } from "./pages/StaffEmailReportsPage";
@@ -53,9 +54,9 @@ export function App() {
   }, []);
 
   let pageContent;
-  // The API host serves the developer API and no pages, so it says so instead
-  // of rendering the site page the path happens to name.
-  if (apiHost()) pageContent = <NotFoundPage variant="api" />;
+  // The API host serves the developer API and no pages, so it shows what it
+  // does serve instead of rendering the site page the path happens to name.
+  if (apiHost()) pageContent = <ApiHostPage />;
   // A host that serves no site is a 404 whatever the path says; the server
   // already answered with a 404 status and said so in the shell state.
   else if (unknownHost()) pageContent = <NotFoundPage variant="subdomain" />;
