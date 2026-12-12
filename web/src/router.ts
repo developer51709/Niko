@@ -22,6 +22,8 @@ declare global {
       build?: string;
       prefix?: string;
       unknown?: boolean;
+      /** The API host: it serves the developer API and no website pages. */
+      api?: boolean;
       site?: string;
       /** Apex section path → the origin that serves it (`/dashboard` →
        *  `https://dash.example.com`), present when subdomain routing is on. */
@@ -54,6 +56,15 @@ export function siteBuild() {
  */
 export function unknownHost() {
   return SHELL.unknown === true;
+}
+
+/**
+ * True when the server answered because this host serves the developer API.
+ * The host has no website pages, so every path is the API card, whatever it
+ * asks for.
+ */
+export function apiHost() {
+  return SHELL.api === true;
 }
 
 /** The site's own origin, set when the page was served from another host. */

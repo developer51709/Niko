@@ -1,5 +1,6 @@
 """Section subdomains: ``dash.example.com/staff`` is ``/dashboard/staff``."""
 
+import json
 import os
 import re
 import sys
@@ -46,11 +47,37 @@ def test_the_api_host_serves_the_versioned_developer_api(subdomains, monkeypatch
     )
     assert apex_form.status_code == 401
 
-    # Site pages stay on the site's own host.
+    # Site pages stay on the site's own host. The shell says the host is the
+    # API's, which is what keeps the client from booting the page the path
+    # names — ``/dashboard`` here used to render the real dashboard.
     page = client.get(
         "/dashboard", base_url="https://api.nikobot.cc", headers={"Accept": "text/html"}
     )
     assert page.status_code == 404
+    state = json.loads(page.get_data(as_text=True).split("window.__NIKO_SHELL__=", 1)[1].split("</script>", 1)[0])
+    assert state["api"] is True
+    assert state["site"] == "https://nikobot.cc"
+    assert "prefix" not in state
+
+
+def test_the_api_host_root_does_not_serve_the_home_page(subdomains, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+
+    response = app.test_client().get("/", base_url="https://api.nikobot.cc", headers={"Accept": "text/html"})
+
+    assert response.status_code == 404
+    state = json.loads(response.get_data(as_text=True).split("window.__NIKO_SHELL__=", 1)[1].split("</script>", 1)[0])
+    assert state["api"] is True
+
+
+def test_the_client_shows_the_api_card_before_any_site_page():
+    # The shell flag only helps if the client reads it first: every page of the
+    # site is decided after this one branch.
+    app_source = _web_source("App.tsx")
+
+    api_branch = app_source.index('if (apiHost()) pageContent = <NotFoundPage variant="api" />;')
+    assert api_branch < app_source.index('if (unknownHost())')
+    assert api_branch < app_source.index('pageContent = <HomePage />;')
 
 
 def test_the_openapi_document_is_served_on_both_prefixes(subdomains, monkeypatch):

@@ -34,7 +34,7 @@ import { ToastHost } from "./components/ToastHost";
 import { UpdatePrompt } from "./components/UpdatePrompt";
 import { OwnerDevtools } from "./components/OwnerDevtools";
 import { ShaderBackground } from "./components/ShaderBackground";
-import { currentPath, pageFromPath, unknownHost, type Page } from "./router";
+import { apiHost, currentPath, pageFromPath, unknownHost, type Page } from "./router";
 import { usePageTitle } from "./i18n";
 import { useBetaDocumentFlag } from "./beta";
 
@@ -53,9 +53,12 @@ export function App() {
   }, []);
 
   let pageContent;
+  // The API host serves the developer API and no pages, so it says so instead
+  // of rendering the site page the path happens to name.
+  if (apiHost()) pageContent = <NotFoundPage variant="api" />;
   // A host that serves no site is a 404 whatever the path says; the server
   // already answered with a 404 status and said so in the shell state.
-  if (unknownHost()) pageContent = <NotFoundPage variant="subdomain" />;
+  else if (unknownHost()) pageContent = <NotFoundPage variant="subdomain" />;
   else if (page === "commands") pageContent = <CommandsPage />;
   else if (page === "status") pageContent = <StatusPage />;
   else if (page === "leaderboard") pageContent = <LeaderboardPage />;

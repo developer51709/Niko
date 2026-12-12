@@ -109,6 +109,10 @@ The OpenAPI document for this surface is at `/api/v1/openapi.json`, and at
 `/v1/openapi.json` on the API subdomain. It needs no key and lists the paths,
 scopes and error shape above; import it into a client generator to start.
 
+The API subdomain answers API paths only. A page path there — the root
+included — returns `404` with a short card that links to this reference, so the
+website is never served from the API's address.
+
 Send the key as `Authorization: Bearer <key>` or `X-API-Key: <key>`. Missing,
 unknown, and revoked keys return `401`; a valid key without the endpoint's scope
 returns `403`. The current version is `v1`, and breaking changes will use a new

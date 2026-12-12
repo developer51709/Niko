@@ -4,11 +4,15 @@
   "page.title": "This page doesn’t exist",
   "page.body": "The address may be mistyped, or the link may point at a page that has moved.",
   "page.hint": "Nothing is served at {path}. Every page the site has is in the navigation above.",
+  "api.eyebrow": "API · Niko developer API",
+  "api.title": "This address serves the API, not the website",
+  "api.body": "Requests here answer the Niko developer API under /v1. The site’s pages are on nikobot.cc.",
   "subdomain.eyebrow": "404 · Unknown subdomain",
   "subdomain.title": "This subdomain isn’t part of Niko",
   "subdomain.body": "The site only answers on the addresses it actually uses, and this isn’t one of them.",
   "subdomain.hint": "You asked for {host}. The site lives at {site}.",
   "action.home": "Back to the site",
+  "action.api": "API reference",
   "action.site": "Go to the site",
   "action.support": "Get support"
 }

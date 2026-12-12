@@ -4,11 +4,15 @@
   "page.title": "Diese Seite gibt es nicht",
   "page.body": "Vielleicht ist die Adresse vertippt, oder der Link zeigt auf eine Seite, die umgezogen ist.",
   "page.hint": "Unter {path} liegt nichts. Alle Seiten der Website findest du in der Navigation oben.",
+  "api.eyebrow": "API · Niko-Entwickler-API",
+  "api.title": "Diese Adresse liefert die API, nicht die Website",
+  "api.body": "Anfragen hier beantwortet die Niko-Entwickler-API unter /v1. Die Seiten der Website liegen auf nikobot.cc.",
   "subdomain.eyebrow": "404 · Unbekannte Subdomain",
   "subdomain.title": "Diese Subdomain gehört nicht zu Niko",
   "subdomain.body": "Die Website antwortet nur auf den Adressen, die sie wirklich nutzt — und diese gehört nicht dazu.",
   "subdomain.hint": "Du hast {host} aufgerufen. Die Website liegt unter {site}.",
   "action.home": "Zurück zur Website",
+  "action.api": "API-Referenz",
   "action.site": "Zur Website",
   "action.support": "Support erhalten"
 }

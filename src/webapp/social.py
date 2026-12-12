@@ -471,6 +471,13 @@ def render_site_shell(path: str = None):
         state["sections"] = sections
     if prefix:
         state["prefix"] = prefix
+    if config.is_api_host(runtime.request_host()):
+        # The API host serves an API, not a site: whatever page path was asked
+        # for, the client shows the API card instead of booting the website.
+        state["api"] = True
+        site = config.canonical_origin()
+        if site:
+            state["site"] = site
     if config.unknown_subdomain(runtime.request_host()):
         # The host is under the site's own domain but serves nothing: the page
         # renders the subdomain variant of the 404 and points at the real site.
