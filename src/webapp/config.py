@@ -88,6 +88,11 @@ SUBDOMAIN_SECTIONS = {
     "status": "/status",
 }
 
+#: Sections that are a single page, so their host has nothing else to show.
+#: Any other page path on such a host is the site's 404, answered as one,
+#: instead of a ``200`` page the host does not have.
+SINGLE_PAGE_SECTIONS = ("/status",)
+
 #: OPTIONAL. Subdomain that serves the music Activity at its root. Discord's
 #: URL mapping for an Activity is always the root prefix, so the app has to sit
 #: on a host of its own rather than under a path of the site. Blank uses

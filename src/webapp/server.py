@@ -168,6 +168,16 @@ def route_section_subdomain():
             if request.query_string:
                 target = f"{target}?{request.query_string.decode('utf-8', 'replace')}"
             return redirect(target, code=301)
+        # A one-page section has no second page on its host. A path that is not a
+        # file, an API path or the health probe is the site's 404 — answered as
+        # one, not as a ``200`` that shows a page this host does not have.
+        if prefix in config.SINGLE_PAGE_SECTIONS and request.path != "/":
+            served = request.path == "/health" or request.path.startswith(("/api/", "/auth/", "/bot/"))
+            shipped = os.path.isfile(os.path.join(WEB_DIST_DIR, request.path.lstrip("/")))
+            if not served and not shipped:
+                response = social.render_site_shell()
+                response.status_code = 404
+                return response
         return None
     # The developer API has a host of its own. It serves the API paths — the
     # versioned form ``/v1/...`` the docs advertise, and the apex form
@@ -191,7 +201,11 @@ def route_section_subdomain():
 
     # The bot's own assets (its README card and the favicon drawn by
     # `/bot/favicon.svg`) answer on every host, like the API and sign-in do.
-    if config.unknown_subdomain(host) and not request.path.startswith(("/api/", "/auth/", "/bot/")):
+    if (
+        config.unknown_subdomain(host)
+        and request.path != "/health"
+        and not request.path.startswith(("/api/", "/auth/", "/bot/"))
+    ):
         # The 404 page is still a page: its stylesheet, script and icons are
         # files this host ships, and only a path that is not one of them is the
         # page itself. The static route answers every single-segment path, so
