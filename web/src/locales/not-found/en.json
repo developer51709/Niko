@@ -7,6 +7,7 @@
   "api.eyebrow": "API · Niko developer API",
   "api.title": "This address serves the API, not the website",
   "api.body": "Requests here answer the Niko developer API under /v1. The site’s pages are on nikobot.cc.",
+  "api.keyRequired": "API key required",
   "subdomain.eyebrow": "404 · Unknown subdomain",
   "subdomain.title": "This subdomain isn’t part of Niko",
   "subdomain.body": "The site only answers on the addresses it actually uses, and this isn’t one of them.",

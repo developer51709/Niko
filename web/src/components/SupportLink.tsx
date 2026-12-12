@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { navigate } from "../router";
+import { navigate, siteHref } from "../router";
 
 /**
  * Inline link to the website's `/discord` page.
@@ -11,7 +11,7 @@ import { navigate } from "../router";
 export function SupportLink({ children = "support server" }: { children?: ReactNode }) {
   return (
     <a
-      href="/discord"
+      href={siteHref("/discord")}
       onClick={(event) => {
         event.preventDefault();
         navigate("/discord");

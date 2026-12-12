@@ -1,5 +1,5 @@
 import { useStrings } from "../i18n";
-import { navigate } from "../router";
+import { navigate, siteHref } from "../router";
 import { Brand } from "./Brand";
 
 // Labels are catalogue keys, not copy: the shared catalogue owns the wording so
@@ -23,7 +23,7 @@ export function Footer() {
         {policies.map((policy) => (
           <a
             key={policy.path}
-            href={policy.path}
+            href={siteHref(policy.path)}
             onClick={(e) => { e.preventDefault(); navigate(policy.path); }}
           >
             {t(policy.key)}

@@ -454,6 +454,7 @@ def render_site_shell(path: str = None):
             shell = handle.read()
     except OSError:
         return jsonify({"error": "The site build is unavailable."}), 503
+    on_api_host = config.is_api_host(runtime.request_host())
     body = social_preview.inject(
         shell,
         config.WEB_DIST_DIR,
@@ -461,7 +462,14 @@ def render_site_shell(path: str = None):
         _social_invite_url(),
         stats_provider=_social_stats,
         context_provider=_social_context,
+        # The API host is not a page of the site, so its head says what it
+        # serves and asks a crawler not to index it.
+        head=social_preview.render_api_head() if on_api_host else None,
     )
+    if on_api_host:
+        # The shell's manifest names the site's own start URL; a visitor who
+        # installed Niko from here would get the website, not this host.
+        body = body.replace('<link rel="manifest" href="/manifest.webmanifest" />', "")
     state = {"build": site_build.build_id()}
     # Where each section lives when the site routes sections onto their own
     # hosts. The apex keeps its paths; this is what lets its links to a section
@@ -471,9 +479,9 @@ def render_site_shell(path: str = None):
         state["sections"] = sections
     if prefix:
         state["prefix"] = prefix
-    if config.is_api_host(runtime.request_host()):
+    if on_api_host:
         # The API host serves an API, not a site: whatever page path was asked
-        # for, the client shows the API card instead of booting the website.
+        # for, the client shows the host's own page instead of booting the site.
         state["api"] = True
         site = config.canonical_origin()
         if site:

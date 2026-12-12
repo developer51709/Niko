@@ -171,15 +171,21 @@ def route_section_subdomain():
         return None
     # The developer API has a host of its own. It serves the API paths — the
     # versioned form ``/v1/...`` the docs advertise, and the apex form
-    # ``/api/v1/...`` — plus the sign-in and bot paths every host keeps. A page
-    # path there is a 404: the site stays on its own host.
+    # ``/api/v1/...`` — plus the sign-in and bot paths every host keeps. The
+    # root answers with the host's own page, which lists what it serves; any
+    # other page path is a 404, because the site stays on its own host.
     if config.is_api_host(host):
-        if request.path.startswith(("/api/", "/v1/", "/auth/", "/bot/")):
+        # ``/health`` is the JSON liveness probe every host answers, so it is
+        # something this host serves rather than a page it does not have.
+        if request.path == "/health" or request.path.startswith(("/api/", "/v1/", "/auth/", "/bot/")):
             return None
         shipped = os.path.isfile(os.path.join(WEB_DIST_DIR, request.path.lstrip("/")))
-        if not shipped:
+        # An HTML document is a page of the site, not an asset of this host:
+        # answering ``/index.html`` here would boot the whole website on the
+        # API's address.
+        if not shipped or request.path.lower().endswith((".html", ".htm")):
             response = social.render_site_shell()
-            response.status_code = 404
+            response.status_code = 200 if request.path == "/" else 404
             return response
         return None
 

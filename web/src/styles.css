@@ -22,6 +22,7 @@
 @import "./styles/loading-card.css";
 @import "./styles/update-prompt.css";
 @import "./styles/not-found.css";
+@import "./styles/api-host.css";
 @import "./styles/flagged-media.css";
 @import "./styles/context-menu.css";
 @import "./styles/toast.css";

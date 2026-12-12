@@ -1,11 +1,11 @@
 import { useBotConfig } from "../hooks/useBotConfig";
-import { navigate } from "../router";
+import { navigate, siteHref } from "../router";
 
 export function Brand({ onNavigate }: { onNavigate?: () => void }) {
   const config = useBotConfig();
 
   return (
-    <a className="brand" href="/" onClick={(event) => {
+    <a className="brand" href={siteHref("/")} onClick={(event) => {
       event.preventDefault();
       onNavigate ? onNavigate() : navigate("/");
     }}>

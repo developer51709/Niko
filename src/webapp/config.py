@@ -80,8 +80,12 @@ SUBDOMAIN_ROUTING = _flag("SUBDOMAIN_ROUTING")
 #: second entry works the same way for any section whose pages only link inside
 #: their own subtree — the client keeps the short form, and the few links that
 #: leave the subtree are absolute (``router.siteHref``).
+#:
+#: ``status`` is one page, so its host is just its root: ``status.example.com/``
+#: is ``example.com/status``. Every link on that page leaves for the site.
 SUBDOMAIN_SECTIONS = {
     "dash": "/dashboard",
+    "status": "/status",
 }
 
 #: OPTIONAL. Subdomain that serves the music Activity at its root. Discord's

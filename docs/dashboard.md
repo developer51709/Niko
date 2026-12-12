@@ -57,6 +57,11 @@ by the host's first label, so `dash.example.com` and `dash.staging.example.com`
 both work: point a wildcard DNS record and a matching certificate at the service
 and there is nothing per-domain to configure.
 
+The status page has an entry of its own: `status.example.com/` is
+`example.com/status`, and `/status` on that host 301s to its root. It is one
+page, so every link around it leaves for the site (`router.siteHref`), and the
+site's own Status link goes to the host, not to the long form.
+
 How the two halves meet:
 
 - `config.subdomain_prefix(host)` turns the host into the apex path it stands
@@ -135,6 +140,11 @@ the home page), and `NotFoundPage` has two variants:
 - **subdomain** — a host that serves no site at all. Every relative link there
   would land back on the same 404, so it stands alone and links out to the real
   site with absolute URLs (`siteOrigin`, injected by the server).
+
+The API host is not a 404: `ApiHostPage` (`web/src/pages/ApiHostPage.tsx`) is
+its own page, listing the paths the host answers and linking to the reference.
+Its root is a `200`; every other page path there is a `404` that still renders
+that page, so the API's address never looks like a missing page.
 
 The server picks the variant, not the client: it knows which hosts belong to the
 site, and answers those with a 404 status. A path on a *used* host stays a 200 —
