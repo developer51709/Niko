@@ -852,3 +852,198 @@
   .ai-experiment-backdrop { background: rgba(4, 5, 6, .86); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .ai-experiment-dialog { background: #101215; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+
+/* ── Beta sidebar ───────────────────────────────────────────────────────────
+   A quieter rail: one sheet of glass, an accent edge, nav rows that sit on the
+   page instead of floating over it, and on mobile a drawer that slides, fades
+   and lets its rows land one after another. Every rule is gated on the beta
+   attribute, so a member without beta keeps the rail exactly as it was. */
+
+[data-beta="on"] .dashboard-layout .dash-sidebar {
+  padding: 26px 16px 18px;
+  background: linear-gradient(180deg, rgba(10, 11, 13, .94), rgba(5, 6, 7, .88));
+  border-right-color: rgba(226, 234, 246, .08);
+}
+/* Hairline down the rail's edge: brighter under the header, gone at the floor. */
+[data-beta="on"] .dashboard-layout .dash-sidebar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .04) 30%, rgba(255, 255, 255, 0) 78%);
+  pointer-events: none;
+}
+[data-beta="on"] .dashboard-layout .side-rail-heading { margin: 26px 8px 10px; }
+[data-beta="on"] .dashboard-layout .side-label,
+[data-beta="on"] .dashboard-layout .side-settings-caption {
+  color: rgba(226, 234, 246, .52);
+  letter-spacing: .15em;
+  font-size: 9px;
+}
+[data-beta="on"] .dashboard-layout .side-label-settings {
+  margin: 22px 8px 8px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(226, 234, 246, .07);
+}
+[data-beta="on"] .dashboard-layout .rail-status { color: var(--sage); opacity: .85; }
+
+[data-beta="on"] .dashboard-layout .dash-nav { gap: 2px; }
+[data-beta="on"] .dashboard-layout .dash-nav button {
+  position: relative;
+  min-height: 40px;
+  gap: 11px;
+  padding: 8px 10px 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  color: var(--muted);
+  font-size: 12px;
+  transition: color .18s ease, background .18s ease, border-color .18s ease, transform .18s ease;
+}
+[data-beta="on"] .dashboard-layout .dash-nav button .icon {
+  width: 16px;
+  height: 16px;
+  opacity: .8;
+  transition: color .18s ease, opacity .18s ease, transform .18s ease;
+}
+[data-beta="on"] .dashboard-layout .dash-nav button:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, .045);
+  border-color: transparent;
+  border-left-color: transparent;
+  transform: translateX(2px);
+}
+[data-beta="on"] .dashboard-layout .dash-nav button:hover .icon { opacity: 1; }
+[data-beta="on"] .dashboard-layout .dash-nav button.active {
+  color: var(--ink);
+  background: linear-gradient(100deg, rgba(255, 255, 255, .10), rgba(255, 255, 255, .035));
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-left-color: transparent;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .26), inset 0 1px rgba(255, 255, 255, .06);
+  transform: none;
+}
+[data-beta="on"] .dashboard-layout .dash-nav button.active .icon { color: var(--accent); opacity: 1; }
+/* The accent tab sits outside the row, so the row itself stays a plain slab. */
+[data-beta="on"] .dashboard-layout .dash-nav button.active::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+[data-beta="on"] .dashboard-layout .dash-nav button .nav-badge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, .10);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 700;
+}
+
+[data-beta="on"] .dashboard-layout .side-guild {
+  margin: 2px 2px 12px;
+  padding: 11px 12px;
+  background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(226, 234, 246, .08);
+  border-radius: 12px;
+  transition: background .18s ease, border-color .18s ease;
+}
+[data-beta="on"] .dashboard-layout .side-guild:hover {
+  background: rgba(255, 255, 255, .06);
+  border-color: rgba(226, 234, 246, .14);
+}
+[data-beta="on"] .dashboard-layout .side-guild .avatar,
+[data-beta="on"] .dashboard-layout .side-guild .guild-avatar {
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .10);
+}
+[data-beta="on"] .dashboard-layout .side-guild strong { font-size: 12px; }
+[data-beta="on"] .dashboard-layout .side-guild small { color: rgba(226, 234, 246, .48); opacity: 1; }
+[data-beta="on"] .dashboard-layout .side-settings-caption { border-top: 0; padding: 14px 8px 6px; }
+[data-beta="on"] .dashboard-layout .side-settings-caption small { color: rgba(226, 234, 246, .38); }
+
+[data-beta="on"] .dashboard-layout .sidebar-bottom {
+  padding: 16px 8px 2px;
+  border-top: 1px solid rgba(226, 234, 246, .07);
+}
+[data-beta="on"] .dashboard-layout .sidebar-bottom .online-label { color: rgba(226, 234, 246, .62); font-size: 10px; }
+[data-beta="on"] .dashboard-layout .sidebar-bottom small { color: rgba(226, 234, 246, .38); font-size: 9.5px; }
+[data-beta="on"] .dashboard-layout .sidebar-bottom a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  padding: 7px 11px;
+  color: rgba(226, 234, 246, .78);
+  background: rgba(255, 255, 255, .035);
+  border: 1px solid rgba(226, 234, 246, .08);
+  border-radius: 9px;
+  font-size: 11px;
+  transition: color .18s ease, background .18s ease, border-color .18s ease, gap .18s ease;
+}
+[data-beta="on"] .dashboard-layout .sidebar-bottom a:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, .07);
+  border-color: rgba(226, 234, 246, .16);
+  gap: 9px;
+}
+
+@media (max-width: 900px) {
+  [data-beta="on"] .dashboard-layout .dash-sidebar {
+    background: rgba(7, 8, 10, .97);
+    border-right-color: rgba(226, 234, 246, .12);
+    box-shadow: 26px 0 70px rgba(0, 0, 0, .52);
+    transform: translateX(-102%) scale(.99);
+    opacity: 0;
+    transition: transform .42s cubic-bezier(.16, .84, .44, 1), opacity .26s ease, visibility 0s linear .42s;
+  }
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open {
+    transform: none;
+    opacity: 1;
+    transition: transform .42s cubic-bezier(.16, .84, .44, 1), opacity .22s ease, visibility 0s;
+  }
+  [data-beta="on"] .dashboard-layout .dash-sidebar::after { display: none; }
+  [data-beta="on"] .dashboard-sidebar-backdrop {
+    background: rgba(3, 4, 6, .46);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    transition: opacity .32s ease, visibility 0s linear .32s;
+  }
+  [data-beta="on"] .dashboard-sidebar-backdrop.is-visible { transition-delay: 0s; }
+  /* Rows land one after another as the drawer settles. */
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button {
+    animation: beta-rail-row-in .36s cubic-bezier(.16, .84, .44, 1) backwards;
+  }
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(1) { animation-delay: .07s; }
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(2) { animation-delay: .10s; }
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(3) { animation-delay: .13s; }
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(4) { animation-delay: .16s; }
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(n+5) { animation-delay: .19s; }
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-guild,
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-settings-caption,
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-rail-heading,
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-mobile-controls,
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .sidebar-bottom {
+    animation: beta-rail-row-in .36s cubic-bezier(.16, .84, .44, 1) both;
+  }
+}
+@keyframes beta-rail-row-in {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-beta="on"] .dashboard-layout .dash-sidebar,
+  [data-beta="on"] .dashboard-sidebar-backdrop { transition-duration: .01ms; }
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button,
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-guild,
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-settings-caption,
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-rail-heading,
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-mobile-controls,
+  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .sidebar-bottom { animation: none; }
+}
