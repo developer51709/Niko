@@ -1047,3 +1047,39 @@
   [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-mobile-controls,
   [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .sidebar-bottom { animation: none; }
 }
+
+/* ── Menu glyph ─────────────────────────────────────────────────────────────
+   The menu button's bars fold into an X. Both states are the same three bars,
+   so the change is a transform rather than a swap of two icons: the outer bars
+   slide to the middle and cross, the middle bar fades. The beta header renders
+   this glyph (``MenuGlyph``); every other header keeps the plain icon. */
+
+.menu-glyph {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.menu-glyph > span {
+  position: absolute;
+  left: 1px;
+  right: 1px;
+  height: 1.7px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: transform .3s cubic-bezier(.2, .8, .2, 1), opacity .16s ease;
+}
+.menu-glyph > span:nth-child(1) { top: 4px; }
+.menu-glyph > span:nth-child(2) { top: 7.15px; }
+.menu-glyph > span:nth-child(3) { top: 10.3px; }
+/* The outer bars leave last, so the X forms a beat after the middle fades. */
+.menu-glyph > span:nth-child(1),
+.menu-glyph > span:nth-child(3) { transition-delay: .04s; }
+.menu-glyph.is-open > span:nth-child(1) { transform: translateY(3.15px) rotate(45deg); }
+.menu-glyph.is-open > span:nth-child(3) { transform: translateY(-3.15px) rotate(-45deg); }
+.menu-glyph.is-open > span:nth-child(2) { transform: scaleX(.3); opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-glyph > span { transition: none; }
+}

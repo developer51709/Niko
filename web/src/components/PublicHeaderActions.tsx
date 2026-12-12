@@ -4,6 +4,7 @@ import { betaUiEnabled, useBetaAccess } from "../beta";
 import { useStrings } from "../i18n";
 import { dashboardHref } from "../router";
 import { Icon } from "./Icon";
+import { MenuGlyph } from "./MenuGlyph";
 
 interface PublicHeaderActionsProps {
   inviteUrl?: string;
@@ -106,7 +107,7 @@ export function PublicHeaderActions({
           aria-controls="dashboard-navigation-menu"
           onClick={onMenuToggle}
         >
-          <Icon name={menuOpen ? "close" : "menu"} />
+          {beta ? <MenuGlyph open={menuOpen} /> : <Icon name={menuOpen ? "close" : "menu"} />}
           <span>{t("header.menu")}</span>
         </button>
         {visible && createPortal(

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { betaUiEnabled, useBetaAccess } from "../beta";
 import { useBotConfig } from "../hooks/useBotConfig";
 import { useStrings } from "../i18n";
 import { navigate, sectionOrigin, siteHref, type Page } from "../router";
 import { Brand } from "./Brand";
 import { Icon } from "./Icon";
+import { MenuGlyph } from "./MenuGlyph";
 import { PublicHeaderActions } from "./PublicHeaderActions";
 
 // Labels are catalogue keys, not copy: the shared catalogue owns the wording so
@@ -22,6 +24,9 @@ export function PublicHeader({ page, sidebarOpen = false, onSidebarToggle }: { p
   const { t } = useStrings("shared");
   const isDashboard = page === "dashboard";
   const [menuOpen, setMenuOpen] = useState(false);
+  // Beta only: the menu button folds its bars into an X instead of swapping
+  // two icons. Everyone else keeps the plain glyph.
+  const beta = betaUiEnabled(useBetaAccess());
   const menuRef = useRef<HTMLDivElement>(null);
 
   // A click anywhere outside the menu (or Escape) closes it, so nobody has to
@@ -67,7 +72,7 @@ export function PublicHeader({ page, sidebarOpen = false, onSidebarToggle }: { p
           aria-controls="dashboard-sidebar"
           onClick={onSidebarToggle}
         >
-          <Icon name={sidebarOpen ? "close" : "menu"} />
+          {beta ? <MenuGlyph open={sidebarOpen} /> : <Icon name={sidebarOpen ? "close" : "menu"} />}
         </button>
       )}
       <Brand onNavigate={() => setMenuOpen(false)} />
