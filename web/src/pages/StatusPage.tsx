@@ -5,6 +5,7 @@ import { Footer } from "../components/Footer";
 import { Icon } from "../components/Icon";
 import { PublicHeader } from "../components/PublicHeader";
 import { useStrings } from "../i18n";
+import { siteHref } from "../router";
 import type { CogState, StatusIncident, StatusLavalinkNode, StatusMaintenanceNotice, StatusCoverage, StatusPayload, StatusState } from "../types";
 import { formatNumber } from "../utils/format";
 
@@ -607,7 +608,7 @@ export function StatusPage() {
           </div>
 
           <p className="status-footnote">
-            {t("foot.note")} <a href="/support">{t("foot.support")}</a>.
+            {t("foot.note")} <a href={siteHref("/support")}>{t("foot.support")}</a>.
           </p>
         </>}
     </main>

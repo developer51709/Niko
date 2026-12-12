@@ -46,7 +46,9 @@ export function App() {
   useBetaDocumentFlag();
   // Client-side navigation never asks the server for a new document, so the tab
   // title is re-stamped here from the page's catalogue in the chosen language.
-  usePageTitle(page);
+  // The API host is the exception: it serves no page of the site, and its head
+  // carries the title it should keep.
+  usePageTitle(page, !apiHost());
   useEffect(() => {
     const handle = () => setPage(pageFromPath());
     window.addEventListener("popstate", handle);

@@ -7,6 +7,7 @@
   "api.eyebrow": "API · API développeur de Niko",
   "api.title": "Cette adresse sert l’API, pas le site",
   "api.body": "Ici, les requêtes sont traitées par l’API développeur de Niko sous /v1. Les pages du site sont sur nikobot.cc.",
+  "api.keyRequired": "Clé d’API requise",
   "subdomain.eyebrow": "404 · Sous-domaine inconnu",
   "subdomain.title": "Ce sous-domaine ne fait pas partie de Niko",
   "subdomain.body": "Le site ne répond que sur les adresses qu’il utilise réellement, et celle-ci n’en fait pas partie.",

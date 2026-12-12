@@ -361,6 +361,35 @@ def component_embed_script(
     return ""
 
 
+API_TITLE = "Niko developer API"
+API_DESCRIPTION = "This host answers the Niko developer API under /v1. The website is at nikobot.cc."
+
+
+def render_api_head() -> str:
+    """The head for the API host.
+
+    It is an API, not a page of the site, so nothing here names the site as this
+    address: no canonical URL, no ``og:url``, and ``noindex`` so a search engine
+    never lists ``api.`` as the website. ``render_site_shell`` drops the shell's
+    own ``rel="manifest"`` for this host as well; installing from an API host
+    would only start the site.
+    """
+    title = escape(API_TITLE, quote=True)
+    description = escape(API_DESCRIPTION, quote=True)
+    return (
+        '<link rel="icon" type="image/svg+xml" href="/bot/favicon.svg" />'
+        f"<title>{title}</title>"
+        f'<meta name="description" content="{description}" />'
+        '<meta name="robots" content="noindex, nofollow" />'
+        '<meta property="og:type" content="website" />'
+        f'<meta property="og:title" content="{title}" />'
+        f'<meta property="og:description" content="{description}" />'
+        '<meta name="twitter:card" content="summary" />'
+        f'<meta name="twitter:title" content="{title}" />'
+        f'<meta name="twitter:description" content="{description}" />'
+    )
+
+
 def render_head(
     dist_dir: str,
     route: str | None,
@@ -421,9 +450,14 @@ def inject(
     invite_url: str,
     stats_provider=None,
     context_provider=None,
+    head: str | None = None,
 ) -> str:
-    """The React shell with this route's social metadata rendered in."""
-    head = render_head(dist_dir, route, invite_url, stats_provider, context_provider)
+    """The React shell with this route's social metadata rendered in.
+
+    ``head`` replaces the route's own metadata for a host that is not a page of
+    the site (the API host, see ``render_api_head``).
+    """
+    head = head if head is not None else render_head(dist_dir, route, invite_url, stats_provider, context_provider)
     if _HEAD_REGION.search(shell):
         return _HEAD_REGION.sub(lambda _match: head, shell, count=1)
     # A shell that does not carry the region (a hand-edited build, an older

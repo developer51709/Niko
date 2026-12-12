@@ -57,6 +57,11 @@ by the host's first label, so `dash.example.com` and `dash.staging.example.com`
 both work: point a wildcard DNS record and a matching certificate at the service
 and there is nothing per-domain to configure.
 
+The status page has an entry of its own: `status.example.com/` is
+`example.com/status`, and `/status` on that host 301s to its root. It is one
+page, so every link around it leaves for the site (`router.siteHref`), and the
+site's own Status link goes to the host, not to the long form.
+
 How the two halves meet:
 
 - `config.subdomain_prefix(host)` turns the host into the apex path it stands

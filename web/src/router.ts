@@ -88,10 +88,15 @@ export function sectionOrigin(path: string) {
  */
 export function dashboardHref() {
   const origin = sectionOrigin("/dashboard");
-  if (!origin) return publicPath("/dashboard");
+  if (origin) return `${origin}/dashboard`;
   // On the dash host the dashboard root is the site root, which the path prefix
-  // already accounts for; everywhere else the long form is correct.
-  return `${origin}/dashboard`;
+  // already accounts for.
+  if (PATH_PREFIX === "/dashboard") return publicPath("/dashboard");
+  // On any other section host (the status page) the dashboard belongs to the
+  // site, so the link leaves this host instead of asking it for a page it does
+  // not serve.
+  if (PATH_PREFIX) return siteHref("/dashboard");
+  return "/dashboard";
 }
 
 /** The apex path behind a URL on this host: "/staff" -> "/dashboard/staff". */

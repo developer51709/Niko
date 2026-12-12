@@ -72,6 +72,59 @@ def test_the_api_host_root_answers_with_its_own_page(subdomains, monkeypatch):
     assert state["api"] is True
 
 
+def test_every_path_the_api_page_lists_answers_on_the_api_host(subdomains, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+
+    # The page promises these paths, so each has to answer as JSON on that host.
+    # A row the host does not serve is a dead link on the page that lists it.
+    source = _web_source("pages", "ApiHostPage.tsx")
+    listed = re.findall(r'\{ path: "([^"]+)"', source)
+    assert listed, "the API page should list the paths it serves"
+    # The leaderboard needs a key, which the row has to say.
+    assert 'path: "/v1/economy/leaderboard", key: true' in source
+
+    client = app.test_client()
+    for path in listed:
+        response = client.get(path, base_url="https://api.nikobot.cc")
+        assert response.status_code != 404, path
+        assert response.is_json, path
+
+
+def test_the_health_probe_answers_on_the_api_host(subdomains):
+    response = app.test_client().get("/health", base_url="https://api.nikobot.cc")
+
+    assert response.status_code == 200
+    assert response.get_json()["ok"] is True
+
+
+def test_the_api_host_head_is_its_own(subdomains, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+
+    body = app.test_client().get("/", base_url="https://api.nikobot.cc", headers={"Accept": "text/html"}).get_data(as_text=True)
+
+    # It is an API, not the site: a title of its own, and nothing that names the
+    # site as this address or asks a crawler to index it.
+    assert "<title>Niko developer API</title>" in body
+    assert '<meta name="robots" content="noindex, nofollow" />' in body
+    assert 'rel="canonical"' not in body
+    assert "og:url" not in body
+    assert 'rel="manifest"' not in body
+
+
+def test_the_api_host_does_not_serve_the_site_document(subdomains, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+
+    # The static file is the whole site. Serving it here would boot the website
+    # on the API's address, whatever path the shell would have shown.
+    response = app.test_client().get(
+        "/index.html", base_url="https://api.nikobot.cc", headers={"Accept": "text/html"}
+    )
+
+    assert response.status_code == 404
+    state = json.loads(response.get_data(as_text=True).split("window.__NIKO_SHELL__=", 1)[1].split("</script>", 1)[0])
+    assert state["api"] is True
+
+
 def test_the_client_shows_the_api_page_before_any_site_page():
     # The shell flag only helps if the client reads it first: every page of the
     # site is decided after this one branch. The host gets its own page, not the
@@ -173,6 +226,26 @@ def test_no_dashboard_link_is_written_against_the_apex():
             if re.search(r'href=\{?["\'`]/(' + site_pages + r')[/"\'`?#]', line):
                 offenders.append(f"{path.name}:{number}")
     assert offenders == []
+
+
+def test_the_site_navigation_links_a_section_on_its_own_host():
+    # The header sends the visitor to the section host, so the address bar shows
+    # the short form instead of the long path that only redirects there.
+    header = _web_source("components", "PublicHeader.tsx")
+
+    assert "const remote = sectionOrigin(link.path);" in header
+    assert 'href={remote ? `${remote}/` : siteHref(link.path)}' in header
+    assert "window.location.assign(`${remote}/`)" in header
+
+
+def test_the_site_chrome_leaves_a_section_host_for_the_site():
+    # The status host serves one page, so every link around it is the site's.
+    # A root-relative href would land back on this host, where the path is not
+    # a page at all.
+    assert 'href={siteHref("/")}' in _web_source("components", "Brand.tsx")
+    assert "href={siteHref(policy.path)}" in _web_source("components", "Footer.tsx")
+    assert 'href={siteHref("/discord")}' in _web_source("components", "SupportLink.tsx")
+    assert 'href={siteHref("/support")}' in _web_source("pages", "StatusPage.tsx")
 
 
 def test_the_switch_is_off_unless_it_is_set(monkeypatch):
@@ -304,7 +377,10 @@ def test_a_section_host_carries_the_shared_cookie(subdomains, monkeypatch):
 def test_every_section_is_known_by_the_origin_that_serves_it(subdomains, monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc/")
 
-    assert subdomains.section_origins() == {"/dashboard": "https://dash.nikobot.cc"}
+    assert subdomains.section_origins() == {
+        "/dashboard": "https://dash.nikobot.cc",
+        "/status": "https://status.nikobot.cc",
+    }
 
 
 @pytest.mark.parametrize("public_url", ["", "not-a-url"])
@@ -318,17 +394,42 @@ def test_a_site_that_cannot_name_itself_names_no_sections(subdomains, monkeypatc
 def test_a_port_on_the_site_survives_the_section_origin(subdomains, monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "http://localhost:5000")
 
-    assert subdomains.section_origins() == {"/dashboard": "http://dash.localhost:5000"}
+    assert subdomains.section_origins() == {
+        "/dashboard": "http://dash.localhost:5000",
+        "/status": "http://status.localhost:5000",
+    }
 
 
-def test_the_apex_shell_says_where_the_dashboard_lives(subdomains, monkeypatch):
+def test_the_apex_shell_says_where_each_section_lives(subdomains, monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
 
     body = _shell(app.test_client(), "/", base_url="https://nikobot.cc").get_data(as_text=True)
 
-    # The apex keeps its own paths, but its dashboard link has to reach the
-    # section host, or it would land on the long form.
-    assert '"sections": {"/dashboard": "https://dash.nikobot.cc"}' in body
+    # The apex keeps its own paths, but its links to a section have to reach the
+    # section host, or they would land on the long form.
+    assert '"sections": {"/dashboard": "https://dash.nikobot.cc", "/status": "https://status.nikobot.cc"}' in body
+
+
+def test_the_status_host_serves_the_status_page_from_its_root(subdomains, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+
+    response = _shell(app.test_client(), "/", base_url="https://status.nikobot.cc")
+    body = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    # The short path is the status page, and its metadata points at the apex
+    # form of the same page.
+    assert '"prefix": "/status"' in body
+    assert "https://nikobot.cc/status" in body
+
+
+def test_the_long_form_of_the_status_page_lands_on_the_short_one(subdomains, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+
+    response = app.test_client().get("/status", base_url="https://status.nikobot.cc")
+
+    assert response.status_code == 301
+    assert response.headers["Location"] == "/"
 
 
 def test_the_shell_names_no_sections_without_the_switch(monkeypatch):
@@ -396,6 +497,8 @@ def test_a_configured_callback_wins_over_everything(subdomains, monkeypatch):
     ("dash.nikobot.cc", "/dashboard/staff", "/dashboard/staff"),
     ("dash.nikobot.cc", "/staff?tab=email", "/dashboard/staff?tab=email"),
     ("dash.nikobot.cc", "/dashboardx", "/dashboard/dashboardx"),
+    ("status.nikobot.cc", "/", "/status"),
+    ("status.nikobot.cc", "/status", "/status"),
     ("nikobot.cc", "/dashboard/staff", "/dashboard/staff"),
     ("nikobot.cc", "/", "/"),
 ])

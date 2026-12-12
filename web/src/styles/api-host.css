@@ -100,6 +100,16 @@
   text-decoration: underline;
 }
 
+/* A row that answers only with a key says so, on the row itself. */
+.api-host-note {
+  flex: none;
+  margin-left: auto;
+  color: var(--dim);
+  font: 700 9.5px "Space Mono", monospace;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
 .api-host-actions {
   display: flex;
   flex-wrap: wrap;

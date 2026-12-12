@@ -112,8 +112,10 @@ scopes and error shape above; import it into a client generator to start.
 The API subdomain answers API paths only, so the website is never served from
 the API's address. Its root returns `200` with the host's own page
 (`web/src/pages/ApiHostPage.tsx`): the paths it answers and a link to this
-reference. Any other page path there returns `404` with that same page — no
-site page renders on the API's host.
+reference. `/health` answers its JSON there as it does on every host, while any
+other page path returns `404` with that same page, and an HTML file is never
+served — no site page renders on the API's host. The page's own head asks a
+crawler not to index it and names no canonical URL.
 
 Send the key as `Authorization: Bearer <key>` or `X-API-Key: <key>`. Missing,
 unknown, and revoked keys return `401`; a valid key without the endpoint's scope

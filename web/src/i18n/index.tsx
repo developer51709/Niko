@@ -437,10 +437,13 @@ export function useStrings(page: string) {
  * and so do pages whose server title carries a server or member name, which a
  * generic catalogue title must not overwrite.
  */
-export function usePageTitle(page: string) {
+export function usePageTitle(page: string, enabled = true) {
   const { language, revision } = useCatalogue(page);
 
   useEffect(() => {
+    // A host that is not a page of the site (the API host) renders its own
+    // title, and a catalogue title here would overwrite it.
+    if (!enabled) return;
     if (STATIC_TITLELESS_PAGES.has(page)) return;
     const title = remote[`${page}:${language}`]?.title
       ?? CATALOGUES[page]?.[language]?.title

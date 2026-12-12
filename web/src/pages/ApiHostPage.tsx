@@ -21,7 +21,13 @@ export function ApiHostPage() {
   const home = site ? `${site}/` : "/";
   const docs = site ? `${site}/developers` : "/developers";
   const siteLabel = site.replace(/^https?:\/\//, "") || window.location.host;
-  const paths = ["/v1/openapi.json", "/v1/economy/leaderboard", "/health"];
+  // The addresses this host answers, ready to click. A row that needs a key
+  // says so: the list must not promise a free answer it does not give.
+  const paths = [
+    { path: "/v1/openapi.json", key: false },
+    { path: "/v1/economy/leaderboard", key: true },
+    { path: "/health", key: false },
+  ];
 
   return (
     <main className="shell page-main api-host-page">
@@ -30,13 +36,12 @@ export function ApiHostPage() {
         <span className="api-host-code">{t("api.eyebrow")}</span>
         <h1>{t("api.title")}</h1>
         <p className="api-host-body">{t("api.body")}</p>
-        {/* The addresses this host does answer, ready to click: each one is a
-            JSON response, so the page is also a way to try the API. */}
         <ul className="api-host-paths">
-          {paths.map((path) => (
-            <li key={path}>
+          {paths.map((endpoint) => (
+            <li key={endpoint.path}>
               <span className="api-host-method">GET</span>
-              <a href={path}><code>{path}</code></a>
+              <a href={endpoint.path}><code>{endpoint.path}</code></a>
+              {endpoint.key && <span className="api-host-note">{t("api.keyRequired")}</span>}
             </li>
           ))}
         </ul>

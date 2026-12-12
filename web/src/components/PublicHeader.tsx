@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useBotConfig } from "../hooks/useBotConfig";
 import { useStrings } from "../i18n";
-import { navigate, type Page } from "../router";
+import { navigate, sectionOrigin, siteHref, type Page } from "../router";
 import { Brand } from "./Brand";
 import { Icon } from "./Icon";
 import { PublicHeaderActions } from "./PublicHeaderActions";
@@ -73,17 +73,30 @@ export function PublicHeader({ page, sidebarOpen = false, onSidebarToggle }: { p
       <Brand onNavigate={() => setMenuOpen(false)} />
       {!isDashboard && (
         <nav className="site-nav" aria-label={t("header.mainNavigation")}>
-          {publicLinks.map((link) => (
-            <a
-              key={link.path}
-              className={page === link.page || (link.page === "changelog" && page === "changelog-detail") ? "active" : ""}
-              aria-current={page === link.page || (link.page === "changelog" && page === "changelog-detail") ? "page" : undefined}
-              href={link.path}
-              onClick={goTo(link.path)}
-            >
-              {t(link.key)}
-            </a>
-          ))}
+          {publicLinks.map((link) => {
+            // A section with a host of its own is linked there, so the visitor
+            // lands on its short form instead of the long path it redirects
+            // from. ``siteHref`` keeps the rest on this host: on a section
+            // host every other page is the site's.
+            const remote = sectionOrigin(link.path);
+            const current = page === link.page || (link.page === "changelog" && page === "changelog-detail");
+            return (
+              <a
+                key={link.path}
+                className={current ? "active" : ""}
+                aria-current={current ? "page" : undefined}
+                href={remote ? `${remote}/` : siteHref(link.path)}
+                onClick={(event) => {
+                  event.preventDefault();
+                  setMenuOpen(false);
+                  if (remote) window.location.assign(`${remote}/`);
+                  else navigate(link.path);
+                }}
+              >
+                {t(link.key)}
+              </a>
+            );
+          })}
         </nav>
       )}
       <div className="header-actions" ref={menuRef}>
