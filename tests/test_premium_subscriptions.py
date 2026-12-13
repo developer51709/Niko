@@ -78,7 +78,9 @@ class SqlitePool:
                 paid_at        TEXT,
                 expires_at     INTEGER,
                 list_cents     INTEGER,
-                promo          TEXT
+                promo          TEXT,
+                grant_pending  INTEGER,
+                granted_at     TEXT
             );
             CREATE TABLE premium_users (user_id INTEGER PRIMARY KEY);
             """

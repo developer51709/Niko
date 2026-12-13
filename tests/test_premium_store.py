@@ -67,7 +67,9 @@ SQLITE_SCHEMA = (
         paid_at      TEXT,
         expires_at   INTEGER,
         list_cents   INTEGER,
-        promo        TEXT
+        promo        TEXT,
+        grant_pending INTEGER,
+        granted_at   TEXT
     )
     """,
     "CREATE TABLE premium_users (user_id INTEGER PRIMARY KEY)",
@@ -141,6 +143,25 @@ def test_a_checkout_pays_exactly_once():
     assert paid["status"] == "Paid" and paid["paid_at"]
     assert again["status"] == "Paid"
     assert asyncio.run(premium.get_payment(pool, order_id="order-1"))["status"] == "Paid"
+
+
+def test_a_crashed_grant_can_be_retried_without_paying_twice():
+    pool = FakePool()
+    asyncio.run(premium.record_payment(
+        pool, order_id="order-1", track_id="track-1", guild_id=5, payer_id=9,
+    ))
+
+    paid, newly = asyncio.run(premium.confirm_payment(pool, "track-1"))
+    assert newly is True and paid["grant_pending"] is True
+
+    # The grant crashed before it finished, so the flag is still set. The
+    # provider's retry is not a new payment, but it must still grant.
+    again, second_newly = asyncio.run(premium.confirm_payment(pool, "track-1"))
+    assert (second_newly, again["grant_pending"]) == (False, True)
+
+    asyncio.run(premium.mark_grant_done(pool, "track-1"))
+    done = asyncio.run(premium.get_payment(pool, track_id="track-1"))
+    assert done["grant_pending"] is False and done["granted_at"]
 
 
 def test_billing_totals_only_count_paid_payments():

@@ -701,14 +701,19 @@ async def _create_tables(bot):
             resolved_at    TEXT,
             created_at     TEXT NOT NULL DEFAULT (datetime('now')),
             paid_at        TEXT,
-            expires_at     INTEGER
+            expires_at     INTEGER,
+            grant_pending  INTEGER,
+            granted_at     TEXT
         )
     """)
     # A discounted checkout records what the term would have cost, so campaign
-    # performance stays separable from a mispriced payment.
+    # performance stays separable from a mispriced payment. ``grant_pending``
+    # stays set between marking a payment paid and granting its months.
     for column, definition in (
         ("list_cents", "INTEGER"),
         ("promo", "TEXT"),
+        ("grant_pending", "INTEGER"),
+        ("granted_at", "TEXT"),
     ):
         try:
             await bot.cxn.execute(
