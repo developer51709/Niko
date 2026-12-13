@@ -21,6 +21,8 @@ def _matches(document: dict, filter_doc: dict | None) -> bool:
             for operator, operand in expected.items():
                 if operator == "$in" and actual not in operand:
                     return False
+                if operator == "$nin" and actual in operand:
+                    return False
                 if operator == "$ne" and actual == operand:
                     return False
                 if operator == "$gt" and not (actual is not None and actual > operand):

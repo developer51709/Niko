@@ -63,6 +63,12 @@ KIND_GIFT = "gift"
 KIND_STAFF = "staff"
 
 PAID_STATUSES = {"paid", "confirmed"}
+
+#: The same settled states as the store writes them. A database filter cannot
+#: lowercase a stored string the way Python does, so both spellings are listed.
+PAID_STATUS_VALUES = tuple(
+    sorted({state for status in PAID_STATUSES for state in (status, status.title())})
+)
 OPEN_STATUSES = {"waiting", "paying", "confirming"}
 
 
@@ -478,9 +484,16 @@ async def get_payment(pool, *, order_id: str | None = None, track_id: str | None
 
 
 async def update_payment_status(pool, track_id: str, status: str) -> None:
+    """Record a provider status without ever undoing a paid checkout.
+
+    OxaPay retries its callbacks out of order, so a late ``waiting`` must not
+    put a paid order back to unpaid: the next ``paid`` retry would then see an
+    unpaid row and grant the months a second time.
+    """
     pool = _require_pool(pool)
     await pool.documents("premium_payments").update(
-        {"track_id": str(track_id)}, {"$set": {"status": status}}
+        {"track_id": str(track_id), "status": {"$nin": list(PAID_STATUS_VALUES)}},
+        {"$set": {"status": status}},
     )
 
 
