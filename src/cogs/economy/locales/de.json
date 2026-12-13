@@ -227,7 +227,7 @@
     "note_cf_win": "gewonnen {call}",
     "note_cf_loss": "verloren — {result}",
     "dice_bad_target_title": "{cross} Ungültiges Ziel",
-    "dice_bad_target_body": "Das Ziel muss zwischen **1** und **99** liegen.",
+    "dice_bad_target_body": "Das Ziel muss zwischen **2** und **99** liegen.",
     "dice_win_title": "🎲 Starker Wurf!",
     "dice_win_sub": "Gewürfelt **{roll}** — nötig war **{target}+** (×{mult})",
     "dice_loss_title": "🎲 Daneben!",

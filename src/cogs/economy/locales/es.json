@@ -227,7 +227,7 @@
     "note_cf_win": "ganó {call}",
     "note_cf_loss": "perdió — salió {result}",
     "dice_bad_target_title": "{cross} Objetivo no válido",
-    "dice_bad_target_body": "El objetivo debe estar entre **1** y **99**.",
+    "dice_bad_target_body": "El objetivo debe estar entre **2** y **99**.",
     "dice_win_title": "🎲 ¡Gran tirada!",
     "dice_win_sub": "Sacaste **{roll}** — necesitabas **{target}+** (×{mult})",
     "dice_loss_title": "🎲 ¡Fallo!",

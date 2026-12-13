@@ -227,7 +227,7 @@
     "note_cf_win": "gagné {call}",
     "note_cf_loss": "perdu — tombé sur {result}",
     "dice_bad_target_title": "{cross} Cible invalide",
-    "dice_bad_target_body": "La cible doit être entre **1** et **99**.",
+    "dice_bad_target_body": "La cible doit être entre **2** et **99**.",
     "dice_win_title": "🎲 Beau lancer !",
     "dice_win_sub": "Tu as fait **{roll}** — il fallait **{target}+** (×{mult})",
     "dice_loss_title": "🎲 Perdu !",
