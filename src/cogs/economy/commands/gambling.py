@@ -1,6 +1,7 @@
 """
 Economy — gambling commands (crime, rob).
 """
+import math
 import random
 
 import discord
@@ -286,11 +287,12 @@ class GamblingMixin:
 
         effects = data.setdefault("effects", {})
         has_booster = effects.pop("coin_booster", 0)
-        # Booster gives 60/40 odds instead of 50/50
-        success = random.random() < (0.60 if has_booster else 0.50)
-        result = "heads" if random.random() < 0.5 else "tails"
+        # One roll picks the side. The booster only loads the coin (60/40); a
+        # second roll would halve the win chance without changing the payout.
+        heads_chance = 0.60 if has_booster else 0.50
+        result = "heads" if random.random() < heads_chance else "tails"
         result_name = T(lang, "cf_heads" if result == "heads" else "cf_tails")
-        won = success and result == call
+        won = result == call
 
         if won:
             profit = amount
@@ -336,16 +338,20 @@ class GamblingMixin:
                 ctx, T(lang, "no_cash_title"),
                 T(lang, "no_cash_body", amount=f"{amount:,}", balance=f"{data['balance']:,}"))
 
-        if not 1 <= target <= 99:
+        # A target of 1 wins on every roll, so it is not a bet; the payout
+        # would be capped at 50x and print coins.
+        if not 2 <= target <= 99:
             return await self._send_err(
                 ctx, T(lang, "dice_bad_target_title"), T(lang, "dice_bad_target_body"))
 
         roll = random.randint(1, 100)
         won = roll >= target
 
-        # Payout scales inversely with target difficulty
-        multiplier = round(100 / max(target, 1), 2)
-        multiplier = max(1.01, min(multiplier, 50.0))  # cap payout at 50x
+        # A roll wins on ``target`` to 100, so the chance is (101 - target) / 100
+        # and the fair payout is its inverse. Rounded down: rounding up would
+        # pay more than fair and make every target a slow coin printer.
+        chance = (101 - target) / 100
+        multiplier = math.floor(min(1 / chance, 50.0) * 100) / 100
 
         effects = data.setdefault("effects", {})
         if won:

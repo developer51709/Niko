@@ -67,7 +67,9 @@ SQLITE_SCHEMA = (
         paid_at      TEXT,
         expires_at   INTEGER,
         list_cents   INTEGER,
-        promo        TEXT
+        promo        TEXT,
+        grant_pending INTEGER,
+        granted_at   TEXT
     )
     """,
     "CREATE TABLE premium_users (user_id INTEGER PRIMARY KEY)",
@@ -141,6 +143,76 @@ def test_a_checkout_pays_exactly_once():
     assert paid["status"] == "Paid" and paid["paid_at"]
     assert again["status"] == "Paid"
     assert asyncio.run(premium.get_payment(pool, order_id="order-1"))["status"] == "Paid"
+
+
+def test_a_crashed_grant_can_be_retried_without_paying_twice():
+    pool = FakePool()
+    asyncio.run(premium.record_payment(
+        pool, order_id="order-1", track_id="track-1", guild_id=5, payer_id=9,
+    ))
+
+    paid, newly = asyncio.run(premium.confirm_payment(pool, "track-1"))
+    assert newly is True and paid["grant_pending"] is True
+
+    # The grant crashed before it finished, so the flag is still set. The
+    # provider's retry is not a new payment, but it must still grant.
+    again, second_newly = asyncio.run(premium.confirm_payment(pool, "track-1"))
+    assert (second_newly, again["grant_pending"]) == (False, True)
+
+    asyncio.run(premium.mark_grant_done(pool, "track-1"))
+    done = asyncio.run(premium.get_payment(pool, track_id="track-1"))
+    assert done["grant_pending"] is False and done["granted_at"]
+
+
+def test_a_late_callback_cannot_undo_a_paid_checkout():
+    pool = FakePool()
+    asyncio.run(premium.record_payment(
+        pool, order_id="order-1", track_id="track-1", guild_id=5, payer_id=9,
+    ))
+    asyncio.run(premium.confirm_payment(pool, "track-1"))
+
+    # OxaPay can retry an older ``waiting`` callback after the paid one. That
+    # must not put the order back to unpaid, or the next retry grants again.
+    asyncio.run(premium.update_payment_status(pool, "track-1", "Waiting"))
+
+    row = asyncio.run(premium.get_payment(pool, track_id="track-1"))
+    assert row["status"] == "Paid" and row["paid_at"]
+
+
+class YieldingPool(FakePool):
+    """FakePool whose payment write suspends once, so a race can interleave."""
+
+    def documents(self, name):
+        store = super().documents(name)
+        if name != "premium_payments":
+            return store
+        update = store.update
+
+        async def slow_update(*args, **kwargs):
+            await asyncio.sleep(0.01)
+            return await update(*args, **kwargs)
+
+        store.update = slow_update
+        return store
+
+
+def test_two_paid_callbacks_together_grant_once():
+    pool = YieldingPool()
+    asyncio.run(premium.record_payment(
+        pool, order_id="order-1", track_id="track-1", guild_id=5, payer_id=9,
+    ))
+
+    async def both():
+        # Both callbacks read Waiting before either write lands. Without the
+        # per-track lock the second one reports a fresh payment too.
+        return await asyncio.gather(
+            premium.confirm_payment(pool, "track-1"),
+            premium.confirm_payment(pool, "track-1"),
+        )
+
+    results = asyncio.run(both())
+
+    assert [newly for _, newly in results].count(True) == 1
 
 
 def test_billing_totals_only_count_paid_payments():

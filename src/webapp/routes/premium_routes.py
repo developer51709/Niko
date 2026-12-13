@@ -527,19 +527,30 @@ async def _confirm_payment(track_id: str):
 
     bot = _billing_bot()
     payment, newly_paid = await billing.confirm_payment(bot.cxn, track_id)
-    if payment is None or not newly_paid:
+    if payment is None:
         return payment, False
-    guild_id = int(payment["guild_id"])
-    guild = bot.get_guild(guild_id)
-    subscription = await billing.activate_subscription(
-        bot.cxn,
-        guild_id=guild_id,
-        months=int(payment.get("months") or 1),
-        source=payment.get("kind") or billing.KIND_PURCHASE,
-        payer_id=int(payment["payer_id"]),
-        gifted_by=int(payment["payer_id"]) if payment.get("kind") == billing.KIND_GIFT else None,
-        owner_id=int(getattr(guild, "owner_id", 0) or 0) or None,
-    )
+    if not newly_paid and not payment.get("grant_pending"):
+        return payment, False
+    # The months are granted under the same per-track lock that marks the row
+    # paid. A crash or a database error between the two leaves
+    # ``grant_pending`` set, and the provider's next retry grants them instead
+    # of returning an unpaid nothing.
+    async with billing.confirm_lock(track_id):
+        payment = await billing.get_payment(bot.cxn, track_id=track_id) or payment
+        if not payment.get("grant_pending"):
+            return payment, False
+        guild_id = int(payment["guild_id"])
+        guild = bot.get_guild(guild_id)
+        subscription = await billing.activate_subscription(
+            bot.cxn,
+            guild_id=guild_id,
+            months=int(payment.get("months") or 1),
+            source=payment.get("kind") or billing.KIND_PURCHASE,
+            payer_id=int(payment["payer_id"]),
+            gifted_by=int(payment["payer_id"]) if payment.get("kind") == billing.KIND_GIFT else None,
+            owner_id=int(getattr(guild, "owner_id", 0) or 0) or None,
+        )
+        await billing.mark_grant_done(bot.cxn, track_id)
     await notify_purchase(
         bot,
         guild_id=guild_id,

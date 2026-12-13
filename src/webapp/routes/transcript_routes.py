@@ -5,7 +5,6 @@ import json
 from flask import Response
 
 from .. import server as _server
-from ..developer import portal
 from .discord_text_routes import resolve_discord_text_mentions, resolve_discord_user_profiles
 
 globals().update({
@@ -31,6 +30,24 @@ def _guild_identity(guild_id):
     }
 
 
+def _transcript_access_error(row):
+    """Refuse a transcript to anyone who was not part of the conversation.
+
+    The id is short and a guild member can work it out, so the id is not the
+    key. Niko staff may read any transcript, the opener may read their own, and
+    a manager of that server may read its tickets.
+    """
+    if _current_staff_role():
+        return None
+    user_id = str((session.get("user") or {}).get("id") or "")
+    if str(row.get("opener_id") or "") == user_id:
+        return None
+    guild_id = str(row.get("guild_id") or "")
+    if guild_id and guild_id in managed_guild_ids():
+        return None
+    return jsonify({"error": "You do not have access to this transcript."}), 403
+
+
 def _resolve_transcript_mentions(guild_id, messages):
     """Resolve all transcript mentions through the shared bounded resolver."""
     if not isinstance(messages, list):
@@ -42,7 +59,7 @@ def _resolve_transcript_mentions(guild_id, messages):
 
 
 @app.route("/api/transcript/<transcript_id>")
-@portal.first_party_only
+@require_auth
 def api_get_transcript(transcript_id):
     """Fetch a transcript by its short ID."""
     if _discord_bot is None or not getattr(_discord_bot, "cxn", None):
@@ -55,6 +72,9 @@ def api_get_transcript(transcript_id):
         return jsonify({"error": str(e)}), 500
     if row is None:
         return jsonify({"error": "Transcript not found."}), 404
+    denied = _transcript_access_error(row)
+    if denied:
+        return denied
     result = dict(row)
     messages = result.get("messages")
     if isinstance(messages, str):
@@ -78,7 +98,7 @@ def api_get_transcript(transcript_id):
     return jsonify(result)
 
 @app.route("/api/transcript/<transcript_id>/download")
-@portal.first_party_only
+@require_auth
 def api_download_transcript(transcript_id):
     """Download a transcript in the specified format."""
     fmt = request.args.get("format", "txt").lower()
@@ -95,6 +115,9 @@ def api_download_transcript(transcript_id):
         return jsonify({"error": str(e)}), 500
     if row is None:
         return jsonify({"error": "Transcript not found."}), 404
+    denied = _transcript_access_error(row)
+    if denied:
+        return denied
 
     result = dict(row)
     messages = result.get("messages", [])

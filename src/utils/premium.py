@@ -13,6 +13,7 @@ on both the SQLite and MongoDB backends.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from datetime import datetime, timedelta, timezone
@@ -62,6 +63,12 @@ KIND_GIFT = "gift"
 KIND_STAFF = "staff"
 
 PAID_STATUSES = {"paid", "confirmed"}
+
+#: The same settled states as the store writes them. A database filter cannot
+#: lowercase a stored string the way Python does, so both spellings are listed.
+PAID_STATUS_VALUES = tuple(
+    sorted({state for status in PAID_STATUSES for state in (status, status.title())})
+)
 OPEN_STATUSES = {"waiting", "paying", "confirming"}
 
 
@@ -477,30 +484,67 @@ async def get_payment(pool, *, order_id: str | None = None, track_id: str | None
 
 
 async def update_payment_status(pool, track_id: str, status: str) -> None:
+    """Record a provider status without ever undoing a paid checkout.
+
+    OxaPay retries its callbacks out of order, so a late ``waiting`` must not
+    put a paid order back to unpaid: the next ``paid`` retry would then see an
+    unpaid row and grant the months a second time.
+    """
     pool = _require_pool(pool)
     await pool.documents("premium_payments").update(
-        {"track_id": str(track_id)}, {"$set": {"status": status}}
+        {"track_id": str(track_id), "status": {"$nin": list(PAID_STATUS_VALUES)}},
+        {"$set": {"status": status}},
     )
+
+
+#: In-flight confirmations keyed by track ID. The webhook retries and the poll
+#: loop run on the same event loop, so a per-track lock makes a double grant
+#: impossible without a compare-and-swap the storage backends lack.
+_confirm_locks: dict[str, asyncio.Lock] = {}
+
+
+def confirm_lock(track_id: str) -> asyncio.Lock:
+    """The lock that serializes confirmation and granting of one checkout."""
+    lock = _confirm_locks.get(str(track_id))
+    if lock is None:
+        if len(_confirm_locks) > 1024:
+            for key, entry in list(_confirm_locks.items()):
+                if not entry.locked():
+                    _confirm_locks.pop(key, None)
+        lock = _confirm_locks[str(track_id)] = asyncio.Lock()
+    return lock
 
 
 async def confirm_payment(pool, track_id: str) -> tuple[dict | None, bool]:
     """Mark a premium payment paid exactly once.
 
-    ``newly_paid`` gates the subscription grant and the notification DMs, so a
-    provider that retries its callback cannot extend a term twice.
+    ``newly_paid`` gates the notification DMs and the first grant attempt. The
+    row also carries ``grant_pending``: it is written together with ``Paid``
+    and cleared only after the months are granted, so a callback that arrives
+    after a crashed grant grants them instead of hitting the early return.
     """
     pool = _require_pool(pool)
-    payment = await get_payment(pool, track_id=track_id)
-    if payment is None:
-        return None, False
-    if str(payment.get("status", "")).lower() in PAID_STATUSES:
-        return payment, False
+    async with confirm_lock(track_id):
+        payment = await get_payment(pool, track_id=track_id)
+        if payment is None:
+            return None, False
+        if str(payment.get("status", "")).lower() in PAID_STATUSES:
+            return payment, False
+        await pool.documents("premium_payments").update(
+            {"track_id": str(track_id)},
+            {"$set": {"status": "Paid", "paid_at": now_iso(), "grant_pending": True}},
+        )
+        refreshed = await get_payment(pool, track_id=track_id) or payment
+        return refreshed, True
+
+
+async def mark_grant_done(pool, track_id: str) -> None:
+    """Record that the paid months reached the subscription."""
+    pool = _require_pool(pool)
     await pool.documents("premium_payments").update(
         {"track_id": str(track_id)},
-        {"$set": {"status": "Paid", "paid_at": now_iso()}},
+        {"$set": {"grant_pending": False, "granted_at": now_iso()}},
     )
-    refreshed = await get_payment(pool, track_id=track_id) or payment
-    return refreshed, True
 
 
 async def recent_payments(pool, limit: int = 50) -> list[dict]:
