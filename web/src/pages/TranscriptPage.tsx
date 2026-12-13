@@ -710,6 +710,12 @@ export function TranscriptPage({ transcriptId }: { transcriptId: string }) {
     setError("");
     fetch(`/api/transcript/${transcriptId}`)
       .then((res) => {
+        // The transcript needs a signed-in viewer. Send one to sign in and
+        // back here, rather than showing a signed-out opener "not found".
+        if (res.status === 401) {
+          window.location.href = `/auth/login?next=${encodeURIComponent(window.location.pathname)}`;
+          throw new Error(t("loading"));
+        }
         if (!res.ok) throw new Error(t("notFound"));
         return res.json();
       })

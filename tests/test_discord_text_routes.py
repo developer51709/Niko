@@ -166,11 +166,31 @@ def test_transcript_endpoint_resolves_message_author_profiles(monkeypatch):
 
     monkeypatch.setattr(transcript_routes, "resolve_discord_user_profiles", fake_profiles)
 
-    response = site_client().get("/api/transcript/test")
+    # A transcript needs a signed-in viewer: its opener, a manager of that
+    # guild, or Niko staff. The old site-only header check was spoofable.
+    from flask import session as flask_session
+    from webapp import auth as webapp_auth
+
+    monkeypatch.setattr(
+        webapp_auth, "ensure_access_token", lambda force=False: bool(flask_session.get("user"))
+    )
+    monkeypatch.setattr(webapp_auth, "_current_user_blacklist_entry", lambda: None)
+    monkeypatch.setattr(transcript_routes, "managed_guild_ids", lambda: set())
+
+    client = site_client()
+    with client.session_transaction() as signed_in:
+        signed_in["user"] = {"id": "101"}
+    response = client.get("/api/transcript/test")
 
     assert response.status_code == 200
     assert calls == {"guild_id": 1, "text": "", "author_ids": [101, 101]}
     assert response.get_json()["author_profiles"]["101"]["display_name"] == "Soren"
+
+    stranger = site_client()
+    with stranger.session_transaction() as other:
+        other["user"] = {"id": "999"}
+    assert stranger.get("/api/transcript/test").status_code == 403
+    assert app.test_client().get("/api/transcript/test").status_code == 401
 
 
 def test_discord_text_endpoint_rejects_invalid_or_oversized_requests():
