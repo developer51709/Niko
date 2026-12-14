@@ -3416,8 +3416,8 @@ The **Customization** section lets a server administrator tailor how Niko appear
 - **Display name:** Set a server-specific name up to 32 characters.
 - **Bio:** Add a short profile description up to 190 characters.
 - **Avatar and banner:** Upload an image (PNG, JPG, GIF, or WebP, up to 8 MB) or use an HTTPS image URL. Uploaded images are applied to Niko's Discord server profile; the URL must resolve to an image. Discord hosts applied profile images.
-- **Name font:** Choose Sakura, Jellybean, Modern, Medieval, 8Bit, Vampyre, gg sans (default), or Tempo.
-- **Name color style:** Choose Solid, Gradient, Neon, Toon, Pop, or Glow. Gradient uses two colors; other styles use one, except Glow can use one or two.
+- **Name font:** Choose Sakura, Jellybean, Modern, Medieval, 8Bit, Vampyre, gg sans (default), Tempo, Monkey Bars, Mainframe, Headbang, or Journal.
+- **Name color style:** Choose Solid, Gradient, Neon, Toon, Pop, Glow, Prism, or Gummy. Gradient uses two colors; other styles use one, except Glow, Prism, and Gummy, which can use one or two.
 
 A server that has not set its own avatar or banner previews Niko's global profile picture and banner and says that it is inheriting them. Saving without uploading or pasting an image keeps the server on Niko's global images, so a server never has to copy them to look right.
 

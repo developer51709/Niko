@@ -1037,13 +1037,13 @@ def api_save_profile(guild_id):
             font_id = int(font_id)
         except (TypeError, ValueError):
             return jsonify({"error": "Choose a valid display-name font."}), 400
-        if font_id not in {3, 4, 6, 7, 8, 10, 11, 12}:
+        if font_id not in {3, 4, 6, 7, 8, 10, 11, 12, 13, 14, 15, 16}:
             return jsonify({"error": "Choose a valid display-name font."}), 400
     try:
         effect_id = int(effect_id or 2)
     except (TypeError, ValueError):
         return jsonify({"error": "Choose a valid display-name effect."}), 400
-    if effect_id not in {1, 2, 3, 4, 5, 6}:
+    if effect_id not in {1, 2, 3, 4, 5, 6, 7, 8}:
         return jsonify({"error": "Choose a valid display-name effect."}), 400
     if not isinstance(colors, list) or len(colors) > 2:
         return jsonify({"error": "Choose one or two display-name colors."}), 400
@@ -1054,7 +1054,8 @@ def api_save_profile(guild_id):
     if any(color < 0 or color > 16777215 for color in colors):
         return jsonify({"error": "Display-name colors must be valid color values."}), 400
     if colors:
-        color_limits = {1: (1, 1), 2: (2, 2), 3: (1, 1), 4: (1, 1), 5: (1, 1), 6: (1, 2)}
+        # Prism and Gummy blend a palette, so they take a second colour.
+        color_limits = {1: (1, 1), 2: (2, 2), 3: (1, 1), 4: (1, 1), 5: (1, 1), 6: (1, 2), 7: (1, 2), 8: (1, 2)}
         minimum, maximum = color_limits[effect_id]
         if not minimum <= len(colors) <= maximum:
             return jsonify({"error": "The selected name effect requires a different number of colors."}), 400

@@ -1,4 +1,4 @@
-import { type CSSProperties, type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getGuildTickets, saveConfig, saveProfile, updateGuildTicketStatus } from "../../api";
 import { Icon } from "../Icon";
@@ -19,6 +19,7 @@ import type { GlobalProfile, GuildConfig, GuildResources, GuildProfile, GuildTic
 import { DashHeading } from "./DashboardViews";
 import { navigate, siteHref } from "../../router";
 import { useStrings } from "../../i18n";
+import { discordNameStyle } from "../../utils/discordNameStyle";
 
 // Only the in-flight flag belongs in state now: every result is announced with a
 // toast (see ../../utils/toast) instead of an inline line in the card footer.
@@ -34,8 +35,11 @@ const OPERATOR_ACTIONS = selectOptions([["notify", "moderation.action.notify"], 
 const APP_ABUSE_ACTIONS = selectOptions([["kick", "moderation.action.kick"], ["ban", "moderation.action.ban"], ["warn", "moderation.action.warn"], ["log", "moderation.action.log"]]);
 const CAPTCHA_METHODS = selectOptions([["click", "onboarding.method.click"], ["image", "onboarding.method.image"], ["web", "onboarding.method.web"]]);
 // Display-name styles for the profile editor, keyed by Discord's own ids.
-const NAME_FONTS = selectOptions([["3", "profile.font.sakura"], ["4", "profile.font.jellybean"], ["6", "profile.font.modern"], ["7", "profile.font.medieval"], ["8", "profile.font.bit"], ["10", "profile.font.vampyre"], ["11", "profile.font.ggSans"], ["12", "profile.font.tempo"]]);
-const NAME_EFFECTS = selectOptions([["1", "profile.effect.solid"], ["2", "profile.effect.gradient"], ["3", "profile.effect.neon"], ["4", "profile.effect.toon"], ["5", "profile.effect.pop"], ["6", "profile.effect.glow"]]);
+const NAME_FONTS = selectOptions([["3", "profile.font.sakura"], ["4", "profile.font.jellybean"], ["6", "profile.font.modern"], ["7", "profile.font.medieval"], ["8", "profile.font.bit"], ["10", "profile.font.vampyre"], ["11", "profile.font.ggSans"], ["12", "profile.font.tempo"], ["13", "profile.font.monkeyBars"], ["14", "profile.font.mainframe"], ["15", "profile.font.headbang"], ["16", "profile.font.journal"]]);
+const NAME_EFFECTS = selectOptions([["1", "profile.effect.solid"], ["2", "profile.effect.gradient"], ["3", "profile.effect.neon"], ["4", "profile.effect.toon"], ["5", "profile.effect.pop"], ["6", "profile.effect.glow"], ["7", "profile.effect.prism"], ["8", "profile.effect.gummy"]]);
+// How many colour fields each effect offers: two for the styles that blend a
+// palette, one for the rest. The server enforces the same limits.
+const NAME_COLOR_SLOTS: Record<number, number> = { 2: 2, 6: 2, 7: 2, 8: 2 };
 const PERSONALITY_KEYWORDS: Record<string, string> = {
   cafe: "coffee cosy cozy soft warm barista",
   normal: "default assistant clear direct professional",
@@ -536,11 +540,9 @@ export function CustomizationSettings({ guildId, config, csrfToken }: { guildId:
       name_effect_id: values.name_effect_id,
       ...(values.avatar_upload_data ? { avatar_upload_data: values.avatar_upload_data } : {}),
       ...(values.banner_upload_data ? { banner_upload_data: values.banner_upload_data } : {}),
-      name_colors: values.name_effect_id === 2
+      name_colors: NAME_COLOR_SLOTS[values.name_effect_id] === 2
         ? [values.name_colors[0] ?? 5793266, values.name_colors[1] ?? 5763719]
-        : values.name_effect_id === 6
-          ? values.name_colors.slice(0, 2)
-          : values.name_colors.slice(0, 1),
+        : values.name_colors.slice(0, 1),
     }, csrfToken).then((result) => {
       const p = result.profile || {};
       setValues({
@@ -580,25 +582,17 @@ export function CustomizationSettings({ guildId, config, csrfToken }: { guildId:
     reader.readAsDataURL(file);
   };
   const colors = nameSettings.colors || [];
-  const colorHex = (value: number) => `#${Math.max(0, Math.min(0xffffff, value)).toString(16).padStart(6, "0")}`;
   const colorOptions = [{ label: "profile.color.white", value: 16777215 }, { label: "profile.color.black", value: 0 }, { label: "profile.color.blurple", value: 5793266 }, { label: "profile.color.green", value: 5763719 }, { label: "profile.color.red", value: 15548997 }, { label: "profile.color.yellow", value: 16705372 }, { label: "profile.color.pink", value: 16711935 }, { label: "profile.color.purple", value: 8388736 }, { label: "profile.color.blue", value: 5865 }, { label: "profile.color.gold", value: 16766720 }, { label: "profile.color.cyan", value: 65535 }];
-  const nameStyle: CSSProperties = {};
-  if (values.name_colors?.length && values.name_effect_id === 2) {
-    nameStyle.backgroundImage = `linear-gradient(90deg, ${values.name_colors.map(colorHex).join(", ")})`;
-    nameStyle.color = "transparent";
-    nameStyle.backgroundClip = "text";
-  } else if (values.name_colors?.length) {
-    nameStyle.color = colorHex(values.name_colors[0]);
-  }
   const previewNameSettings = { ...nameSettings, colors };
-  const namePreviewStyle: CSSProperties = {};
-  if (previewNameSettings.colors.length && previewNameSettings.effect === 2) {
-    namePreviewStyle.backgroundImage = `linear-gradient(90deg, ${previewNameSettings.colors.map(colorHex).join(", ")})`;
-    namePreviewStyle.color = "transparent";
-    namePreviewStyle.backgroundClip = "text";
-  } else if (previewNameSettings.colors.length) {
-    namePreviewStyle.color = colorHex(previewNameSettings.colors[0]);
-  }
+  // The preview and the saved name share one set of rules, so what the preview
+  // draws is what Discord will show. While the name editor is open it draws the
+  // settings in that editor, before they are applied.
+  const previewNameStyle = discordNameStyle(editor === "name" ? {
+    name_font_id: previewNameSettings.font,
+    name_effect_id: previewNameSettings.effect,
+    name_colors: previewNameSettings.colors,
+  } : values);
+  const displayName = values.display_name || "Niko";
   // Empty strings rather than nullable URLs: they feed an <img src> and a
   // background-image, which do not accept null.
   const inheritedAvatar = globalProfile.avatar_url || "";
@@ -619,7 +613,7 @@ export function CustomizationSettings({ guildId, config, csrfToken }: { guildId:
           <button type="button" className="profile-preview-avatar" onClick={() => chooseImage("avatar")} aria-label={t("profile.changeAvatar")}>{values.avatar_upload_data || values.avatar_url || inheritedAvatar ? <img src={values.avatar_upload_data || values.avatar_url || inheritedAvatar} alt="" /> : <span>N</span>}<i><Icon name="paint" size={13} /></i></button>
           <div className="profile-preview-body">
             <div className="profile-preview-identity">
-              <button type="button" className={`profile-preview-name profile-preview-name-font-${editor === "name" ? previewNameSettings.font : values.name_font_id}`} style={editor === "name" ? namePreviewStyle : nameStyle} onClick={() => { setNameSettings({ font: values.name_font_id, effect: values.name_effect_id, colors: values.name_colors }); setEditor("name"); }} aria-label={t("profile.editNameAria")}>{values.display_name || "Niko"}</button>
+              <button type="button" className={`profile-preview-name ${previewNameStyle.className}`} style={previewNameStyle.style} data-username-with-effects={displayName} onClick={() => { setNameSettings({ font: values.name_font_id, effect: values.name_effect_id, colors: values.name_colors }); setEditor("name"); }} aria-label={t("profile.editNameAria")}>{previewNameStyle.letterColors ? <span className="discord-name-gummy">{Array.from(displayName).map((character, index) => <span key={index} className="discord-name-gummy-letter" style={{ color: previewNameStyle.letterColors![index % previewNameStyle.letterColors!.length], animationDelay: `${index * 50}ms` }}>{character}</span>)}</span> : displayName}</button>
               <DiscordAppBadge verified={botVerified} />
             </div>
             {botUsername && <span className="profile-preview-handle">{botUsername}</span>}
@@ -650,6 +644,6 @@ export function CustomizationSettings({ guildId, config, csrfToken }: { guildId:
       <SaveFooter state={state} />
     </form>
     {imageChoice && createPortal(<div className="profile-editor-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setImageChoice(null); }}><section className="profile-editor-dialog profile-image-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-image-title"><header><div><span className="panel-kicker">{t("profile.imageKicker")}</span><h2 id="profile-image-title">{t(imageChoice === "avatar" ? "profile.changeAvatar" : "profile.changeBanner")}</h2></div><button type="button" className="profile-editor-close" onClick={() => setImageChoice(null)} aria-label={t("profile.closeImageOptions")}><X size={17} /></button></header><div className="profile-image-choice-tabs"><button type="button" className={imageSource === "file" ? "active" : ""} onClick={() => setImageSource("file")}>{t("profile.uploadToDiscord")}</button><button type="button" className={imageSource === "url" ? "active" : ""} onClick={() => setImageSource("url")}>{t("profile.useImageUrl")}</button></div>{imageSource === "file" ? <div className="profile-image-upload"><input ref={imageChoice === "avatar" ? avatarFileRef : bannerFileRef} type="file" accept="image/*" onChange={(event) => readImageFile(imageChoice, event.target.files?.[0])} /><p>{t("profile.uploadText")}</p><button type="button" className="button button-primary" onClick={() => (imageChoice === "avatar" ? avatarFileRef.current : bannerFileRef.current)?.click()}>{t("profile.chooseImage")}</button></div> : <Field label={t("profile.imageUrlLabel")} hint={t("profile.imageUrlHint")}><input autoFocus type="url" value={imageChoice === "avatar" ? values.avatar_url : values.banner_url} onChange={(event) => imageChoice === "avatar" ? updateValues({ avatar_url: event.target.value, avatar_upload_data: "" }) : updateValues({ banner_url: event.target.value, banner_upload_data: "" })} placeholder="https://cdn.example.com/image.png" /></Field>}<footer><button type="button" className="button button-quiet" onClick={() => setImageChoice(null)}>{t("profile.cancel")}</button><button type="button" className="button button-primary" onClick={() => setImageChoice(null)}>{t("profile.done")}</button></footer></section></div>, document.body)}
-    {editor && createPortal(<div className="profile-editor-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditor(null); }}><section className="profile-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-editor-title"><header><div><span className="panel-kicker">{t("profile.editKicker")}</span><h2 id="profile-editor-title">{editor === "name" ? t("profile.nameAndStyle") : t("profile.editBio")}</h2></div><button type="button" className="profile-editor-close" onClick={() => setEditor(null)} aria-label={t("profile.closeEditor")}><X size={17} /></button></header>{editor === "bio" && <Field label={t("profile.aboutNiko")} hint={t("profile.bioCount", { count: values.bio.length })}><textarea autoFocus maxLength={190} rows={5} value={values.bio} onChange={(e) => updateValues({ bio: e.target.value })} placeholder={inheritedBio} /></Field>}{editor === "name" && <><Field label={t("profile.displayName")} hint={t("profile.nameCount", { count: values.display_name.length })}><input autoFocus maxLength={32} value={values.display_name} onChange={(e) => updateValues({ display_name: e.target.value })} placeholder="Niko" /></Field><Field label={t("profile.font")}><Select placeholder={null} options={localizeOptions(NAME_FONTS, t)} value={String(nameSettings.font)} onChange={(value) => setNameSettings({ ...nameSettings, font: Number(value) })} /></Field><Field label={t("profile.colorStyle")}><Select placeholder={null} options={localizeOptions(NAME_EFFECTS, t)} value={String(nameSettings.effect)} onChange={(value) => setNameSettings({ ...nameSettings, effect: Number(value) })} /></Field><div className="profile-color-fields">{[0, 1].slice(0, nameSettings.effect === 2 ? 2 : 1).map((index) => <Field key={index} label={t("profile.colorIndex", { count: index + 1 })}><Select placeholder={null} options={localizeOptions(colorOptions.map((option) => ({ value: String(option.value), label: option.label })), t)} value={String(colors[index] ?? (index ? 5763719 : 5793266))} onChange={(value) => { const next = [...colors]; next[index] = Number(value); setNameSettings({ ...nameSettings, colors: next }); }} /></Field>)}</div></>}<footer><button type="button" className="button button-quiet" onClick={() => setEditor(null)}>{t("profile.done")}</button><button type="button" className="button button-primary" onClick={() => { if (editor === "name") updateValues({ name_font_id: nameSettings.font, name_effect_id: nameSettings.effect, name_colors: nameSettings.colors }); setEditor(null); }}>{t("profile.applyToPreview")}</button></footer></section></div>, document.body)}
+    {editor && createPortal(<div className="profile-editor-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setEditor(null); }}><section className="profile-editor-dialog" role="dialog" aria-modal="true" aria-labelledby="profile-editor-title"><header><div><span className="panel-kicker">{t("profile.editKicker")}</span><h2 id="profile-editor-title">{editor === "name" ? t("profile.nameAndStyle") : t("profile.editBio")}</h2></div><button type="button" className="profile-editor-close" onClick={() => setEditor(null)} aria-label={t("profile.closeEditor")}><X size={17} /></button></header>{editor === "bio" && <Field label={t("profile.aboutNiko")} hint={t("profile.bioCount", { count: values.bio.length })}><textarea autoFocus maxLength={190} rows={5} value={values.bio} onChange={(e) => updateValues({ bio: e.target.value })} placeholder={inheritedBio} /></Field>}{editor === "name" && <><Field label={t("profile.displayName")} hint={t("profile.nameCount", { count: values.display_name.length })}><input autoFocus maxLength={32} value={values.display_name} onChange={(e) => updateValues({ display_name: e.target.value })} placeholder="Niko" /></Field><Field label={t("profile.font")}><Select placeholder={null} options={localizeOptions(NAME_FONTS, t)} value={String(nameSettings.font)} onChange={(value) => setNameSettings({ ...nameSettings, font: Number(value) })} /></Field><Field label={t("profile.colorStyle")}><Select placeholder={null} options={localizeOptions(NAME_EFFECTS, t)} value={String(nameSettings.effect)} onChange={(value) => setNameSettings({ ...nameSettings, effect: Number(value) })} /></Field><div className="profile-color-fields">{[0, 1].slice(0, NAME_COLOR_SLOTS[nameSettings.effect] ?? 1).map((index) => <Field key={index} label={t("profile.colorIndex", { count: index + 1 })}><Select placeholder={null} options={localizeOptions(colorOptions.map((option) => ({ value: String(option.value), label: option.label })), t)} value={String(colors[index] ?? (index ? 5763719 : 5793266))} onChange={(value) => { const next = [...colors]; next[index] = Number(value); setNameSettings({ ...nameSettings, colors: next }); }} /></Field>)}</div></>}<footer><button type="button" className="button button-quiet" onClick={() => setEditor(null)}>{t("profile.done")}</button><button type="button" className="button button-primary" onClick={() => { if (editor === "name") updateValues({ name_font_id: nameSettings.font, name_effect_id: nameSettings.effect, name_colors: nameSettings.colors }); setEditor(null); }}>{t("profile.applyToPreview")}</button></footer></section></div>, document.body)}
   </>;
 }

@@ -11,6 +11,7 @@ import "./styles/data-removal.css";
 import "./styles/broadcast-studio.css";
 import "./styles/staff-card.css";
 import "./styles/discord-name-fonts.css";
+import "./styles/discord-name-effects.css";
 import "./styles/devtools.css";
 import "./styles/team-applications.css";
 import "./styles/test-fonts.css";

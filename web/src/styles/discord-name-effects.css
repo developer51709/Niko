@@ -1,0 +1,168 @@
+/* Discord's display-name effects, taken from its own client stylesheet.
+   `discordNameStyle` sets the per-name `--dns-*` values; these rules only
+   read them. The toon and pop variants paint a second copy of the name over
+   the first through `attr(data-username-with-effects)`. */
+
+.discord-name-solid {
+  color: var(--dns-main);
+}
+
+.discord-name-gradient {
+  background: linear-gradient(to bottom right, var(--dns-stops));
+  background-clip: text;
+  -webkit-background-clip: text;
+  background-size: 100% auto;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.discord-name-neon {
+  --dns-neon-radius: calc(4px + .12em);
+  padding: var(--dns-neon-radius);
+  margin: calc(var(--dns-neon-radius) * -1);
+  position: relative;
+  z-index: 0;
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke-width: calc(1px + .04em);
+  -webkit-text-stroke-color: var(--dns-neon-stroke);
+  text-shadow: 0 0 var(--dns-neon-radius) var(--dns-main);
+}
+
+.discord-name-toon {
+  --dns-toon-width: calc(1.6px + .04em);
+  --dns-toon-margin: calc(var(--dns-toon-width) * -1);
+  padding-bottom: var(--dns-toon-width);
+  padding-inline: var(--dns-toon-width);
+  margin-inline-start: var(--dns-toon-margin);
+  margin-inline-end: var(--dns-toon-margin);
+  margin-bottom: var(--dns-toon-margin);
+  position: relative;
+  z-index: 0;
+  color: var(--dns-toon-stroke);
+  paint-order: stroke fill;
+  -webkit-text-stroke-width: var(--dns-toon-width);
+  -webkit-text-stroke-color: var(--dns-toon-stroke);
+}
+
+.discord-name-toon::before {
+  background: linear-gradient(180deg, #fff 0, var(--dns-light-2) 8%, var(--dns-light-1) 15%, var(--dns-main) 25%, var(--dns-light-2) 45%, var(--dns-main) 55%, #fff 75%, var(--dns-light-2) 83%, var(--dns-light-1) 90%, var(--dns-main) 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  background-size: 100% 400%;
+  content: attr(data-username-with-effects);
+  inset: 0;
+  padding-inline: var(--dns-toon-width);
+  padding-bottom: var(--dns-toon-margin);
+  position: absolute;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke-width: 0;
+  -webkit-text-stroke-color: transparent;
+}
+
+.discord-name-pop {
+  --dns-pop-width: calc(1.2px + .04em);
+  --dns-pop-offset: .08em;
+  display: inline-block;
+  vertical-align: top;
+  padding-bottom: calc(var(--dns-pop-width) + var(--dns-pop-offset));
+  padding-inline-start: var(--dns-pop-width);
+  margin-bottom: calc(var(--dns-pop-width) * -1 - var(--dns-pop-offset));
+  margin-inline-start: calc(var(--dns-pop-width) * -1);
+  position: relative;
+  z-index: 0;
+  color: #fff;
+  paint-order: stroke fill;
+  -webkit-text-stroke-width: var(--dns-pop-width);
+  -webkit-text-stroke-color: var(--dns-dark-2);
+}
+
+.discord-name-pop::before {
+  top: 0;
+  bottom: calc(var(--dns-pop-offset) * -1 - var(--dns-pop-width));
+  inset-inline-start: var(--dns-pop-width);
+  width: 100%;
+  margin-inline-start: calc(var(--dns-pop-width) * -1);
+  padding-inline-start: var(--dns-pop-width);
+  position: absolute;
+  z-index: -1;
+  content: attr(data-username-with-effects);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--dns-main);
+  background: linear-gradient(to bottom left, var(--dns-light-1) 0, var(--dns-light-1) 6%, var(--dns-main) 20%, var(--dns-main) 50%, var(--dns-light-1) 56%, var(--dns-main) 70%, var(--dns-main) 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  background-position: 100% 0;
+  background-size: 200% 200%;
+  transform: translate3d(0, var(--dns-pop-offset), 0);
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke-width: var(--dns-pop-width);
+  -webkit-text-stroke-color: transparent;
+}
+
+/* Glow takes one colour for the text and an optional second one for the halo. */
+.discord-name-glow {
+  color: var(--dns-main);
+  text-shadow: 0 0 .22em var(--dns-glow), 0 0 .55em var(--dns-glow), 0 0 1em var(--dns-glow);
+}
+
+.discord-name-prism {
+  background-image: linear-gradient(90deg, var(--dns-stops));
+  background-clip: text;
+  -webkit-background-clip: text;
+  background-repeat: repeat;
+  background-size: 200% 100%;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: discord-prism-scroll 8s linear infinite;
+}
+
+@keyframes discord-prism-scroll {
+  from { background-position-x: 0%; }
+  to { background-position-x: 100%; }
+}
+
+.discord-name-gummy {
+  font-kerning: none;
+  font-variant-ligatures: none;
+}
+
+.discord-name-gummy-letter {
+  display: inline-block;
+  white-space: pre;
+  animation: discord-gummy-squish 4s cubic-bezier(.44, .29, .48, 1);
+}
+
+@keyframes discord-gummy-squish {
+  0%, 35%, 100% { transform: scaleX(1) scaleY(1); }
+  7% { transform: scaleX(1.28) scaleY(.72); }
+  14% { transform: scaleX(.82) scaleY(1.18); }
+  21% { transform: scaleX(1.1) scaleY(.9); }
+  28% { transform: scaleX(.96) scaleY(1.04); }
+}
+
+/* The customization preview styles a bare child span as a chip. Gummy puts its
+   letters in a span of its own, which must keep the name's own type instead. */
+.profile-preview-name > .discord-name-gummy {
+  display: inline;
+  flex: 0 1 auto;
+  padding: 0;
+  gap: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discord-name-prism,
+  .discord-name-gummy-letter {
+    animation: none;
+  }
+}

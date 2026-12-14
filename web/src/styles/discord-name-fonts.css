@@ -45,3 +45,44 @@
 .profile-preview-name-font-10 { font-family: "Discord Sinistre", cursive !important; }
 .profile-preview-name-font-11 { font-family: "gg sans", system-ui, sans-serif !important; }
 .profile-preview-name-font-12 { font-family: "Discord Zilla Slab", serif !important; }
+@font-face {
+  font-family: "Discord Playpen Sans";
+  src: url("/fonts/playpen-sans-variable.ttf") format("truetype");
+  font-weight: 100 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Discord Orbitron";
+  src: url("/fonts/orbitron-variable.ttf") format("truetype");
+  font-weight: 400 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Discord New Rocker";
+  src: url("/fonts/new-rocker.ttf") format("truetype");
+  font-display: swap;
+}
+/* Journal is a static family, so its three weights get a face each and the
+   bold display name picks 700 without the browser faking it. */
+@font-face {
+  font-family: "Discord Kalam";
+  src: url("/fonts/kalam-300.woff2") format("woff2");
+  font-weight: 300;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Discord Kalam";
+  src: url("/fonts/kalam-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Discord Kalam";
+  src: url("/fonts/kalam-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+.profile-preview-name-font-13 { font-family: "Discord Playpen Sans", cursive !important; }
+.profile-preview-name-font-14 { font-family: "Discord Orbitron", sans-serif !important; }
+.profile-preview-name-font-15 { font-family: "Discord New Rocker", cursive !important; }
+.profile-preview-name-font-16 { font-family: "Discord Kalam", cursive !important; }
