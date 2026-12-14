@@ -1345,6 +1345,17 @@ async def _create_tables(bot):
         )
     """)
 
+    # ── Owner-chosen site appearance ─────────────────────────────────────
+    # One row holds the seed colour, Material 3 scheme and mode the beta
+    # interface paints with. It lives here for the same reason the panel flags
+    # do: production has no persistent disk.
+    await bot.cxn.execute("""
+        CREATE TABLE IF NOT EXISTS site_settings (
+            key         TEXT PRIMARY KEY,
+            value       TEXT
+        )
+    """)
+
     # ── Owner maintenance targets (cogs and single commands) ───────────
     # ``target`` is "cog:<extension>" or "command:<qualified name>". The rows
     # live here rather than in a JSON file because production has no persistent

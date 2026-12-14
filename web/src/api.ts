@@ -1,3 +1,4 @@
+import type { AppearanceMode, AppearanceScheme } from "./appearance";
 import type {
   AchievementsResponse,
   AuthStatus,
@@ -366,6 +367,25 @@ export function saveProfile(
     body: JSON.stringify(body),
   });
 }
+
+// ── Site appearance (owner settings page) ────────────────────────────────────
+// The read is public: every visitor needs the palette before the first paint.
+// Only the bot owner can save it.
+
+export interface SiteAppearance {
+  seed: string;
+  scheme: AppearanceScheme;
+  mode: AppearanceMode;
+}
+
+export const getSiteAppearance = () => api<{ appearance: SiteAppearance }>("/api/site/appearance");
+
+export const saveSiteAppearance = (appearance: SiteAppearance, csrfToken?: string) =>
+  api<{ ok: boolean; appearance: SiteAppearance }>("/api/owner/appearance", {
+    method: "POST",
+    headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
+    body: JSON.stringify({ appearance }),
+  });
 
 // ── Social notifier (dashboard notifications tab) ────────────────────────────
 // An empty string clears the stored channel or role; omitting a key leaves it

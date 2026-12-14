@@ -16,6 +16,8 @@ import time
 from flask import jsonify, request, session
 
 
+from utils import site_appearance
+
 from .. import locale_feed, updates
 from .. import server as _server
 
@@ -41,6 +43,50 @@ _MERGED_COVERAGE = "include_bot" in inspect.signature(locale_feed.coverage_rows)
 #: update can install this route before the feed has been reloaded, so the page
 #: reports "automatic" rather than failing until the process restarts.
 _AUTO_SYNC = hasattr(locale_feed, "auto_sync_enabled")
+
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Site appearance
+# ──────────────────────────────────────────────────────────────────────────────
+@app.route("/api/site/appearance")
+def api_site_appearance():
+    """The palette the beta interface paints with.
+
+    Public on purpose: every visitor needs it before the first paint, and a
+    colour choice is not a secret. The defaults answer when nothing is stored.
+    """
+    async def read():
+        return await site_appearance.read(_discord_bot)
+
+    try:
+        return jsonify({"appearance": run_on_bot_loop(read())})
+    except Exception:
+        log.exception("Could not read the site appearance")
+        return jsonify({"appearance": dict(site_appearance.DEFAULTS)})
+
+
+@app.route("/api/owner/appearance", methods=["POST"])
+@require_auth
+@require_csrf
+def api_owner_appearance():
+    """Save the site palette. The bot owner only."""
+    if _current_staff_role() != "owner":
+        return jsonify({"error": "The site appearance is restricted to the bot owner."}), 403
+
+    body = request.get_json(silent=True) or {}
+    supplied = body.get("appearance") if isinstance(body.get("appearance"), dict) else body
+    document = site_appearance.normalize(supplied)
+    actor = session["user"]["id"]
+
+    async def save():
+        return await site_appearance.write(_discord_bot, document, actor)
+
+    try:
+        saved = run_on_bot_loop(save())
+    except Exception:
+        log.exception("Could not save the site appearance")
+        return jsonify({"error": "The site appearance could not be saved."}), 503
+    return jsonify({"ok": True, "appearance": saved})
 
 
 # ──────────────────────────────────────────────────────────────────────────────

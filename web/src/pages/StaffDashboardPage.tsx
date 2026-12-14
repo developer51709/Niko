@@ -12,6 +12,7 @@ import { ProxyWorkersView } from "../components/dashboard/ProxyWorkersView";
 import { LavalinkView } from "../components/dashboard/LavalinkView";
 import { BotAnalyticsView } from "../components/dashboard/BotAnalyticsView";
 import { BroadcastStudioView } from "../components/dashboard/BroadcastStudioView";
+import { AppearanceView } from "../components/staff/AppearanceView";
 import { MaintenanceView } from "../components/dashboard/MaintenanceView";
 import { McpServerView } from "../components/staff/McpServerView";
 import { LogsView } from "../components/staff/LogsView";
@@ -75,7 +76,7 @@ const CARD_THEMES = selectOptions([["dark", "Dark"], ["light", "Light"]]);
 const CARD_STYLES = selectOptions([["compact", "Compact"], ["profile", "Full profile"]]);
 const BLACKLIST_TYPES = selectOptions([["user", "User"], ["guild", "Guild"]]);
 
-type StaffTab = "profile" | "analytics" | "global" | "guilds" | "blacklist" | "appeals" | "proxy-workers" | "lavalink" | "maintenance" | "honeypot" | "mcp" | "logs" | "team-recruitment" | "staff-management" | "broadcasts" | "billing" | "data-removal" | "reports";
+type StaffTab = "profile" | "analytics" | "global" | "guilds" | "blacklist" | "appeals" | "proxy-workers" | "lavalink" | "appearance" | "maintenance" | "honeypot" | "mcp" | "logs" | "team-recruitment" | "staff-management" | "broadcasts" | "billing" | "data-removal" | "reports";
 
 const OWNER_ROLES = ["owner"];
 
@@ -106,6 +107,7 @@ const TAB_ROLES: Record<StaffTab, string[]> = {
   appeals: ["owner", "head_admin"],
   "proxy-workers": OWNER_ROLES,
   lavalink: OWNER_ROLES,
+  appearance: OWNER_ROLES,
   maintenance: OWNER_ROLES,
   honeypot: OWNER_ROLES,
   mcp: OWNER_ROLES,
@@ -361,6 +363,7 @@ export function StaffDashboardPage() {
   const canManageProxyWorkers = tabAllowedForRole(staff.role, "proxy-workers");
   const canManageLavalink = tabAllowedForRole(staff.role, "lavalink");
   const canManageMaintenance = tabAllowedForRole(staff.role, "maintenance");
+  const canManageAppearance = tabAllowedForRole(staff.role, "appearance");
   const canManageHoneypot = tabAllowedForRole(staff.role, "honeypot");
   const canManageMcp = tabAllowedForRole(staff.role, "mcp");
   const canViewLogs = tabAllowedForRole(staff.role, "logs");
@@ -787,6 +790,7 @@ export function StaffDashboardPage() {
     ...(canManageLavalink ? [{ id: "lavalink", label: t("tabs.lavalink"), icon: "guild_server" }] : []),
     ...(canManageNikoApplications ? [{ id: "team-recruitment", label: t("tabs.applications"), icon: "users", badge: nikoApplications.reduce((count, application) => count + application.submission_count, 0) }] : []),
     ...(canManageMaintenance ? [{ id: "maintenance", label: t("tabs.maintenance"), icon: "settings" }] : []),
+    ...(canManageAppearance ? [{ id: "appearance", label: t("tabs.appearance"), icon: "paint" }] : []),
     ...(canManageHoneypot ? [{ id: "honeypot", label: t("tabs.honeypot"), icon: "shield" }] : []),
     ...(canManageMcp ? [{ id: "mcp", label: t("tabs.mcp"), icon: "spark" }] : []),
     ...(canViewLogs ? [{ id: "logs", label: t("tabs.logs"), icon: "terminal" }] : []),
@@ -924,6 +928,7 @@ export function StaffDashboardPage() {
     {activeTab === "appeals" && canReviewAppeals && <section id="staff-appeals-panel" role="tabpanel" aria-labelledby="staff-appeals-tab" className="staff-guild-operations"><header className="staff-guilds-heading"><div><span className="panel-kicker">Trust &amp; safety</span><h2>Blacklist appeals</h2><p>Review requests privately. Approval removes the active restriction while preserving its appealed history; denied appeals cannot be resubmitted.</p></div><div className="staff-guild-count"><strong>{appeals.filter((appeal) => appeal.status === "pending").length}</strong><span>pending review</span></div></header><div className="staff-guild-toolbar"><span className="staff-appeal-privacy">Visible to the bot owner and Head Admins</span><button type="button" className="button button-muted" onClick={() => void loadAppeals()} disabled={appealsLoading}><Icon name="spark" />{appealsLoading ? "Refreshing…" : "Refresh appeals"}</button></div>{appealsLoading && appeals.length === 0 ? <LoadingCard message="Loading appeals…" /> : appeals.length === 0 ? <div className="staff-guild-empty">No blacklist appeals have been submitted.</div> : <div className="staff-guild-list">{appeals.map((appeal) => <article className={`staff-guild-card staff-appeal-card staff-appeal-${appeal.status}`} key={appeal.appeal_id}><div className="staff-appeal-header"><div className="staff-appeal-identity"><span className="panel-kicker">{appeal.guild_id ? "Guild appeal" : "User appeal"}</span><strong>{appeal.guild_id ? `Guild ${appeal.guild_id}` : appeal.username || "Discord user"}</strong><small>{appeal.guild_id ? `Submitted by user ${appeal.user_id}` : `Discord ID · ${appeal.user_id}`} <span aria-hidden="true">·</span> {new Date(appeal.created_at * 1000).toLocaleString()}</small></div><span className={`staff-guild-status${appeal.status === "denied" ? " is-blocked" : appeal.status === "pending" ? " is-pending" : " is-approved"}`}><i />{appeal.status}</span></div><div className="staff-appeal-reason staff-appeal-context"><span className="panel-kicker">Blacklist reason</span><p>{appeal.blacklist_reason || "No reason recorded."}</p></div><div className="staff-appeal-reason staff-appeal-message"><span className="panel-kicker">Appeal statement</span><p>{appeal.appeal_text}</p></div>{appeal.status === "pending" ? <><label className="form-field"><span className="form-label">Staff note {"(optional)"}</span><textarea rows={3} maxLength={2000} value={appealNotes[appeal.appeal_id] || ""} onChange={(event) => setAppealNotes((current) => ({ ...current, [appeal.appeal_id]: event.target.value }))} placeholder="Add context for the decision; the user can see this note…" /><small>{(appealNotes[appeal.appeal_id] || "").length}/2000 · shown to the user with the decision</small></label><div className="staff-appeal-actions"><button type="button" className="button button-muted" disabled={reviewingAppealId !== null} onClick={() => void reviewAppeal(appeal, "denied")}>{reviewingAppealId === appeal.appeal_id ? "Saving…" : "Deny appeal"}</button><button type="button" className="button button-primary" disabled={reviewingAppealId !== null} onClick={() => void reviewAppeal(appeal, "approved")}>{reviewingAppealId === appeal.appeal_id ? "Saving…" : "Approve appeal"}</button></div></> : <><div className="staff-appeal-reason staff-appeal-note"><span className="panel-kicker">Staff decision note</span><p>{appeal.staff_note || "No note added."}</p></div><small className="staff-appeal-reviewed">{appeal.status === "approved" ? "Approved" : "Denied"}{appeal.reviewed_at ? ` ${new Date(appeal.reviewed_at * 1000).toLocaleString()}` : ""} <span aria-hidden="true">·</span> Staff ID {appeal.reviewed_by || "unknown"}</small></>}</article>)}</div>}</section>}
     {activeTab === "proxy-workers" && canManageProxyWorkers && <section id="staff-proxy-workers-panel" role="tabpanel" aria-labelledby="staff-proxy-workers-tab" className="staff-guild-operations"><ProxyWorkersView csrfToken={auth.csrf_token} /></section>}
     {activeTab === "lavalink" && canManageLavalink && <section id="staff-lavalink-panel" role="tabpanel" aria-labelledby="staff-lavalink-tab" className="staff-guild-operations"><LavalinkView csrfToken={auth.csrf_token} /></section>}
+    {activeTab === "appearance" && canManageAppearance && <section id="staff-appearance-panel" role="tabpanel" aria-labelledby="staff-appearance-tab" className="staff-guild-operations"><AppearanceView csrfToken={auth.csrf_token} /></section>}
     {activeTab === "maintenance" && canManageMaintenance && <section id="staff-maintenance-panel" role="tabpanel" aria-labelledby="staff-maintenance-tab" className="staff-guild-operations"><MaintenanceView csrfToken={auth.csrf_token} /></section>}
     {activeTab === "honeypot" && canManageHoneypot && <section id="staff-honeypot-panel" role="tabpanel" aria-labelledby="staff-honeypot-tab" className="staff-guild-operations"><HoneypotView csrfToken={auth.csrf_token} /></section>}
     {activeTab === "mcp" && canManageMcp && <section id="staff-mcp-panel" role="tabpanel" aria-labelledby="staff-mcp-tab" className="staff-guild-operations"><McpServerView csrfToken={auth.csrf_token} /></section>}

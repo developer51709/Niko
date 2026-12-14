@@ -1,0 +1,27 @@
+/* The beta site typeface: the same Google Sans Flex face the portfolio uses,
+   so both sites read the same. Both faces are variable, so one file covers
+   every weight; Roboto Flex Cyrillic covers the range the first face leaves
+   out. Only beta visitors download these files. */
+
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("/fonts/google-sans-flex.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Roboto Flex Cyrillic";
+  src: url("/fonts/roboto-flex-cyrillic.woff2") format("woff2");
+  font-weight: 400 800;
+  unicode-range: U+0400-04FF;
+  font-display: swap;
+}
+
+/* One token drives the whole site: every rule that reads `--font-sans` picks
+   the beta face up, and the monospace accent faces stay as they are. ROND 100
+   keeps the rounder letter shapes the portfolio draws. */
+html[data-beta="on"] {
+  --font-sans: "Google Sans Flex", "Roboto Flex Cyrillic", "Plus Jakarta Sans", sans-serif;
+  font-variation-settings: "ROND" 100;
+}

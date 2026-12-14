@@ -38,12 +38,29 @@ import { ShaderBackground } from "./components/ShaderBackground";
 import { apiHost, currentPath, pageFromPath, unknownHost, type Page } from "./router";
 import { usePageTitle } from "./i18n";
 import { useBetaDocumentFlag } from "./beta";
+import { applyAppearance, clearAppearance, loadSiteAppearance } from "./appearance";
 
 export function App() {
   const [page, setPage] = useState<Page>(pageFromPath);
   // One flag on the root element turns on every beta transition below, so a
   // page never has to pass it down to its panels and menus.
-  useBetaDocumentFlag();
+  const beta = useBetaDocumentFlag();
+  // The owner's palette is for the beta interface only: it is fetched once per
+  // beta visit and written onto the root, and a visitor without beta gets the
+  // shipped colours back.
+  useEffect(() => {
+    if (!beta) {
+      clearAppearance();
+      return;
+    }
+    let cancelled = false;
+    void loadSiteAppearance().then((settings) => {
+      if (!cancelled) applyAppearance(settings);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [beta]);
   // Client-side navigation never asks the server for a new document, so the tab
   // title is re-stamped here from the page's catalogue in the chosen language.
   // The API host is the exception: it serves no page of the site, and its head
@@ -111,9 +128,13 @@ export function App() {
 
   return (
     <>
-      <div className="site-ambient" aria-hidden="true">
-        <ShaderBackground className="ambient-effect-canvas" />
-      </div>
+      {/* Beta keeps one solid colour behind the page, so the animated shader
+          is not rendered at all — a stopped animation still costs a frame. */}
+      {!beta && (
+        <div className="site-ambient" aria-hidden="true">
+          <ShaderBackground className="ambient-effect-canvas" />
+        </div>
+      )}
       <div className="site-content">{pageContent}</div>
       <ContextMenuHost />
       <ToastHost />
