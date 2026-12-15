@@ -26,6 +26,7 @@ _IDENTITY_TTL = 15.0
 _IDENTITY_MISS_TTL = 3.0
 _identity_cache: tuple[float, dict] | None = None
 _identity_route = None
+_invite_route = None
 
 # Delivery jobs (staff broadcasts) outlive the request that starts them, so the
 # futures are kept referenced until they finish. Losing the reference would let
@@ -238,6 +239,43 @@ def public_bot_identity() -> dict:
         }
     _identity_cache = (now, identity)
     return dict(identity)
+
+
+def public_support_invite() -> str | None:
+    """The support-server invite for a process without the bot object.
+
+    The dashboard child has no gateway and answers ``/api/config`` itself, so
+    without this lookup it always reported no support link and the ``/discord``
+    page said the link was missing. The bot child's ``/api/config`` reads the
+    saved invite from the database. Returns ``None`` outside a supervised run
+    or while the bot child is not serving.
+    """
+    if (os.environ.get("NIKO_SUPERVISED") or "").strip() != "1":
+        return None
+    global _invite_route
+    try:
+        import requests
+        from web_bridge import BotRoute
+
+        if _invite_route is None:
+            _invite_route = BotRoute()
+        port = _invite_route.port()
+        if not port:
+            return None
+        response = requests.get(f"http://127.0.0.1:{port}/api/config", timeout=2.0)
+        if response.status_code != 200:
+            return None
+        payload = response.json()
+    except Exception:
+        # A restarted bot child gets a new port; drop the old one so the
+        # next lookup asks the supervisor instead of a dead address.
+        if _invite_route is not None:
+            _invite_route.invalidate()
+        return None
+    if not isinstance(payload, dict):
+        return None
+    url = payload.get("support_server_url")
+    return url.strip() if isinstance(url, str) and url.strip() else None
 
 
 def bot_guild_ids() -> set:

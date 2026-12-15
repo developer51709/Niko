@@ -526,7 +526,9 @@ def api_public_config():
             logging.warning("PublicConfig", f"Could not load current support invite: {exc}")
             config["support_server_url"] = None
     else:
-        config["support_server_url"] = None
+        # The split dashboard child has no bot object; ask the bot child, as
+        # the identity lookup above does, so /discord finds the saved link.
+        config["support_server_url"] = runtime.public_support_invite()
     return jsonify(config)
 
 @app.route("/api/botstats")

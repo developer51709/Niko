@@ -77,6 +77,34 @@ def test_the_dashboard_child_asks_the_bot_child_for_the_identity(monkeypatch):
     assert identity["bot_verified"] is True
 
 
+def test_the_dashboard_child_reads_the_support_invite_from_the_bot_child(monkeypatch):
+    monkeypatch.setattr(public_routes, "_discord_bot", None)
+    monkeypatch.setattr(runtime, "public_bot_identity", lambda: {})
+    monkeypatch.setattr(runtime, "_invite_route", None)
+    monkeypatch.setenv("NIKO_SUPERVISED", "1")
+    monkeypatch.setitem(
+        sys.modules,
+        "web_bridge",
+        SimpleNamespace(BotRoute=lambda: SimpleNamespace(port=lambda: 4567)),
+    )
+    seen = {}
+
+    def fake_get(url, timeout):
+        seen["url"] = url
+        return SimpleNamespace(
+            status_code=200,
+            json=lambda: {"support_server_url": "https://discord.gg/saved"},
+        )
+
+    monkeypatch.setattr("requests.get", fake_get)
+
+    response = app.test_client().get("/api/config")
+
+    assert response.status_code == 200
+    assert response.get_json()["support_server_url"] == "https://discord.gg/saved"
+    assert seen["url"] == "http://127.0.0.1:4567/api/config"
+
+
 def test_the_startup_record_is_the_fallback_while_the_bot_restarts(monkeypatch, tmp_path):
     stats = tmp_path / "bot_stats.json"
     stats.write_text(
