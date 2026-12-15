@@ -1,4 +1,4 @@
-"""``.staff supportsetup``, ``supportupdate`` and ``getreport``."""
+"""``.staff supportsetup``, ``supportupdate``, ``supportinvite`` and ``getreport``."""
 
 from datetime import datetime, timezone
 
@@ -11,8 +11,11 @@ from cogs.staff.base import CMDS, StaffCommands
 from cogs.staff.support_server import (
     assign_support_roles,
     create_support_invite,
+    get_support_invite,
     persist_support_ids,
     reconcile_structure,
+    refresh_support_invite,
+    support_invite_alive,
 )
 from cogs.staff.support_setup import (
     _configure_support_systems,
@@ -205,6 +208,21 @@ class SupportCommands:
             await progress.edit(content=f"Support update incomplete: `{type(exc).__name__}: {exc}`.")
             return
         await progress.edit(content=f"✅ Support server reconciled: **{len(roles)} roles** and **{len(channels)} channels** verified; panels and member roles refreshed.")
+
+    @StaffCommands.staff.command(name="supportinvite", help=CMDS.help("staff.supportinvite"), hidden=True)
+    @commands.guild_only()
+    async def support_invite(self, ctx: commands.Context):
+        if ctx.guild.id != SUPPORT_GUILD:
+            return await ctx.send("This command only works inside the configured support guild.")
+        saved = await get_support_invite(self.bot)
+        if saved and await support_invite_alive(self.bot, saved):
+            return await ctx.send(f"The support invite works and needs no change: {saved}")
+        try:
+            invite_url = await refresh_support_invite(self.bot, ctx.guild)
+        except Exception as exc:
+            return await ctx.send(f"The support invite was not replaced: `{type(exc).__name__}: {exc}`.")
+        reason = "The saved invite was dead." if saved else "No invite was saved."
+        await ctx.send(f"✅ {reason} New support invite: {invite_url}")
 
     @StaffCommands.staff.command(name="getreport", help=CMDS.help("staff.getreport"), hidden=True)
     async def get_report(self, ctx: commands.Context, code: str):

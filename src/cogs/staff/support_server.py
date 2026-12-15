@@ -878,6 +878,69 @@ async def get_support_invite(bot) -> str | None:
     return str(invite) if invite else None
 
 
+async def support_invite_alive(bot, invite_url: str | None) -> bool:
+    """Return whether a saved invite still leads to the support server."""
+    if not invite_url:
+        return False
+    try:
+        invite = await bot.fetch_invite(invite_url)
+    except (discord.NotFound, discord.HTTPException, ValueError):
+        return False
+    guild = getattr(invite, "guild", None)
+    if guild is not None and getattr(guild, "id", None) != int(SUPPORT_GUILD):
+        return False
+    return getattr(invite, "expires_at", None) is None
+
+
+def _invite_channel(guild, channels: dict):
+    """Pick the channel for a new invite: saved welcome/general, then by name."""
+    for key in ("welcome", "general"):
+        channel_id = channels.get(key)
+        if channel_id:
+            channel = guild.get_channel(int(channel_id))
+            if channel is not None:
+                return channel
+    text_channels = getattr(guild, "text_channels", ()) or ()
+    for name in ("welcome", "general"):
+        for channel in text_channels:
+            if getattr(channel, "name", None) == name:
+                return channel
+    return None
+
+
+async def refresh_support_invite(bot, guild: discord.Guild) -> str:
+    """Create a new never-expiring invite and save its URL.
+
+    Only the saved invite changes: the stored role and channel maps stay as
+    they are. This gives a live link again without running a full update.
+    """
+    if guild.id != SUPPORT_GUILD:
+        raise ValueError("The support invite may only be created for the configured support guild.")
+    pool = getattr(bot, "cxn", None)
+    if pool is None:
+        raise RuntimeError("The database is not ready; support invite was not saved.")
+    store = pool.documents("support_server_config")
+    row = await store.read_one({"guild_id": int(guild.id)})
+    channels = _json_object(row.get("channel_ids")) if row else {}
+    channel = _invite_channel(guild, channels)
+    if channel is None:
+        raise RuntimeError("Could not locate a public channel for the support invite.")
+    invite = await channel.create_invite(
+        max_age=0, max_uses=0, unique=True,
+        reason="Repair official Niko support server invite",
+    )
+    document = dict(row or {})
+    if not row:
+        document.update({"role_ids": json.dumps({}), "channel_ids": json.dumps({})})
+    document.update({
+        "guild_id": int(guild.id),
+        "invite_url": invite.url,
+        "updated_at": _updated_at(),
+    })
+    await store.write(document)
+    return invite.url
+
+
 async def assign_join_roles(bot, member: discord.Member, roles: dict) -> None:
     """Assign default, staff, and donor roles to an arriving support member."""
     if member.guild.id != SUPPORT_GUILD:

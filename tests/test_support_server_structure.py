@@ -641,11 +641,88 @@ class SupportServerStructureTests(unittest.TestCase):
             bot = commands.Bot(command_prefix=".", intents=discord.Intents.none())
             await bot.add_cog(StaffCog(bot))
             group = bot.get_command("staff")
-            for name in ("supportsetup", "supportupdate"):
+            for name in ("supportsetup", "supportupdate", "supportinvite"):
                 command = group.get_command(name)
                 self.assertTrue(command.hidden)
                 self.assertTrue(command.checks)
             await bot.close()
+        asyncio.run(check())
+
+    def test_support_invite_replaces_a_dead_link_and_keeps_saved_ids(self):
+        async def check():
+            stores = DocumentStores()
+            pool = SimpleNamespace(documents=stores.documents)
+            await stores.documents("support_server_config").write({
+                "guild_id": SUPPORT_GUILD,
+                "role_ids": '{"staff":12}',
+                "channel_ids": '{"welcome":31}',
+                "invite_url": "https://discord.gg/dead",
+            })
+            channel = SimpleNamespace(
+                id=31,
+                create_invite=AsyncMock(return_value=SimpleNamespace(url="https://discord.gg/fresh")),
+            )
+            guild = SimpleNamespace(
+                id=SUPPORT_GUILD,
+                get_channel=lambda channel_id: channel if channel_id == 31 else None,
+            )
+            dead = discord.NotFound(SimpleNamespace(status=404, reason="Not Found"), "Unknown Invite")
+            bot = SimpleNamespace(cxn=pool, fetch_invite=AsyncMock(side_effect=dead))
+            ctx = SimpleNamespace(guild=guild, bot=bot, send=AsyncMock())
+
+            await StaffCog.support_invite.callback(SimpleNamespace(bot=bot), ctx)
+
+            channel.create_invite.assert_awaited_once()
+            [document] = stores.stored("support_server_config")
+            self.assertEqual(document["invite_url"], "https://discord.gg/fresh")
+            self.assertEqual(json.loads(document["role_ids"]), {"staff": 12})
+            self.assertEqual(json.loads(document["channel_ids"]), {"welcome": 31})
+            self.assertIn("https://discord.gg/fresh", ctx.send.await_args.args[0])
+        asyncio.run(check())
+
+    def test_support_invite_creates_a_link_when_none_is_saved(self):
+        async def check():
+            stores = DocumentStores()
+            pool = SimpleNamespace(documents=stores.documents)
+            channel = SimpleNamespace(
+                id=41, name="welcome",
+                create_invite=AsyncMock(return_value=SimpleNamespace(url="https://discord.gg/new")),
+            )
+            guild = SimpleNamespace(
+                id=SUPPORT_GUILD, get_channel=lambda _: None, text_channels=[channel],
+            )
+            bot = SimpleNamespace(cxn=pool, fetch_invite=AsyncMock())
+            ctx = SimpleNamespace(guild=guild, bot=bot, send=AsyncMock())
+
+            await StaffCog.support_invite.callback(SimpleNamespace(bot=bot), ctx)
+
+            bot.fetch_invite.assert_not_awaited()
+            channel.create_invite.assert_awaited_once()
+            [document] = stores.stored("support_server_config")
+            self.assertEqual(document["invite_url"], "https://discord.gg/new")
+            self.assertEqual(await get_support_invite(bot), "https://discord.gg/new")
+        asyncio.run(check())
+
+    def test_support_invite_leaves_a_working_link_alone(self):
+        async def check():
+            stores = DocumentStores()
+            pool = SimpleNamespace(documents=stores.documents)
+            await stores.documents("support_server_config").write({
+                "guild_id": SUPPORT_GUILD, "invite_url": "https://discord.gg/live",
+            })
+            channel = SimpleNamespace(id=31, create_invite=AsyncMock())
+            live = SimpleNamespace(guild=SimpleNamespace(id=SUPPORT_GUILD), expires_at=None)
+            bot = SimpleNamespace(cxn=pool, fetch_invite=AsyncMock(return_value=live))
+            ctx = SimpleNamespace(
+                guild=SimpleNamespace(id=SUPPORT_GUILD, get_channel=lambda _: channel),
+                bot=bot, send=AsyncMock(),
+            )
+
+            await StaffCog.support_invite.callback(SimpleNamespace(bot=bot), ctx)
+
+            channel.create_invite.assert_not_awaited()
+            self.assertEqual(await get_support_invite(bot), "https://discord.gg/live")
+            self.assertIn("https://discord.gg/live", ctx.send.await_args.args[0])
         asyncio.run(check())
 
     def test_support_update_reconciles_permissions_before_reposting_panels(self):

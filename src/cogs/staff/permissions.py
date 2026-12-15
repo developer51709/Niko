@@ -20,7 +20,7 @@ OWNER_ONLY_COMMANDS = {
     # replaceemojis deletes and re-uploads every application emoji and rewrites
     # the ids the rest of the bot sends, so it stays with the owner.
     "replaceemojis",
-    "sendpanel", "supportsetup", "supportupdate",
+    "sendpanel", "supportsetup", "supportupdate", "supportinvite",
     # The staff roster is the owner's call — never a peer's.
     "manage",
 }

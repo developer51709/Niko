@@ -73,6 +73,7 @@
     "staff.help.help": "Afficher les commandes du staff disponibles pour ton rôle.",
     "staff.manage.args.target": "Membre, ID d'utilisateur ou mention.",
     "staff.manage.help": "Attribuer ou révoquer un rôle de staff pour un membre.",
+    "staff.supportinvite.help": "Remplacer une invitation du serveur de support expirée ou absente sans configuration complète.",
     "staff.supportsetup.help": "Reconstruire le serveur de support officiel après une confirmation explicite.",
     "staff.supportupdate.help": "Réparer la structure du serveur de support et rafraîchir ses panneaux.",
     "sync.args.scope": "`global` ou `guild`.",
