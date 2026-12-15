@@ -5,6 +5,7 @@ import { LanguageProvider } from "./i18n";
 import "./styles.css";
 import "./styles/beta-font.css";
 import "./styles/beta-appearance.css";
+import "./styles/beta-cards.css";
 import "./styles/guild-settings.css";
 import "./styles/color-picker.css";
 import "./styles/switch.css";

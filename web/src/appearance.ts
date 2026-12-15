@@ -142,6 +142,11 @@ export function appearanceVars(value?: Partial<AppearanceSettings> | null): Reco
   return {
     "--canvas": p.surfaceContainerLowest,
     "--sidebar": dark ? p.surfaceContainerLowest : p.surfaceContainerLow,
+    /* Card roles, named as the portfolio names them, so the beta card sheet
+       does not depend on a page's own local token overrides. */
+    "--card": p.surfaceContainerLow,
+    "--card-muted": p.surfaceContainer,
+    "--card-raised": p.surfaceContainerHigh,
     "--surface": p.surfaceContainerLow,
     "--surface-muted": p.surfaceContainer,
     "--surface-raised": p.surfaceContainerHigh,

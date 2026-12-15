@@ -129,3 +129,14 @@ html[data-beta="on"] .site-ambient {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
 }
+
+/* Below 760px the shared staff layout switches to display: block and only
+   spaces the sidebar card. Both appearance panels are plain staff panels, so
+   keep them in a grid with a gap instead of letting them touch. */
+@media (max-width: 760px) {
+  .dashboard-layout .staff-appearance .staff-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+}
