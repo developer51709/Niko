@@ -935,7 +935,6 @@ html[data-beta="on"] body :is(
   .bot-analytics-pill,
   .bot-analytics-stats > div,
   .bot-analytics-bar,
-  .bot-analytics-donut span,
   .api-host-target,
   .proxy-routing-badge,
   .proxy-overview > div,
@@ -1036,6 +1035,32 @@ html[data-beta="on"] .status-meter.is-near > span {
 
 html[data-beta="on"] .status-meter.is-partial > span {
   background-color: var(--beta-error) !important;
+}
+
+/* ── Staff analytics: invocation mix ────────────────────────────────────── */
+
+html[data-beta="on"] .dashboard-layout .bot-analytics-mix {
+  --mix-slash: var(--beta-accent);
+  --mix-prefix: var(--beta-sage);
+  --mix-context: var(--beta-dim);
+  gap: 24px;
+}
+
+html[data-beta="on"] .dashboard-layout .bot-analytics-donut span {
+  background: var(--beta-card) !important;
+  border: 0 !important;
+  border-radius: 50% !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-beta="on"] .dashboard-layout .bot-analytics-legend strong {
+  color: var(--beta-ink) !important;
+}
+
+html[data-beta="on"] .dashboard-layout .bot-analytics-legend small {
+  color: var(--beta-dim) !important;
 }
 
 /* Selected tabs, chips and rows keep the accent tint after the flat reset. */

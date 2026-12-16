@@ -14,9 +14,9 @@ const FETCH_DAYS = 30;
 
 // Labels stay catalogue keys and are translated where the mix is rendered.
 const KIND_ROWS = [
-  { key: "slash", label: "analytics.kindSlash", color: "#aab1ba" },
-  { key: "prefix", label: "analytics.kindPrefix", color: "#7f9db8" },
-  { key: "context", label: "analytics.kindContext", color: "#c8a882" },
+  { key: "slash", label: "analytics.kindSlash" },
+  { key: "prefix", label: "analytics.kindPrefix" },
+  { key: "context", label: "analytics.kindContext" },
 ] as const;
 
 function dayLabel(date: string) {
@@ -192,7 +192,7 @@ function CommandMix({ byKind }: { byKind: StaffAnalytics["usage"]["by_kind"] }) 
   const stops = KIND_ROWS.map((row) => {
     const start = cursor;
     cursor += byKind[row.key];
-    return `${row.color} ${(start / total) * 100}% ${(cursor / total) * 100}%`;
+    return `var(--mix-${row.key}) ${(start / total) * 100}% ${(cursor / total) * 100}%`;
   }).join(", ");
 
   return <div className="bot-analytics-mix">
@@ -201,7 +201,7 @@ function CommandMix({ byKind }: { byKind: StaffAnalytics["usage"]["by_kind"] }) 
     </div>
     <ul className="bot-analytics-legend">
       {KIND_ROWS.map((row) => <li key={row.key}>
-        <i style={{ background: row.color }} />
+        <i style={{ background: `var(--mix-${row.key})` }} />
         <span>{t(row.label)}</span>
         <strong>{formatNumber(byKind[row.key])}</strong>
         <small>{shareLabel((byKind[row.key] || 0) / total)}</small>
