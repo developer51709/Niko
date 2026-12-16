@@ -3619,4 +3619,73 @@ html[data-beta="on"] .dashboard-layout .bot-logs-jump:hover {
   }
 }
 
+@media (max-width: 520px) {
+  /* A heading stacks on a phone, so its count reads as a full-width summary
+     bar instead of a lone narrow tile on the left. */
+  html[data-beta="on"] .dashboard-layout .staff-guilds-heading .staff-guild-count {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 14px;
+    width: 100%;
+    min-width: 0;
+    padding: 14px 18px;
+  }
+  html[data-beta="on"] .dashboard-layout .staff-guilds-heading .staff-guild-count strong {
+    flex: 0 0 auto;
+    font-size: 20px;
+  }
+  html[data-beta="on"] .dashboard-layout .staff-guilds-heading .staff-guild-count span {
+    text-align: left;
+  }
+}
+
+/* Keep the owner devtools toggle out of the staff settings content: dock it in
+   the empty centre of the sticky dashboard header, with the panel opening
+   below it. The button stays reachable at every width without covering a card,
+   field, or sidebar item. */
+html[data-beta="on"] body:has(.staff-page) .owner-devtools,
+html[data-beta="on"] body:has(.staff-page) .owner-devtools[data-side="right"] {
+  top: 20px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  width: auto;
+  pointer-events: none;
+}
+
+html[data-beta="on"] body:has(.staff-page) .owner-devtools .owner-devtools-toggle {
+  pointer-events: auto;
+}
+
+html[data-beta="on"] body:has(.staff-page) .owner-devtools .owner-devtools-panel,
+html[data-beta="on"] body:has(.staff-page) .owner-devtools[data-side="right"] .owner-devtools-panel {
+  position: fixed;
+  top: 84px;
+  right: auto;
+  bottom: auto;
+  left: calc(50% - 190px);
+  width: 380px;
+  max-height: min(72vh, 600px);
+  transform-origin: top center;
+  pointer-events: auto;
+}
+
+@media (max-width: 640px) {
+  html[data-beta="on"] body:has(.staff-page) .owner-devtools,
+  html[data-beta="on"] body:has(.staff-page) .owner-devtools[data-side="right"] {
+    top: 16px;
+  }
+  html[data-beta="on"] body:has(.staff-page) .owner-devtools .owner-devtools-panel,
+  html[data-beta="on"] body:has(.staff-page) .owner-devtools[data-side="right"] .owner-devtools-panel {
+    top: 76px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: min(70vh, 520px);
+  }
+}
+
 

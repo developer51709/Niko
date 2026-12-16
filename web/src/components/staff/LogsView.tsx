@@ -289,8 +289,13 @@ export function LogsView() {
           setError(reason instanceof Error ? reason.message : t("logs.error"));
         }
       } finally {
-        busyRef.current = false;
-        if (active) setLoading(false);
+        // A strict-mode remount aborts the first pull and starts a second one
+        // before the first settles; only the still-mounted pull may release
+        // the guard, or the live page stays on its loading state.
+        if (active) {
+          busyRef.current = false;
+          setLoading(false);
+        }
       }
     };
 
@@ -302,6 +307,7 @@ export function LogsView() {
     return () => {
       active = false;
       controller.abort();
+      busyRef.current = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
