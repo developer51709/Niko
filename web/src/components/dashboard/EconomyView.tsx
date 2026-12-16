@@ -1,5 +1,6 @@
 import { AnimatedValue, CoinLabel, DashHeading } from "./DashboardViews";
 import { siteHref } from "../../router";
+import { useBotConfig } from "../../hooks/useBotConfig";
 import { Icon } from "../Icon";
 import { formatNumber } from "../../utils/format";
 import type { EconomyStanding, EconomyTransaction, LotteryStanding } from "../../types";
@@ -100,7 +101,13 @@ function TransactionRow({ entry }: { entry: EconomyTransaction }) {
 
 export function EconomyView({ standing }: { standing: EconomyStanding }) {
   const { t } = useStrings("dashboard");
+  const botConfig = useBotConfig();
   const vote = standing.vote;
+  // The API's vote URL can miss the bot ID when the deployment leaves that
+  // setting blank. Build the listing link from the bot's user ID instead.
+  const voteUrl = botConfig?.application_id
+    ? `https://top.gg/bot/${botConfig.application_id}/vote`
+    : vote.vote_url;
   const lottery = standing.lottery ?? NO_ROUND;
   const filledSteps = Math.min(Math.max(vote.streak, 0), STREAK_STEPS);
   return <>
@@ -183,7 +190,7 @@ export function EconomyView({ standing }: { standing: EconomyStanding }) {
             {nextVoteLabel(vote, t)}
             {vote.last_vote > 0 ? t("economy.lastVote", { date: new Date(vote.last_vote * 1000).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "numeric" }) }) : t("economy.voteToStart")}
           </p>
-          <a className="button button-muted button-small" href={vote.vote_url} target="_blank" rel="noreferrer">
+          <a className="button button-muted button-small" href={voteUrl} target="_blank" rel="noreferrer">
             {t("economy.voteOnTopgg")} <Icon name="external" />
           </a>
         </div>
