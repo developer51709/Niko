@@ -76,9 +76,14 @@ export function appearanceSettings(
 
 interface Roles {
   primary: string;
+  onPrimary: string;
   primaryContainer: string;
   tertiary: string;
   tertiaryContainer: string;
+  error: string;
+  onError: string;
+  errorContainer: string;
+  onErrorContainer: string;
   surfaceContainerLowest: string;
   surfaceContainerLow: string;
   surfaceContainer: string;
@@ -91,9 +96,14 @@ interface Roles {
 
 const ROLE_NAMES = [
   "primary",
+  "onPrimary",
   "primaryContainer",
   "tertiary",
   "tertiaryContainer",
+  "error",
+  "onError",
+  "errorContainer",
+  "onErrorContainer",
   "surfaceContainerLowest",
   "surfaceContainerLow",
   "surfaceContainer",
@@ -125,15 +135,6 @@ export function appearancePalette(value?: Partial<AppearanceSettings> | null): R
   return out;
 }
 
-/** `#rrggbb` at a given opacity, for the washes a role cannot express. */
-function withAlpha(hex: string, alpha: number): string {
-  const value = parseInt(hex.slice(1), 16);
-  const red = (value >> 16) & 0xff;
-  const green = (value >> 8) & 0xff;
-  const blue = value & 0xff;
-  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
-}
-
 /** The site's tokens, filled from the palette. Preview and apply both read this. */
 export function appearanceVars(value?: Partial<AppearanceSettings> | null): Record<string, string> {
   const settings = appearanceSettings(value);
@@ -156,14 +157,36 @@ export function appearanceVars(value?: Partial<AppearanceSettings> | null): Reco
     "--muted": p.onSurfaceVariant,
     "--dim": p.outline,
     "--line": p.outlineVariant,
-    "--line-soft": withAlpha(p.outlineVariant, 0.65),
+    "--line-soft": p.outlineVariant,
     "--accent": p.primary,
     "--accent-dark": p.primary,
     "--sage": p.tertiary,
-    "--filter-active": withAlpha(p.primary, 0.14),
-    "--filter-border": withAlpha(p.primary, 0.34),
+    "--filter-active": `color-mix(in srgb, ${p.primary} 16%, ${p.surfaceContainerLow})`,
+    "--filter-border": p.outlineVariant,
     "--toggle-off": p.outline,
     "--dot": p.outline,
+    /* Stable beta roles: a page or layout that declares its own legacy token
+       names cannot replace these, so the flat beta sheets always find the
+       owner's palette. */
+    "--beta-canvas": p.surfaceContainerLowest,
+    "--beta-sidebar": dark ? p.surfaceContainerLowest : p.surfaceContainerLow,
+    "--beta-card": p.surfaceContainerLow,
+    "--beta-card-muted": p.surfaceContainer,
+    "--beta-card-raised": p.surfaceContainerHigh,
+    "--beta-field": p.surfaceContainer,
+    "--beta-ink": p.onSurface,
+    "--beta-on-primary": p.onPrimary,
+    "--beta-muted": p.onSurfaceVariant,
+    "--beta-dim": p.outline,
+    "--beta-line": p.outlineVariant,
+    "--beta-accent": p.primary,
+    "--beta-sage": p.tertiary,
+    "--beta-callout": p.surfaceContainerLow,
+    "--beta-nav-active": p.surfaceContainerHigh,
+    "--beta-error": p.error,
+    "--beta-on-error": p.onError,
+    "--beta-error-container": p.errorContainer,
+    "--beta-on-error-container": p.onErrorContainer,
   };
 }
 

@@ -61,13 +61,13 @@ html[data-beta="on"] .site-content :is(
   .modal-card
 ) {
   position: relative;
-  background: var(--card) !important;
+  background: var(--beta-card) !important;
   border: 0 !important;
   border-radius: var(--beta-card-radius) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  color: var(--ink);
+  color: var(--beta-ink);
 }
 
 /* The glass sheets drew a soft gradient highlight on a ::before layer. A flat
@@ -85,7 +85,7 @@ html[data-beta="on"] .site-content :is(
 /* The 404 card and the API host card drew a coloured radial wash; beta shows
    the flat card surface instead. */
 html[data-beta="on"] .site-content :is(.not-found-card, .api-host-card) {
-  background: var(--card) !important;
+  background: var(--beta-card) !important;
 }
 
 /* Cards that carry their own content are cleaned of the leftover glass edge
@@ -108,14 +108,14 @@ html[data-beta="on"] .site-content :is(
   .status-node,
   .partner-tile
 ):hover {
-  background: var(--card-muted) !important;
+  background: var(--beta-card-muted) !important;
   border: 0 !important;
   box-shadow: none !important;
   transform: none !important;
 }
 
 html[data-beta="on"] .site-content .docs-page .doc-card.highlighted {
-  background: var(--card-muted) !important;
+  background: var(--beta-card-muted) !important;
   border: 0 !important;
 }
 
@@ -146,7 +146,7 @@ html[data-beta="on"] .site-content :is(
   .partner-card,
   .partner-card-gallery span
 ) {
-  background: var(--card-muted) !important;
+  background: var(--beta-card-muted) !important;
   border: 0 !important;
   border-radius: var(--beta-tile-radius) !important;
   box-shadow: none !important;
@@ -159,7 +159,7 @@ html[data-beta="on"] .site-content .changelog-highlight-mini {
 }
 
 html[data-beta="on"] .site-content .team-apply-opening-card.is-actionable:hover {
-  background: var(--card-raised) !important;
+  background: var(--beta-card-raised) !important;
   border: 0 !important;
 }
 
@@ -172,7 +172,7 @@ html[data-beta="on"] .site-content :is(
   .status-refresh,
   .status-pill
 ) {
-  background: var(--card-muted) !important;
+  background: var(--beta-card-muted) !important;
   border: 0 !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
@@ -188,8 +188,8 @@ html[data-beta="on"] .site-content :is(
 }
 
 html[data-beta="on"] .site-content .docs-page .search-input-wrapper:focus-within {
-  background: var(--card-raised) !important;
-  box-shadow: inset 0 0 0 2px var(--accent) !important;
+  background: var(--beta-card-raised) !important;
+  box-shadow: inset 0 0 0 2px var(--beta-accent) !important;
 }
 
 /* ── Dividers inside cards: one hairline instead of a hard-coded rgba edge ── */
@@ -206,7 +206,7 @@ html[data-beta="on"] .site-content :is(
   .rank-row,
   .metric-list > div
 ) {
-  border-color: var(--line) !important;
+  border-color: var(--beta-line) !important;
 }
 
 html[data-beta="on"] .site-content .home-rows {
@@ -214,7 +214,7 @@ html[data-beta="on"] .site-content .home-rows {
 }
 
 html[data-beta="on"] .site-content .home-row {
-  border-top-color: var(--line) !important;
+  border-top-color: var(--beta-line) !important;
 }
 
 /* ── Docs category filter strip ───────────────────────────────────────────── */
@@ -226,7 +226,7 @@ html[data-beta="on"] .site-content .docs-page .docs-category-filters {
 /* ── Support FAQ list and contact card ────────────────────────────────────── */
 
 html[data-beta="on"] .site-content .support-faq-item {
-  background: var(--card) !important;
+  background: var(--beta-card) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -237,28 +237,28 @@ html[data-beta="on"] .site-content .support-faq-list {
 }
 
 html[data-beta="on"] .site-content .support-faq-item + .support-faq-item {
-  border-top: 1px solid var(--line);
+  border-top: 1px solid var(--beta-line);
 }
 
 /* ── Team profile shell: the banner sits on the card without a hard edge ──── */
 
 html[data-beta="on"] .site-content .team-profile-banner,
 html[data-beta="on"] .site-content .team-card-art {
-  background-color: var(--card-muted) !important;
+  background-color: var(--beta-card-muted) !important;
 }
 
 html[data-beta="on"] .site-content .team-avatar {
-  border-color: var(--card) !important;
+  border-color: var(--beta-card) !important;
 }
 
 /* ── Status page inner tiles ──────────────────────────────────────────────── */
 
 html[data-beta="on"] .site-content .status-page .status-section-summary:hover {
-  background: var(--card-muted) !important;
+  background: var(--beta-card-muted) !important;
 }
 
 html[data-beta="on"] .site-content .status-page .status-node:hover {
-  background: var(--card-muted) !important;
+  background: var(--beta-card-muted) !important;
   border-color: transparent !important;
 }
 

@@ -6,7 +6,8 @@
 
 html[data-beta="on"],
 html[data-beta="on"] body {
-  background-color: var(--canvas);
+  background-color: var(--beta-canvas);
+  background-image: none;
 }
 
 html[data-beta="on"] .site-ambient {
@@ -14,15 +15,17 @@ html[data-beta="on"] .site-ambient {
 }
 
 /* The owner's appearance page: a live card that wears the same tokens the site
-   does, so a choice is judged on real surfaces and not on swatches. */
+   does, so a choice is judged on real surfaces and not on swatches. Like the
+   portfolio, every surface is flat and opaque with no outline. */
 .appearance-preview {
   display: grid;
   gap: 14px;
   padding: 18px;
-  color: var(--ink);
-  background: var(--canvas);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  color: var(--beta-ink);
+  background: var(--beta-card);
+  border: 0;
+  border-radius: 24px;
+  box-shadow: none;
 }
 
 .appearance-preview-bar {
@@ -31,8 +34,8 @@ html[data-beta="on"] .site-ambient {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: var(--beta-card-muted);
+  border: 0;
   border-radius: 10px;
 }
 
@@ -41,7 +44,7 @@ html[data-beta="on"] .site-ambient {
 }
 
 .appearance-preview-bar small {
-  color: var(--dim);
+  color: var(--beta-dim);
   font-size: 10px;
 }
 
@@ -53,26 +56,25 @@ html[data-beta="on"] .site-ambient {
 
 .appearance-preview-row span {
   padding: 6px 10px;
-  color: var(--muted);
-  background: var(--surface-muted);
-  border: 1px solid var(--line);
-  border-radius: 8px;
+  color: var(--beta-muted);
+  background: var(--beta-card-muted);
+  border: 0;
+  border-radius: 999px;
   font-size: 11px;
 }
 
 .appearance-preview-row span.is-active {
-  color: var(--accent-dark);
-  background: var(--filter-active);
-  border-color: var(--filter-border);
+  color: var(--beta-accent);
+  background: color-mix(in srgb, var(--beta-accent) 18%, var(--beta-card));
 }
 
 .appearance-preview-button {
   justify-self: start;
   padding: 9px 14px;
-  color: var(--canvas);
-  background: var(--accent);
+  color: var(--beta-on-primary);
+  background: var(--beta-accent);
   border: 0;
-  border-radius: 9px;
+  border-radius: 999px;
   font-size: 12px;
   font-weight: 700;
 }
@@ -85,18 +87,21 @@ html[data-beta="on"] .site-ambient {
 
 .appearance-schemes button {
   padding: 10px 12px;
-  color: var(--muted);
+  color: var(--beta-muted);
   text-align: left;
-  background: var(--surface-muted);
-  border: 1px solid var(--line);
-  border-radius: 9px;
+  background: var(--beta-card-muted);
+  border: 0;
+  border-radius: 14px;
   font-size: 11px;
 }
 
+.appearance-schemes button:hover {
+  background: var(--beta-card-raised);
+}
+
 .appearance-schemes button.is-active {
-  color: var(--ink);
-  background: var(--filter-active);
-  border-color: var(--filter-border);
+  color: var(--beta-accent);
+  background: color-mix(in srgb, var(--beta-accent) 18%, var(--beta-card));
 }
 
 .appearance-seed-row {
@@ -107,7 +112,7 @@ html[data-beta="on"] .site-ambient {
 }
 
 .appearance-seed-value {
-  color: var(--muted);
+  color: var(--beta-muted);
   font: 11px "Space Mono", monospace;
 }
 
@@ -121,12 +126,13 @@ html[data-beta="on"] .site-ambient {
   width: 22px;
   height: 22px;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, .24);
+  border: 0;
   border-radius: 6px;
+  box-shadow: none;
 }
 
 .appearance-swatches button.is-active {
-  outline: 2px solid var(--ink);
+  outline: 2px solid var(--beta-ink);
   outline-offset: 2px;
 }
 
