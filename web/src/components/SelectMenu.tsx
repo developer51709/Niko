@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { betaUiEnabled, useBetaAccess } from "../beta";
 import { Icon } from "./Icon";
 
 export type SelectOption<T extends string = string> = {
@@ -35,8 +34,7 @@ export function SelectMenu<T extends string>({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  // Beta only: the list stays on the page while it closes, so the fade can run.
-  const beta = betaUiEnabled(useBetaAccess());
+  // The list stays on the page while it closes, so the fade can run.
   const [visible, setVisible] = useState(open);
   const [closing, setClosing] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -51,10 +49,6 @@ export function SelectMenu<T extends string>({
       return;
     }
     if (!visible) return;
-    if (!beta) {
-      setVisible(false);
-      return;
-    }
     const reduced = typeof window !== "undefined"
       && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setClosing(true);
@@ -63,7 +57,7 @@ export function SelectMenu<T extends string>({
       setClosing(false);
     }, reduced ? 0 : 160);
     return () => window.clearTimeout(timer);
-  }, [open, visible, beta]);
+  }, [open, visible]);
 
   useEffect(() => {
     if (!open) return;
@@ -117,7 +111,7 @@ export function SelectMenu<T extends string>({
       </button>
       {visible && (
         <div
-          className={`select-menu-list${beta ? " is-beta" : ""}${closing ? " is-closing" : ""}`}
+          className={`select-menu-list${closing ? " is-closing" : ""}`}
           role="listbox"
           aria-label={label}
           onKeyDown={(event) => {

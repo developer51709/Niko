@@ -1,7 +1,7 @@
-/* The beta site typeface: the same Google Sans Flex face the portfolio uses,
+/* The site typeface: the same Google Sans Flex face the portfolio uses,
    so both sites read the same. Both faces are variable, so one file covers
    every weight; Roboto Flex Cyrillic covers the range the first face leaves
-   out. Only beta visitors download these files. */
+   out. */
 
 @font-face {
   font-family: "Google Sans Flex";
@@ -21,13 +21,13 @@
 /* One token drives the whole site: every rule that reads `--font-sans` picks
    the beta face up, and the monospace accent faces stay as they are. ROND 100
    keeps the rounder letter shapes the portfolio draws. */
-html[data-beta="on"] {
+html:root {
   --font-sans: "Google Sans Flex", "Roboto Flex Cyrillic", "Plus Jakarta Sans", sans-serif;
   font-variation-settings: "ROND" 100;
 }
 
 /* The landing page's Discord example cards keep the public site typeface. */
-html[data-beta="on"] :is(.home-example, .vm-demo) {
+html:root :is(.home-example, .vm-demo) {
   --font-sans: "Plus Jakarta Sans", sans-serif;
   font-family: "Plus Jakarta Sans", sans-serif;
   font-variation-settings: normal;

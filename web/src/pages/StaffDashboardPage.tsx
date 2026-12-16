@@ -226,7 +226,7 @@ export function StaffDashboardPage() {
   // Set once a blacklist lockdown finishes: the panel lists what was paused,
   // skipped, and could not be switched off, then the staff member closes it.
   const [lockdownSummary, setLockdownSummary] = useState<GuildLockdownSummary | null>(null);
-  // Beta popups stay mounted for their closing animation; non-beta closes at once.
+  // Popups stay mounted for their closing animation.
   const permissionPopup = useBetaPopupValue(permissionGuild);
   const lockdownPopup = useBetaPopupValue(lockdownSummary);
   const shownPermissionGuild = permissionPopup.value;

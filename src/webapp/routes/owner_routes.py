@@ -50,7 +50,7 @@ _AUTO_SYNC = hasattr(locale_feed, "auto_sync_enabled")
 # ──────────────────────────────────────────────────────────────────────────────
 @app.route("/api/site/appearance")
 def api_site_appearance():
-    """The palette the beta interface paints with.
+    """The palette the interface paints with.
 
     Public on purpose: every visitor needs it before the first paint, and a
     colour choice is not a secret. The defaults answer when nothing is stored.

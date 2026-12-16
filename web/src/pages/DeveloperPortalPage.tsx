@@ -131,7 +131,7 @@ export function DeveloperPortalPage() {
   const [appealNotes, setAppealNotes] = useState<Record<string, string>>({});
   const [reviewingAppeal, setReviewingAppeal] = useState("");
 
-  // Beta popups stay mounted for their closing animation; non-beta closes at once.
+  // Popups stay mounted for their closing animation.
   const keyDialogPopup = useBetaPopupValue(keyDialog);
   const keySecretPopup = useBetaPopupValue(keySecret);
   const policyPopup = useBetaPopup(Boolean(me?.access.enabled && !me.access.policy_accepted && !policyDismissed));

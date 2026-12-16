@@ -1,7 +1,7 @@
 """The owner's appearance choice for the website.
 
 One row in ``site_settings`` holds the seed colour, Material 3 scheme and mode
-that the beta interface paints with. The row is in the database rather than on
+that the interface paints with. The row is in the database rather than on
 disk on purpose — production has no persistent disk, so anything outside the
 database is gone after a restart.
 

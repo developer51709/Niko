@@ -67,7 +67,6 @@ import type {
   DeveloperMe,
   DeveloperUsageEntry,
 } from "./types";
-import { setBetaAccess } from "./beta";
 
 export class ApiError extends Error {
   status: number;
@@ -99,12 +98,7 @@ export async function api<T>(path: string, options?: RequestInit): Promise<T> {
   return payload as T;
 }
 
-// The auth answer carries the member's beta state, so it is recorded once here
-// and every dialog that needs it reads the same store rather than asking again.
-export const getAuth = () => api<AuthStatus>("/auth/status").then((status) => {
-  setBetaAccess(status.beta);
-  return status;
-});
+export const getAuth = () => api<AuthStatus>("/auth/status");
 export const getDashboardAccess = () => api<{ blacklisted: boolean; scope?: "user"; reason?: string }>("/api/dashboard/access");
 export const getPublicConfig = () => api<PublicConfig>("/api/config");
 export const getBotEmojis = () => api<BotEmojisResponse>("/api/emojis");

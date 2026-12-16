@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { betaUiEnabled, useBetaAccess } from "../../beta";
 import { Icon } from "../Icon";
 import { Field } from "../dashboard/FormField";
 import { Select } from "../dashboard/Select";
@@ -23,15 +22,14 @@ export type DeveloperKeyMenuItem = {
   onSelect: () => void;
 };
 
-/** How long the beta menu's closing animation runs before it leaves the page. */
+/** How long the menu's closing animation runs before it leaves the page. */
 const MENU_EXIT_MS = 170;
 
 export function DeveloperKeyMenu({ label, items }: { label: string; items: DeveloperKeyMenuItem[] }) {
-  const beta = betaUiEnabled(useBetaAccess());
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
-  // Only the beta menu animates. It stays on the page while it closes, so the
-  // fade can finish before the node is removed.
+  // The menu stays on the page while it closes, so the fade can finish before
+  // the node is removed.
   const [closing, setClosing] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -46,7 +44,7 @@ export function DeveloperKeyMenu({ label, items }: { label: string; items: Devel
 
   const close = useCallback((restoreFocus = false) => {
     if (restoreFocus) buttonRef.current?.focus({ preventScroll: true });
-    if (!beta || !open) {
+    if (!open) {
       setOpen(false);
       setPosition(null);
       setClosing(false);
@@ -62,7 +60,7 @@ export function DeveloperKeyMenu({ label, items }: { label: string; items: Devel
       setClosing(false);
       exitTimer.current = null;
     }, reduced ? 0 : MENU_EXIT_MS);
-  }, [beta, open, clearExit]);
+  }, [open, clearExit]);
 
   useEffect(() => clearExit, [clearExit]);
 
@@ -128,7 +126,7 @@ export function DeveloperKeyMenu({ label, items }: { label: string; items: Devel
       {open && position ? createPortal(
         <div
           ref={menuRef}
-          className={`developer-key-menu-popup${beta ? " is-beta" : ""}${closing ? " is-closing" : ""}`}
+          className={`developer-key-menu-popup${closing ? " is-closing" : ""}`}
           role="menu"
           aria-label={`Actions for ${label}`}
           style={{ left: position.left, top: position.top }}

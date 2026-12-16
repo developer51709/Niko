@@ -123,9 +123,10 @@ class ActivityPageTests(unittest.TestCase):
         self.assertEqual(response.status_code, 401)
 
     def test_the_brand_fonts_are_served_from_this_origin(self):
-        response = self.client.get("/activity/fonts/plus-jakarta-sans.woff2")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.mimetype, "font/woff2")
+        for name in ("google-sans-flex.woff2", "roboto-flex-cyrillic.woff2", "space-mono-400.woff2"):
+            response = self.client.get(f"/activity/fonts/{name}")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.mimetype, "font/woff2")
 
     def test_the_state_serves_artwork_from_this_origin(self):
         """Discord's proxy cannot load YouTube/Spotify art directly."""

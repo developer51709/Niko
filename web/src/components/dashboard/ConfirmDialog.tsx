@@ -1,8 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
-import { betaUiEnabled, useBetaAccess } from "../../beta";
 import { Icon } from "../Icon";
-import { BetaConfirmDialog } from "./BetaConfirmDialog";
+import { useBetaPopup } from "../BetaPopup";
 
 type Props = {
   open: boolean;
@@ -11,7 +10,7 @@ type Props = {
   body: string;
   confirmLabel: string;
   cancelLabel: string;
-  /** A destructive action paints its button red instead of neutral. */
+  /** A destructive action paints its button and its icon red. */
   danger?: boolean;
   /** The action is running, so neither button may fire again. */
   busy?: boolean;
@@ -22,14 +21,14 @@ type Props = {
 /**
  * The dashboard's own confirmation prompt.
  *
- * A browser `confirm()` cannot be styled, ignores the site's theme and blocks
- * the page, so a destructive action asks in a glass card over the app instead:
- * Escape or the backdrop cancels, the safe button takes focus, and the
- * destructive one only fires on an explicit click or Enter on itself.
+ * An icon tile above a centred headline, the explanation under it, and a
+ * tinted footer holding the buttons. The popup rises from behind the page with
+ * a short blur and turn, unless the visitor asked their device for less
+ * motion, in which case it simply fades.
  *
- * A member with beta access and beta mode switched on sees the beta prompt
- * instead. It asks the same question and keeps the same keys, so only the look
- * changes while the new layout is being tried.
+ * It keeps the behaviour a destructive question needs: Escape and the backdrop
+ * cancel, the safe button takes focus, and the destructive one fires only on an
+ * explicit click or Enter on itself.
  */
 export function ConfirmDialog({
   open,
@@ -42,11 +41,10 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: Props) {
-  const beta = useBetaAccess();
   const headingId = useId();
   const bodyId = useId();
   const cancelRef = useRef<HTMLButtonElement>(null);
-  const useBetaLook = betaUiEnabled(beta);
+  const { visible, closing } = useBetaPopup(open);
 
   useEffect(() => {
     if (!open) return;
@@ -61,49 +59,32 @@ export function ConfirmDialog({
     return () => document.removeEventListener("keydown", handle);
   }, [open, busy, onCancel]);
 
-  // The beta prompt stays mounted while it closes, so its exit animation can
-  // run; it hides itself when the animation ends. The plain prompt is removed
-  // at once, which is what it always did.
-  if (useBetaLook) {
-    return (
-      <BetaConfirmDialog
-        open={open}
-        title={title}
-        body={body}
-        confirmLabel={confirmLabel}
-        cancelLabel={cancelLabel}
-        danger={danger}
-        busy={busy}
-        onConfirm={onConfirm}
-        onCancel={onCancel}
-      />
-    );
-  }
-
-  if (!open) return null;
+  if (!visible) return null;
 
   return createPortal(
     <div
-      className="confirm-backdrop"
+      className={`beta-confirm-backdrop${closing ? " is-closing" : ""}`}
       onMouseDown={(event) => {
         // Only a click that starts and ends on the backdrop dismisses: a drag
-        // out of the card (selecting the traceback text) must not cancel it.
+        // out of the card must not cancel it.
         if (event.target === event.currentTarget && !busy) onCancel();
       }}
     >
       <div
-        className="confirm-dialog"
+        className={`beta-confirm${danger ? " is-danger" : ""}${closing ? " is-closing" : ""}`}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={headingId}
         aria-describedby={bodyId}
       >
-        <span className="confirm-dialog-mark" aria-hidden="true">
-          <Icon name={danger ? "alert" : "check"} size={18} />
-        </span>
-        <h2 id={headingId}>{title}</h2>
-        <p id={bodyId}>{body}</p>
-        <div className="confirm-dialog-actions">
+        <header className="beta-confirm-header">
+          <span className="beta-confirm-media" aria-hidden="true">
+            <Icon name={danger ? "alert" : "check"} size={22} />
+          </span>
+          <h2 id={headingId} className="beta-confirm-title">{title}</h2>
+          <p id={bodyId} className="beta-confirm-text">{body}</p>
+        </header>
+        <footer className="beta-confirm-footer">
           <button
             ref={cancelRef}
             type="button"
@@ -121,7 +102,7 @@ export function ConfirmDialog({
           >
             {busy ? `${confirmLabel}…` : confirmLabel}
           </button>
-        </div>
+        </footer>
       </div>
     </div>,
     document.body,

@@ -20,7 +20,12 @@ import "./styles/beta-appearance.css";
 import "./styles/beta-cards.css";
 import "./styles/beta-flat.css";
 import "./styles/beta-popups.css";
+import { applyAppearance } from "./appearance";
 import { installFontTester } from "./fontTester";
+
+// Paint the default palette before the first render, then App refreshes it with
+// the owner's saved choice once the request answers.
+applyAppearance();
 
 // Public on purpose: the typeface tester is for anyone with a console, not just
 // an owner session, so it is installed before the app renders.

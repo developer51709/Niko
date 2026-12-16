@@ -29,8 +29,9 @@ Set these in the bot's environment (see `env.example`):
 `https://activities.example.com/` then serves the panel, the hashed Vite
 assets under `…/activity/assets/`, `…/activity/sdk.js`, its self-hosted fonts
 and `/api/activity/*` is the control API. The panel is a second Vite entry
-point (`web/activity/index.html`) that imports the site's own stylesheet, so
-rebuild it with `npm run build:activity` whenever its source changes. Opening
+point (`web/activity/index.html`) that imports the site's base and flat UI
+stylesheets and self-hosts its brand fonts, so rebuild it with
+`npm run build:activity` whenever its source changes. Opening
 the panel in a normal browser is safe: without Discord's iframe it shows
 "open the player from Discord" and does nothing.
 

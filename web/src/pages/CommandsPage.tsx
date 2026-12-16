@@ -1,8 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getCommands } from "../api";
 import { Footer } from "../components/Footer";
 import { Icon } from "../components/Icon";
-import { betaUiEnabled, useBetaAccess } from "../beta";
 import { PublicHeader } from "../components/PublicHeader";
 import { PublicPageIntro } from "../components/PublicPageIntro";
 import { type Translate, useLanguage, useStrings } from "../i18n";
@@ -128,97 +127,24 @@ function commandKey(command: Command) {
   return `${normalizeType(command)}-${command.context_type || ""}-${command.category}-${command.name}`;
 }
 
-type CommandSelection = { command: Command; key: string; originEl: HTMLButtonElement };
+type CommandSelection = { command: Command; key: string };
 
-function CommandDetailDialog({ command, originEl, onClose }: { command: Command; originEl: HTMLButtonElement; onClose: () => void }) {
+function CommandDetailDialog({ command, onClose }: { command: Command; onClose: () => void }) {
   const dialogRef = useRef<HTMLElement>(null);
-  const scrimRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState(false);
-  const [entered, setEntered] = useState(false);
-  const beta = betaUiEnabled(useBetaAccess());
-  const [betaClosing, setBetaClosing] = useState(false);
+  const [exiting, setExiting] = useState(false);
   const { t } = useStrings("commands");
   const { describe, describeParameter } = useCommandCopy();
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const requestCloseRef = useRef<() => void>(() => {});
-  const openAnimation = useRef<Animation | null>(null);
-  const closeAnimation = useRef<Animation | null>(null);
-  const scrimAnimation = useRef<Animation | null>(null);
-  const enterTimer = useRef<number | null>(null);
   const closeTimer = useRef<number | null>(null);
-  const finalRect = useRef<DOMRect | null>(null);
-  const fallbackOrigin = useRef<DOMRect | null>(null);
   const closing = useRef(false);
   const closed = useRef(false);
 
-  // The popup is the card, expanded: measure both boxes before the first paint
-  // so the dialog can start exactly on top of the card and grow into place.
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    const scrim = scrimRef.current;
-    if (!dialog || !scrim) return;
-    // Beta uses the shared popup rise instead of expanding out of the card.
-    if (beta) {
-      scrim.style.opacity = "1";
-      setEntered(true);
-      return;
-    }
-    const rect = dialog.getBoundingClientRect();
-    finalRect.current = rect;
-    fallbackOrigin.current = originEl.getBoundingClientRect();
-
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      scrim.style.opacity = "1";
-      setEntered(true);
-      return;
-    }
-
-    const origin = fallbackOrigin.current;
-    if (!origin.width || !origin.height || !rect.width || !rect.height) {
-      scrim.style.opacity = "1";
-      setEntered(true);
-      return;
-    }
-
-    // Only the dim layer fades; the dialog stays opaque so its title is visible
-    // from the first frame of the expansion.
-    scrim.style.opacity = "0";
-    const scrimAnim = scrim.animate(
-      [{ opacity: 0 }, { opacity: 1 }],
-      { duration: 220, easing: "ease-out", fill: "both" },
-    );
-    const dialogAnim = dialog.animate(
-      [
-        {
-          transform: `translate(${origin.left - rect.left}px, ${origin.top - rect.top}px) scale(${origin.width / rect.width}, ${origin.height / rect.height})`,
-        },
-        { transform: "translate(0px, 0px) scale(1, 1)" },
-      ],
-      { duration: 440, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "both" },
-    );
-    openAnimation.current = dialogAnim;
-    scrimAnimation.current = scrimAnim;
-    // Let the header travel with the expanding surface, then reveal the body
-    // and footer in place instead of stretching them with the card.
-    enterTimer.current = window.setTimeout(() => setEntered(true), 250);
-
-    return () => {
-      if (enterTimer.current !== null) {
-        window.clearTimeout(enterTimer.current);
-        enterTimer.current = null;
-      }
-      dialogAnim.cancel();
-      scrimAnim.cancel();
-    };
-  }, [originEl, beta]);
-
   useEffect(() => () => {
-    if (enterTimer.current !== null) window.clearTimeout(enterTimer.current);
     if (closeTimer.current !== null) window.clearTimeout(closeTimer.current);
-    closeAnimation.current?.cancel();
-    scrimAnimation.current?.cancel();
   }, []);
 
   // Escape closes, Tab stays inside the dialog, and focus returns to the card
@@ -286,72 +212,20 @@ function CommandDetailDialog({ command, originEl, onClose }: { command: Command;
     onCloseRef.current();
   };
 
-  // Closing is the opening in reverse: the new sections fade out, then the
-  // surface contracts back onto the card it came from before unmounting.
+  // Play the shared popup exit before unmounting.
   const requestClose = () => {
     if (closing.current) return;
     closing.current = true;
-    if (beta) {
-      setBetaClosing(true);
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      closeTimer.current = window.setTimeout(finishClose, reduced ? 0 : 300);
-      return;
-    }
-    setEntered(false);
-    if (enterTimer.current !== null) {
-      window.clearTimeout(enterTimer.current);
-      enterTimer.current = null;
-    }
-
-    const dialog = dialogRef.current;
-    const scrim = scrimRef.current;
-    const rect = finalRect.current;
-    const origin = originEl.isConnected ? originEl.getBoundingClientRect() : fallbackOrigin.current;
-    if (!dialog || !scrim || !rect || !origin || !origin.width || !origin.height) {
-      finishClose();
-      return;
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      finishClose();
-      return;
-    }
-
-    // Read the live values before cancelling the opening animation so closing
-    // midway through it continues from wherever the dialog currently is.
-    const currentTransform = window.getComputedStyle(dialog).transform;
-    const currentScrimOpacity = window.getComputedStyle(scrim).opacity;
-    openAnimation.current?.cancel();
-    scrimAnimation.current?.cancel();
-    // The inline opacity is the pre-animation 0. Pin it to the value we just
-    // read so cancelling the opening animation cannot blink the scrim off.
-    scrim.style.opacity = currentScrimOpacity;
-
-    const dialogAnim = dialog.animate(
-      [
-        { transform: currentTransform === "none" ? "translate(0px, 0px) scale(1, 1)" : currentTransform },
-        {
-          transform: `translate(${origin.left - rect.left}px, ${origin.top - rect.top}px) scale(${origin.width / rect.width}, ${origin.height / rect.height})`,
-        },
-      ],
-      { duration: 340, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "both" },
-    );
-    closeAnimation.current = dialogAnim;
-    scrimAnimation.current = scrim.animate(
-      [{ opacity: currentScrimOpacity }, { opacity: 0 }],
-      { duration: 300, easing: "ease-in", fill: "both" },
-    );
-    dialogAnim.onfinish = finishClose;
-    // Animations can be cancelled by a browser tab switch; never leave the
-    // dialog stuck open waiting for a finish event that will not arrive.
-    closeTimer.current = window.setTimeout(finishClose, 400);
+    setExiting(true);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    closeTimer.current = window.setTimeout(finishClose, reduced ? 0 : 300);
   };
 
   requestCloseRef.current = requestClose;
 
   return (
-    <div className={`command-dialog-backdrop${betaClosing ? " is-closing" : ""}`} role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) requestClose(); }}>
-      <div className="command-dialog-scrim" aria-hidden="true" ref={scrimRef} />
-      <section className={`command-dialog${entered ? " is-ready" : ""}${betaClosing ? " is-closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="command-dialog-title" aria-describedby="command-dialog-description" ref={dialogRef}>
+    <div className={`command-dialog-backdrop${exiting ? " is-closing" : ""}`} role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) requestClose(); }}>
+      <section className={`command-dialog${exiting ? " is-closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="command-dialog-title" aria-describedby="command-dialog-description" ref={dialogRef}>
         <header className="command-dialog-header">
           <div className="command-dialog-heading">
             <span className="beta-popup-media" aria-hidden="true"><Icon name="terminal" size={22} /></span>
@@ -523,12 +397,11 @@ export function CommandsPage() {
         {!loading && <div className="commands-grid">
           {filtered.map((command) => {
             const key = commandKey(command);
-            const isOrigin = selected?.key === key;
             return <button
-              className={`command-card${isOrigin ? " is-origin" : ""}`}
+              className="command-card"
               type="button"
               key={key}
-              onClick={(event) => setSelected({ command, key, originEl: event.currentTarget })}
+              onClick={() => setSelected({ command, key })}
               aria-label={t("card.view", { name: command.name })}
             >
               <span className="command-card-title">
@@ -548,7 +421,7 @@ export function CommandsPage() {
         </div>}
       </main>
       <Footer />
-      {selected && <CommandDetailDialog key={selected.key} command={selected.command} originEl={selected.originEl} onClose={() => setSelected(null)} />}
+      {selected && <CommandDetailDialog key={selected.key} command={selected.command} onClose={() => setSelected(null)} />}
     </>
   );
 }

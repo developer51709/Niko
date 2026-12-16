@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { betaUiEnabled, useBetaAccess } from "../beta";
 
 /** How long the closing animation runs before a popup leaves the page. */
 export const POPUP_EXIT_MS = 300;
@@ -10,14 +9,12 @@ function reducedMotion() {
 }
 
 /**
- * Keeps a beta popup on the page while its closing animation runs.
+ * Keeps a popup on the page while its closing animation runs.
  *
- * Without beta the popup opens and closes at once, as it always did. With beta
- * it stays mounted for one closing beat with `closing` set, so the stylesheet
- * can play the same blur-and-turn exit as the beta confirmation prompt.
+ * It stays mounted for one closing beat with `closing` set, so the stylesheet
+ * can play the blur-and-turn exit without a hard cut.
  */
 export function useBetaPopup(open: boolean, exitMs = POPUP_EXIT_MS) {
-  const beta = betaUiEnabled(useBetaAccess());
   const [mounted, setMounted] = useState(open);
 
   useEffect(() => {
@@ -26,17 +23,13 @@ export function useBetaPopup(open: boolean, exitMs = POPUP_EXIT_MS) {
       return;
     }
     if (!mounted) return;
-    if (!beta) {
-      setMounted(false);
-      return;
-    }
     const timer = window.setTimeout(() => setMounted(false), reducedMotion() ? 0 : exitMs);
     return () => window.clearTimeout(timer);
-  }, [open, mounted, beta, exitMs]);
+  }, [open, mounted, exitMs]);
 
-  const visible = beta ? open || mounted : open;
-  const closing = beta && mounted && !open;
-  return { beta, visible, closing };
+  const visible = open || mounted;
+  const closing = mounted && !open;
+  return { visible, closing };
 }
 
 /**
@@ -63,7 +56,6 @@ export function useBetaPopupValue<T>(value: T | null | undefined, exitMs = POPUP
  * length of the closing animation and reports `closing` meanwhile.
  */
 export function useBetaPopupDismiss(onClose: () => void, exitMs = POPUP_EXIT_MS) {
-  const beta = betaUiEnabled(useBetaAccess());
   const [closing, setClosing] = useState(false);
   const timer = useRef<number | null>(null);
   const onCloseRef = useRef(onClose);
@@ -75,16 +67,12 @@ export function useBetaPopupDismiss(onClose: () => void, exitMs = POPUP_EXIT_MS)
 
   const dismiss = useCallback(() => {
     if (closing) return;
-    if (!beta) {
-      onCloseRef.current();
-      return;
-    }
     setClosing(true);
     timer.current = window.setTimeout(() => {
       timer.current = null;
       onCloseRef.current();
     }, reducedMotion() ? 0 : exitMs);
-  }, [beta, closing, exitMs]);
+  }, [closing, exitMs]);
 
-  return { beta, closing, dismiss };
+  return { closing, dismiss };
 }

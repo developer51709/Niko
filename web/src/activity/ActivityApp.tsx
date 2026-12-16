@@ -3,7 +3,6 @@ import type { ReactNode, SyntheticEvent } from "react";
 import { AnimatedDetails } from "../components/AnimatedDetails";
 import { DiscordMarkdown } from "../components/DiscordMarkdown";
 import { Icon } from "../components/Icon";
-import { ShaderBackground } from "../components/ShaderBackground";
 import { ToastHost } from "../components/ToastHost";
 import { notifyError } from "../utils/toast";
 
@@ -227,13 +226,10 @@ function PlaylistCard({ playlist, owned, canPlay, canAdd, onPlay, onAdd, loadTra
   );
 }
 
-/** The site backdrop, glass shell and toast stack wrap every player state. */
+/** The site canvas, shell and toast stack wrap every player state. */
 function ActivityFrame({ children }: { children: ReactNode }) {
   return (
     <>
-      <div className="site-ambient" aria-hidden="true">
-        <ShaderBackground className="ambient-effect-canvas" />
-      </div>
       <div className="site-content">{children}</div>
       <ToastHost />
     </>

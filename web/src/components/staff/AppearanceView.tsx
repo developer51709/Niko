@@ -22,7 +22,7 @@ const SWATCHES = ["#4f7cff", "#ff5ca8", "#8b5cf6", "#22c55e", "#f59e0b", "#ef444
  * It edits the same three choices the portfolio's palette page makes — seed
  * colour, Material 3 scheme and light or dark mode — and shows them on a card
  * that wears the site's own tokens. Saving writes the document, then paints it,
- * so the beta interface follows at once.
+ * so the site follows at once.
  */
 export function AppearanceView({ csrfToken }: { csrfToken?: string }) {
   const [settings, setSettings] = useState<AppearanceSettings>(DEFAULT_APPEARANCE);
@@ -70,7 +70,7 @@ export function AppearanceView({ csrfToken }: { csrfToken?: string }) {
         <div>
           <span className="panel-kicker">Website</span>
           <h2>Site appearance</h2>
-          <p>One seed colour grows into every surface and accent. Members with beta on see this palette; everyone else keeps the shipped colours.</p>
+          <p>One seed colour grows into every surface and accent. Every visitor sees this palette across the site.</p>
         </div>
       </header>
 
@@ -158,7 +158,7 @@ export function AppearanceView({ csrfToken }: { csrfToken?: string }) {
           </div>
 
           <div className="staff-panel-footer">
-            <span>This palette applies to the beta interface only.</span>
+            <span>This palette applies to the whole site.</span>
             <button type="button" className="button button-primary" onClick={save} disabled={saving || loading}>
               <Icon name="check" />
               {saving ? "Saving…" : "Save appearance"}

@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
-import { betaUiEnabled, useBetaAccess } from "../beta";
 import { useStrings } from "../i18n";
 import { dashboardHref } from "../router";
 import { Icon } from "./Icon";
@@ -34,8 +33,7 @@ export function PublicHeaderActions({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLElement>(null);
   const [placement, setPlacement] = useState<{ top: number; right: number } | null>(null);
-  // Beta only: the menu stays on the page while it closes, so the fade can run.
-  const beta = betaUiEnabled(useBetaAccess());
+  // The menu stays on the page while it closes, so the fade can run.
   const [visible, setVisible] = useState(menuOpen);
   const [closing, setClosing] = useState(false);
 
@@ -46,10 +44,6 @@ export function PublicHeaderActions({
       return;
     }
     if (!visible) return;
-    if (!beta) {
-      setVisible(false);
-      return;
-    }
     const reduced = typeof window !== "undefined"
       && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     setClosing(true);
@@ -58,12 +52,10 @@ export function PublicHeaderActions({
       setClosing(false);
     }, reduced ? 0 : 180);
     return () => window.clearTimeout(timer);
-  }, [menuOpen, visible, beta]);
+  }, [menuOpen, visible]);
 
-  // The menu is portalled to <body>: the header carries a backdrop-filter, which
-  // turns it into a backdrop root, so a menu nested inside it has only the
-  // header's own wash to blur and ends up looking transparent. Out here it frosts
-  // the page and the animated backdrop like every other glass panel.
+  // The menu is portalled to <body> so header overflow and stacking contexts
+  // cannot clip it or trap it under page content.
   useLayoutEffect(() => {
     if (!visible) {
       setPlacement(null);
@@ -107,14 +99,14 @@ export function PublicHeaderActions({
           aria-controls="dashboard-navigation-menu"
           onClick={onMenuToggle}
         >
-          {beta ? <MenuGlyph open={menuOpen} /> : <Icon name={menuOpen ? "close" : "menu"} />}
+          <MenuGlyph open={menuOpen} />
           <span>{t("header.menu")}</span>
         </button>
         {visible && createPortal(
           <nav
             id="dashboard-navigation-menu"
             ref={popoverRef}
-            className={`dashboard-menu-popover${beta ? " is-beta" : ""}${closing ? " is-closing" : ""}`}
+            className={`dashboard-menu-popover${closing ? " is-closing" : ""}`}
             aria-label={t("header.dashboardNavigation")}
             style={{
               top: placement?.top ?? 0,
@@ -155,42 +147,40 @@ export function PublicHeaderActions({
       <a className="button button-small button-primary public-invite-link" href={inviteUrl || "#"} target="_blank" rel="noreferrer">
         {t("header.add")}
       </a>
-      {beta && (
-        <div className="dashboard-menu public-mobile-menu">
-          <button
-            ref={triggerRef}
-            className="button button-small button-muted dashboard-menu-trigger"
-            type="button"
-            aria-expanded={menuOpen}
-            aria-controls="public-navigation-menu"
-            onClick={onMenuToggle}
+      <div className="dashboard-menu public-mobile-menu">
+        <button
+          ref={triggerRef}
+          className="button button-small button-muted dashboard-menu-trigger"
+          type="button"
+          aria-expanded={menuOpen}
+          aria-controls="public-navigation-menu"
+          onClick={onMenuToggle}
+        >
+          <MenuGlyph open={menuOpen} />
+          <span>{t("header.menu")}</span>
+        </button>
+        {visible && createPortal(
+          <nav
+            id="public-navigation-menu"
+            ref={popoverRef}
+            className={`dashboard-menu-popover${closing ? " is-closing" : ""}`}
+            aria-label={t("header.mainNavigation")}
+            style={{
+              top: placement?.top ?? 0,
+              right: placement?.right ?? 0,
+              visibility: placement ? "visible" : "hidden",
+            }}
           >
-            <MenuGlyph open={menuOpen} />
-            <span>{t("header.menu")}</span>
-          </button>
-          {visible && createPortal(
-            <nav
-              id="public-navigation-menu"
-              ref={popoverRef}
-              className={`dashboard-menu-popover${beta ? " is-beta" : ""}${closing ? " is-closing" : ""}`}
-              aria-label={t("header.mainNavigation")}
-              style={{
-                top: placement?.top ?? 0,
-                right: placement?.right ?? 0,
-                visibility: placement ? "visible" : "hidden",
-              }}
-            >
-              <span className="dashboard-menu-label">{t("header.navigate")}</span>
-              {publicLinks.map((link) => (
-                <a key={link.path} href={link.path} onClick={onNavigate(link.path)}>
-                  {t(link.key)}
-                </a>
-              ))}
-            </nav>,
-            document.body,
-          )}
-        </div>
-      )}
+            <span className="dashboard-menu-label">{t("header.navigate")}</span>
+            {publicLinks.map((link) => (
+              <a key={link.path} href={link.path} onClick={onNavigate(link.path)}>
+                {t(link.key)}
+              </a>
+            ))}
+          </nav>,
+          document.body,
+        )}
+      </div>
     </>
   );
 }

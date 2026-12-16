@@ -565,7 +565,7 @@ export function CustomizationSettings({ guildId, config, csrfToken }: { guildId:
   };
   const [editor, setEditor] = useState<"avatar" | "banner" | "name" | "bio" | null>(null);
   const [imageChoice, setImageChoice] = useState<"avatar" | "banner" | null>(null);
-  // Beta popups stay mounted for their closing animation; non-beta closes at once.
+  // Popups stay mounted for their closing animation.
   const imagePopup = useBetaPopupValue(imageChoice);
   const editorPopup = useBetaPopupValue(editor);
   const shownImageChoice = imagePopup.value;

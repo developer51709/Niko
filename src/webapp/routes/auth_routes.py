@@ -2,7 +2,6 @@
 
 from utils import logging
 
-from .. import beta
 from .. import server as _server
 from .. import test_access
 
@@ -334,7 +333,4 @@ def auth_status():
         "csrf_token":      session["csrf_token"],
         "blacklisted":     bool(blacklist_entry),
         "blacklist_reason": (blacklist_entry.get("reason") or "No reason provided.") if blacklist_entry else None,
-        # Beta access and the member's own switch. The site only shows beta UI
-        # when both are true, so a revoke also hides it on the next page load.
-        "beta":            beta.access_state(str(session["user"].get("id") or "")),
     })

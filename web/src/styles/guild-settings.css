@@ -4,8 +4,7 @@
 .dashboard-menu { position: relative; }
 .dashboard-menu-trigger { gap: 8px; }
 .dashboard-menu-trigger .icon { width: 15px; height: 15px; }
-/* Same frosted panel as the dashboard's cards and panels, so the menu reads as
-   another sheet of glass over the page rather than a separate dark slab. */
+/* Menu popover: layout only; the flat card rules supply its surface. */
 .dashboard-menu-popover {
   position: fixed;
   z-index: 70;
@@ -19,13 +18,12 @@
   box-shadow: var(--shadow-soft);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
   backdrop-filter: blur(18px) saturate(140%);
-  animation: dash-menu-in .16s ease both;
+  transform-origin: top right;
+  animation: beta-menu-in .17s cubic-bezier(.17, .67, .51, 1) both;
 }
-/* Beta only: a softer open, and a close that runs instead of a hard cut. */
-.dashboard-menu-popover.is-beta { transform-origin: top right; animation: beta-menu-in .17s cubic-bezier(.17, .67, .51, 1) both; }
 .dashboard-menu-popover.is-closing { animation: beta-menu-out .17s ease-in both; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-menu-popover.is-beta, .dashboard-menu-popover.is-closing { animation: none; }
+  .dashboard-menu-popover, .dashboard-menu-popover.is-closing { animation: none; }
 }
 .dashboard-menu-popover a {
   display: flex;
@@ -66,12 +64,6 @@
 .ticket-admin-row > div { min-width: 0; }
 .ticket-admin-row > div > strong,
 .ticket-admin-row > div > small { display: block; }
-@keyframes dash-menu-in {
-  from { opacity: 0; transform: translateY(-4px) scale(.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-
 .dashboard-layout { grid-template-columns: 268px minmax(0, 1fr); background: transparent; }
 .dash-sidebar { padding: 29px 18px 20px; background: rgba(8, 9, 11, .72); border-right: 1px solid var(--line); backdrop-filter: blur(22px) saturate(150%); -webkit-backdrop-filter: blur(22px) saturate(150%); }
 .dash-sidebar-brand { display: none; }
@@ -849,13 +841,12 @@
   .ai-experiment-dialog { background: #101215; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 
-/* ── Beta sidebar ───────────────────────────────────────────────────────────
-   A quieter rail: one sheet of glass, an accent edge, nav rows that sit on the
-   page instead of floating over it, and on mobile a drawer that slides, fades
-   and lets its rows land one after another. Every rule is gated on the beta
-   attribute, so a member without beta keeps the rail exactly as it was. */
+/* ── Dashboard sidebar ─────────────────────────────────────────────────────
+   A quieter rail: one flat surface, nav rows that sit on the page instead of
+   floating over it, and on mobile a drawer that slides, fades and lets its
+   rows land one after another. */
 
-[data-beta="on"] .dashboard-layout .dash-sidebar {
+:root .dashboard-layout .dash-sidebar {
   padding: 26px 16px 18px;
   background: var(--beta-sidebar);
   border-right: 0;
@@ -864,26 +855,26 @@
   -webkit-backdrop-filter: none;
 }
 /* The rail is one flat panel, with no edge line and no gradient. */
-[data-beta="on"] .dashboard-layout .dash-sidebar::after {
+:root .dashboard-layout .dash-sidebar::after {
   content: none;
   display: none;
 }
-[data-beta="on"] .dashboard-layout .side-rail-heading { margin: 26px 8px 10px; }
-[data-beta="on"] .dashboard-layout .side-label,
-[data-beta="on"] .dashboard-layout .side-settings-caption {
+:root .dashboard-layout .side-rail-heading { margin: 26px 8px 10px; }
+:root .dashboard-layout .side-label,
+:root .dashboard-layout .side-settings-caption {
   color: var(--beta-dim);
   letter-spacing: .15em;
   font-size: 9px;
 }
-[data-beta="on"] .dashboard-layout .side-label-settings {
+:root .dashboard-layout .side-label-settings {
   margin: 22px 8px 8px;
   padding-top: 15px;
   border-top: 0;
 }
-[data-beta="on"] .dashboard-layout .rail-status { color: var(--sage); opacity: .85; }
+:root .dashboard-layout .rail-status { color: var(--sage); opacity: .85; }
 
-[data-beta="on"] .dashboard-layout .dash-nav { gap: 2px; }
-[data-beta="on"] .dashboard-layout .dash-nav button {
+:root .dashboard-layout .dash-nav { gap: 2px; }
+:root .dashboard-layout .dash-nav button {
   position: relative;
   min-height: 40px;
   gap: 11px;
@@ -896,28 +887,28 @@
   font-size: 12px;
   transition: color .18s ease, background .18s ease, transform .18s ease;
 }
-[data-beta="on"] .dashboard-layout .dash-nav button .icon {
+:root .dashboard-layout .dash-nav button .icon {
   width: 16px;
   height: 16px;
   opacity: .8;
   transition: color .18s ease, opacity .18s ease, transform .18s ease;
 }
-[data-beta="on"] .dashboard-layout .dash-nav button:hover {
+:root .dashboard-layout .dash-nav button:hover {
   color: var(--beta-ink);
   background: var(--beta-card-muted);
   transform: none;
 }
-[data-beta="on"] .dashboard-layout .dash-nav button:hover .icon { opacity: 1; }
-[data-beta="on"] .dashboard-layout .dash-nav button.active {
+:root .dashboard-layout .dash-nav button:hover .icon { opacity: 1; }
+:root .dashboard-layout .dash-nav button.active {
   color: var(--beta-on-primary);
   background: var(--beta-accent);
   border: 0;
   box-shadow: none;
   transform: none;
 }
-[data-beta="on"] .dashboard-layout .dash-nav button.active .icon { color: var(--beta-on-primary); opacity: 1; }
-[data-beta="on"] .dashboard-layout .dash-nav button.active::before { content: none; display: none; }
-[data-beta="on"] .dashboard-layout .dash-nav button .nav-badge {
+:root .dashboard-layout .dash-nav button.active .icon { color: var(--beta-on-primary); opacity: 1; }
+:root .dashboard-layout .dash-nav button.active::before { content: none; display: none; }
+:root .dashboard-layout .dash-nav button .nav-badge {
   margin-left: auto;
   padding: 1px 6px;
   border-radius: 99px;
@@ -926,12 +917,12 @@
   font-size: 9px;
   font-weight: 700;
 }
-[data-beta="on"] .dashboard-layout .dash-nav button.active .nav-badge {
+:root .dashboard-layout .dash-nav button.active .nav-badge {
   background: color-mix(in srgb, var(--beta-on-primary) 18%, transparent);
   color: var(--beta-on-primary);
 }
 
-[data-beta="on"] .dashboard-layout .side-guild {
+:root .dashboard-layout .side-guild {
   margin: 2px 2px 12px;
   padding: 11px 12px;
   background: var(--beta-card);
@@ -940,27 +931,27 @@
   box-shadow: none;
   transition: background .18s ease;
 }
-[data-beta="on"] .dashboard-layout .side-guild:hover {
+:root .dashboard-layout .side-guild:hover {
   background: var(--beta-card-raised);
 }
-[data-beta="on"] .dashboard-layout .side-guild .avatar,
-[data-beta="on"] .dashboard-layout .side-guild .guild-avatar {
+:root .dashboard-layout .side-guild .avatar,
+:root .dashboard-layout .side-guild .guild-avatar {
   border-radius: 10px;
   border: 0;
   box-shadow: none;
 }
-[data-beta="on"] .dashboard-layout .side-guild strong { font-size: 12px; }
-[data-beta="on"] .dashboard-layout .side-guild small { color: var(--beta-dim); opacity: 1; }
-[data-beta="on"] .dashboard-layout .side-settings-caption { border-top: 0; padding: 14px 8px 6px; }
-[data-beta="on"] .dashboard-layout .side-settings-caption small { color: var(--beta-dim); }
+:root .dashboard-layout .side-guild strong { font-size: 12px; }
+:root .dashboard-layout .side-guild small { color: var(--beta-dim); opacity: 1; }
+:root .dashboard-layout .side-settings-caption { border-top: 0; padding: 14px 8px 6px; }
+:root .dashboard-layout .side-settings-caption small { color: var(--beta-dim); }
 
-[data-beta="on"] .dashboard-layout .sidebar-bottom {
+:root .dashboard-layout .sidebar-bottom {
   padding: 16px 8px 2px;
   border-top: 0;
 }
-[data-beta="on"] .dashboard-layout .sidebar-bottom .online-label { color: var(--beta-muted); font-size: 10px; }
-[data-beta="on"] .dashboard-layout .sidebar-bottom small { color: var(--beta-dim); font-size: 9.5px; }
-[data-beta="on"] .dashboard-layout .sidebar-bottom a {
+:root .dashboard-layout .sidebar-bottom .online-label { color: var(--beta-muted); font-size: 10px; }
+:root .dashboard-layout .sidebar-bottom small { color: var(--beta-dim); font-size: 9.5px; }
+:root .dashboard-layout .sidebar-bottom a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -973,14 +964,14 @@
   font-size: 11px;
   transition: color .18s ease, background .18s ease, gap .18s ease;
 }
-[data-beta="on"] .dashboard-layout .sidebar-bottom a:hover {
+:root .dashboard-layout .sidebar-bottom a:hover {
   color: var(--beta-ink);
   background: var(--beta-card-raised);
   gap: 9px;
 }
 
 @media (max-width: 900px) {
-  [data-beta="on"] .dashboard-layout .dash-sidebar {
+  :root .dashboard-layout .dash-sidebar {
     background: var(--beta-sidebar);
     border-right: 0;
     box-shadow: none;
@@ -988,33 +979,33 @@
     opacity: 0;
     transition: transform .42s cubic-bezier(.16, .84, .44, 1), opacity .26s ease, visibility 0s linear .42s;
   }
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open {
+  :root .dashboard-layout .dash-sidebar.is-open {
     transform: none;
     opacity: 1;
     transition: transform .42s cubic-bezier(.16, .84, .44, 1), opacity .22s ease, visibility 0s;
   }
-  [data-beta="on"] .dashboard-layout .dash-sidebar::after { display: none; }
-  [data-beta="on"] .dashboard-sidebar-backdrop {
+  :root .dashboard-layout .dash-sidebar::after { display: none; }
+  :root .dashboard-sidebar-backdrop {
     background: rgba(3, 4, 6, .46);
     -webkit-backdrop-filter: blur(3px);
     backdrop-filter: blur(3px);
     transition: opacity .32s ease, visibility 0s linear .32s;
   }
-  [data-beta="on"] .dashboard-sidebar-backdrop.is-visible { transition-delay: 0s; }
+  :root .dashboard-sidebar-backdrop.is-visible { transition-delay: 0s; }
   /* Rows land one after another as the drawer settles. */
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button {
+  :root .dashboard-layout .dash-sidebar.is-open .dash-nav button {
     animation: beta-rail-row-in .36s cubic-bezier(.16, .84, .44, 1) backwards;
   }
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(1) { animation-delay: .07s; }
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(2) { animation-delay: .10s; }
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(3) { animation-delay: .13s; }
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(4) { animation-delay: .16s; }
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(n+5) { animation-delay: .19s; }
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-guild,
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-settings-caption,
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-rail-heading,
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-mobile-controls,
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .sidebar-bottom {
+  :root .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(1) { animation-delay: .07s; }
+  :root .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(2) { animation-delay: .10s; }
+  :root .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(3) { animation-delay: .13s; }
+  :root .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(4) { animation-delay: .16s; }
+  :root .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(n+5) { animation-delay: .19s; }
+  :root .dashboard-layout .dash-sidebar.is-open .side-guild,
+  :root .dashboard-layout .dash-sidebar.is-open .side-settings-caption,
+  :root .dashboard-layout .dash-sidebar.is-open .side-rail-heading,
+  :root .dashboard-layout .dash-sidebar.is-open .dash-mobile-controls,
+  :root .dashboard-layout .dash-sidebar.is-open .sidebar-bottom {
     animation: beta-rail-row-in .36s cubic-bezier(.16, .84, .44, 1) both;
   }
 }
@@ -1024,14 +1015,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-beta="on"] .dashboard-layout .dash-sidebar,
-  [data-beta="on"] .dashboard-sidebar-backdrop { transition-duration: .01ms; }
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-nav button,
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-guild,
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-settings-caption,
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .side-rail-heading,
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .dash-mobile-controls,
-  [data-beta="on"] .dashboard-layout .dash-sidebar.is-open .sidebar-bottom { animation: none; }
+  :root .dashboard-layout .dash-sidebar,
+  :root .dashboard-sidebar-backdrop { transition-duration: .01ms; }
+  :root .dashboard-layout .dash-sidebar.is-open .dash-nav button,
+  :root .dashboard-layout .dash-sidebar.is-open .side-guild,
+  :root .dashboard-layout .dash-sidebar.is-open .side-settings-caption,
+  :root .dashboard-layout .dash-sidebar.is-open .side-rail-heading,
+  :root .dashboard-layout .dash-sidebar.is-open .dash-mobile-controls,
+  :root .dashboard-layout .dash-sidebar.is-open .sidebar-bottom { animation: none; }
 }
 
 /* ── Menu glyph ─────────────────────────────────────────────────────────────

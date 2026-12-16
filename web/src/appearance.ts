@@ -14,9 +14,8 @@ import {
  *
  * One seed colour and one Material 3 scheme produce every surface, line and
  * accent role, for light or dark. `applyAppearance` writes those roles onto the
- * document's CSS variables, so the whole beta interface follows the owner's
- * choice with no re-render — and `clearAppearance` puts the shipped palette
- * back for everyone else.
+ * document's CSS variables, so the whole interface follows the owner's choice
+ * with no re-render.
  */
 export type AppearanceScheme =
   | "expressive"
@@ -190,31 +189,25 @@ export function appearanceVars(value?: Partial<AppearanceSettings> | null): Reco
   };
 }
 
-const VAR_NAMES = Object.keys(appearanceVars(DEFAULT_APPEARANCE));
-
 /** Write the palette onto the document, so every token-driven rule follows. */
 export function applyAppearance(value?: Partial<AppearanceSettings> | null): AppearanceSettings {
   const settings = appearanceSettings(value);
   const root = document.documentElement;
-  for (const [name, color] of Object.entries(appearanceVars(settings))) {
+  const vars = appearanceVars(settings);
+  for (const [name, color] of Object.entries(vars)) {
     root.style.setProperty(name, color);
   }
   root.style.colorScheme = settings.mode;
   root.dataset.appearance = settings.mode;
+  document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+    meta.setAttribute("content", vars["--beta-canvas"]);
+  });
   return settings;
-}
-
-/** Put the shipped palette back, for a visitor without beta. */
-export function clearAppearance(): void {
-  const root = document.documentElement;
-  for (const name of VAR_NAMES) root.style.removeProperty(name);
-  root.style.removeProperty("color-scheme");
-  delete root.dataset.appearance;
 }
 
 /**
  * The owner's saved palette. A missing or unreachable answer keeps the shipped
- * colours, so a slow API never leaves the beta interface unstyled.
+ * colours, so a slow API never leaves the interface unstyled.
  */
 export async function loadSiteAppearance(): Promise<AppearanceSettings> {
   try {

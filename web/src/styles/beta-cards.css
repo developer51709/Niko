@@ -1,11 +1,11 @@
-/* Beta cards: the same card grammar the portfolio uses.
+/* Cards: the same card grammar the portfolio uses.
    One opaque tonal panel per card, a 24px corner, no border, no shadow and no
    blur. Inner tiles step one surface up in a 10px corner, fields use the 14px
    field corner, and a hairline divider is the only edge inside a card. The
    palette's own roles drive every fill, so the owner's seed and mode reach the
-   cards too. Only beta visitors get these rules. */
+   cards too. */
 
-html[data-beta="on"] {
+html:root {
   --beta-card-radius: 24px;
   --beta-tile-radius: 10px;
   --beta-field-radius: 14px;
@@ -13,7 +13,7 @@ html[data-beta="on"] {
 
 /* ── Outer card: one flat opaque panel ────────────────────────────────────── */
 
-html[data-beta="on"] .site-content :is(
+html:root .site-content :is(
   .hero-art .workspace-preview,
   .feature-card,
   .callout,
@@ -72,7 +72,7 @@ html[data-beta="on"] .site-content :is(
 
 /* The glass sheets drew a soft gradient highlight on a ::before layer. A flat
    card has no such layer, so it is hidden for beta. */
-html[data-beta="on"] .site-content :is(
+html:root .site-content :is(
   .hero-art .workspace-preview,
   .feature-card,
   .callout,
@@ -84,20 +84,20 @@ html[data-beta="on"] .site-content :is(
 
 /* The 404 card and the API host card drew a coloured radial wash; beta shows
    the flat card surface instead. */
-html[data-beta="on"] .site-content :is(.not-found-card, .api-host-card) {
+html:root .site-content :is(.not-found-card, .api-host-card) {
   background: var(--beta-card) !important;
 }
 
 /* Cards that carry their own content are cleaned of the leftover glass edge
    colouring on their children. */
-html[data-beta="on"] .site-content :is(.hero-art .workspace-preview, .feature-card, .callout, .home-rows, .shell.home-cta) > * {
+html:root .site-content :is(.hero-art .workspace-preview, .feature-card, .callout, .home-rows, .shell.home-cta) > * {
   position: relative;
   z-index: 1;
 }
 
 /* ── Card hover: one tonal step, no lift and no glowing edge ──────────────── */
 
-html[data-beta="on"] .site-content :is(
+html:root .site-content :is(
   .feature-card,
   .doc-card,
   .commands-grid .command-card,
@@ -114,21 +114,21 @@ html[data-beta="on"] .site-content :is(
   transform: none !important;
 }
 
-html[data-beta="on"] .site-content .docs-page .doc-card.highlighted {
+html:root .site-content .docs-page .doc-card.highlighted {
   background: var(--beta-card-muted) !important;
   border: 0 !important;
 }
 
 /* The team profile card is the inside of its shell, so it keeps the shell's
    surface without drawing a second card. */
-html[data-beta="on"] .site-content .team-profile-shell .team-profile-card {
+html:root .site-content .team-profile-shell .team-profile-card {
   background: transparent !important;
   border-radius: 0 !important;
 }
 
 /* ── Inner tiles: one surface up, small corner, no edge ───────────────────── */
 
-html[data-beta="on"] .site-content :is(
+html:root .site-content :is(
   .support-contact-mark,
   .feature-icon,
   .command-dialog .command-detail-section,
@@ -154,18 +154,18 @@ html[data-beta="on"] .site-content :is(
   -webkit-backdrop-filter: none !important;
 }
 
-html[data-beta="on"] .site-content .changelog-highlight-mini {
+html:root .site-content .changelog-highlight-mini {
   border-radius: var(--beta-tile-radius) !important;
 }
 
-html[data-beta="on"] .site-content .team-apply-opening-card.is-actionable:hover {
+html:root .site-content .team-apply-opening-card.is-actionable:hover {
   background: var(--beta-card-raised) !important;
   border: 0 !important;
 }
 
 /* ── Fields and toolbar surfaces ──────────────────────────────────────────── */
 
-html[data-beta="on"] .site-content :is(
+html:root .site-content :is(
   .command-toolbar .search-field,
   .docs-page .search-input-wrapper,
   .docs-page .search-results-dropdown,
@@ -179,7 +179,7 @@ html[data-beta="on"] .site-content :is(
   -webkit-backdrop-filter: none !important;
 }
 
-html[data-beta="on"] .site-content :is(
+html:root .site-content :is(
   .command-toolbar .search-field,
   .docs-page .search-input-wrapper,
   .docs-page .search-results-dropdown
@@ -187,14 +187,14 @@ html[data-beta="on"] .site-content :is(
   border-radius: var(--beta-field-radius) !important;
 }
 
-html[data-beta="on"] .site-content .docs-page .search-input-wrapper:focus-within {
+html:root .site-content .docs-page .search-input-wrapper:focus-within {
   background: var(--beta-card-raised) !important;
   box-shadow: inset 0 0 0 2px var(--beta-accent) !important;
 }
 
 /* ── Dividers inside cards: one hairline instead of a hard-coded rgba edge ── */
 
-html[data-beta="on"] .site-content :is(
+html:root .site-content :is(
   .home-row,
   .support-faq-item,
   .doc-card-footer,
@@ -209,55 +209,55 @@ html[data-beta="on"] .site-content :is(
   border-color: var(--beta-line) !important;
 }
 
-html[data-beta="on"] .site-content .home-rows {
+html:root .site-content .home-rows {
   padding: 2px 22px;
 }
 
-html[data-beta="on"] .site-content .home-row {
+html:root .site-content .home-row {
   border-top-color: var(--beta-line) !important;
 }
 
 /* ── Docs category filter strip ───────────────────────────────────────────── */
 
-html[data-beta="on"] .site-content .docs-page .docs-category-filters {
+html:root .site-content .docs-page .docs-category-filters {
   border-radius: var(--beta-field-radius) !important;
 }
 
 /* ── Support FAQ list and contact card ────────────────────────────────────── */
 
-html[data-beta="on"] .site-content .support-faq-item {
+html:root .site-content .support-faq-item {
   background: var(--beta-card) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
-html[data-beta="on"] .site-content .support-faq-list {
+html:root .site-content .support-faq-list {
   overflow: hidden;
 }
 
-html[data-beta="on"] .site-content .support-faq-item + .support-faq-item {
+html:root .site-content .support-faq-item + .support-faq-item {
   border-top: 1px solid var(--beta-line);
 }
 
 /* ── Team profile shell: the banner sits on the card without a hard edge ──── */
 
-html[data-beta="on"] .site-content .team-profile-banner,
-html[data-beta="on"] .site-content .team-card-art {
+html:root .site-content .team-profile-banner,
+html:root .site-content .team-card-art {
   background-color: var(--beta-card-muted) !important;
 }
 
-html[data-beta="on"] .site-content .team-avatar {
+html:root .site-content .team-avatar {
   border-color: var(--beta-card) !important;
 }
 
 /* ── Status page inner tiles ──────────────────────────────────────────────── */
 
-html[data-beta="on"] .site-content .status-page .status-section-summary:hover {
+html:root .site-content .status-page .status-section-summary:hover {
   background: var(--beta-card-muted) !important;
 }
 
-html[data-beta="on"] .site-content .status-page .status-node:hover {
+html:root .site-content .status-page .status-node:hover {
   background: var(--beta-card-muted) !important;
   border-color: transparent !important;
 }
@@ -265,10 +265,10 @@ html[data-beta="on"] .site-content .status-page .status-node:hover {
 /* ── Small screens: keep the portfolio corner, just a little tighter ──────── */
 
 @media (max-width: 640px) {
-  html[data-beta="on"] {
+  html:root {
     --beta-card-radius: 20px;
   }
-  html[data-beta="on"] .site-content .home-rows {
+  html:root .site-content .home-rows {
     padding: 2px 16px;
   }
 }

@@ -1,17 +1,11 @@
-/* ── Beta site appearance ────────────────────────────────────────────────────
-   The beta interface keeps one solid colour behind the page. The animated
-   shader is not rendered for beta at all (see App.tsx), so the canvas is the
-   only backdrop left; these rules make sure a stale ambient layer, if one is
-   still mounted while the flag flips, cannot show through. */
+/* ── Site appearance ─────────────────────────────────────────────────────────
+   The site keeps one solid colour behind the page. The animated shader is
+   not rendered (see App.tsx), so the canvas is the only backdrop left. */
 
-html[data-beta="on"],
-html[data-beta="on"] body {
+html:root,
+html:root body {
   background-color: var(--beta-canvas);
   background-image: none;
-}
-
-html[data-beta="on"] .site-ambient {
-  display: none;
 }
 
 /* The owner's appearance page: a live card that wears the same tokens the site
