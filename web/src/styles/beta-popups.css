@@ -35,6 +35,24 @@ html[data-beta="on"] body :is(
   -webkit-backdrop-filter: none !important;
 }
 
+/* Every popup layer follows the visible viewport, including on phones whose
+   browser bars grow and shrink, and can scroll if the space is very short. */
+html[data-beta="on"] body :is(
+  .beta-confirm-backdrop,
+  .confirm-backdrop,
+  .ai-experiment-backdrop,
+  .profile-editor-backdrop,
+  .developer-form-backdrop,
+  .developer-policy-backdrop,
+  .modal-backdrop,
+  .command-dialog-backdrop
+) {
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 html[data-beta="on"] .site-content .command-dialog-scrim {
   background: transparent !important;
 }
@@ -140,6 +158,14 @@ html[data-beta="on"] .beta-confirm-footer {
   border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius);
 }
 
+html[data-beta="on"] .beta-confirm,
+html[data-beta="on"] .confirm-dialog {
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 /* ── Shared close control ─────────────────────────────────────────────────── */
 
 html[data-beta="on"] .profile-editor-close {
@@ -164,6 +190,10 @@ html[data-beta="on"] .profile-editor-close:hover {
 html[data-beta="on"] .ai-experiment-dialog {
   position: relative;
   width: min(100%, 27rem);
+  max-height: min(680px, calc(100vh - 40px));
+  max-height: min(680px, calc(100dvh - 40px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   gap: 14px;
   border-radius: var(--beta-card-radius) !important;
@@ -243,6 +273,10 @@ html[data-beta="on"] .ai-experiment-dialog > footer {
 html[data-beta="on"] .profile-editor-dialog {
   position: relative;
   width: min(100%, 27rem);
+  max-height: min(720px, calc(100vh - 40px));
+  max-height: min(720px, calc(100dvh - 40px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   gap: 14px;
   border-radius: var(--beta-card-radius) !important;
@@ -300,6 +334,10 @@ html[data-beta="on"] .profile-editor-dialog > footer .button {
 
 html[data-beta="on"] .developer-form-dialog {
   position: relative;
+  max-height: min(940px, calc(100vh - 48px));
+  max-height: min(940px, calc(100dvh - 48px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   border-radius: var(--beta-card-radius) !important;
 }
@@ -379,6 +417,10 @@ html[data-beta="on"] .developer-policy-modal {
   display: grid;
   gap: 12px;
   width: min(100%, 30rem);
+  max-height: min(680px, calc(100vh - 40px));
+  max-height: min(680px, calc(100dvh - 40px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px;
   color: var(--beta-ink) !important;
   background: var(--beta-card) !important;
@@ -466,8 +508,27 @@ html[data-beta="on"] .developer-policy-actions .button {
 
 html[data-beta="on"] body .modal-card {
   position: relative;
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 24px !important;
   border-radius: var(--beta-card-radius) !important;
+}
+
+/* Audit and lockdown cards scroll as one sheet on short screens. */
+html[data-beta="on"] .dashboard-layout .modal-card.staff-permissions-modal,
+html[data-beta="on"] .dashboard-layout .modal-card.staff-lockdown-modal {
+  max-height: calc(100vh - 48px);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+html[data-beta="on"] .dashboard-layout .staff-permissions-modal .staff-permissions-list,
+html[data-beta="on"] .dashboard-layout .staff-lockdown-modal .staff-lockdown-summary {
+  max-height: none;
+  overflow: visible;
 }
 
 html[data-beta="on"] body .modal-card > .panel-heading,
@@ -534,7 +595,11 @@ html[data-beta="on"] body .modal-card > .panel-heading > .dialog-close {
 
 /* Honeypot records dialog keeps its own padding so the list scrolls inside. */
 html[data-beta="on"] .dashboard-layout .modal-card.honeypot-records-dialog {
+  max-height: min(760px, calc(100vh - 48px)) !important;
+  max-height: min(760px, calc(100dvh - 48px)) !important;
   padding: 0 !important;
+  overflow: hidden !important;
+  overscroll-behavior: contain;
 }
 
 html[data-beta="on"] .dashboard-layout .modal-card.honeypot-records-dialog .honeypot-records-head {
@@ -593,6 +658,8 @@ html[data-beta="on"] .broadcast-rename-actions .button {
 
 html[data-beta="on"] .site-content .command-dialog.command-dialog {
   position: relative;
+  max-height: min(780px, calc(100vh - 48px));
+  max-height: min(780px, calc(100dvh - 48px));
   transform-origin: center center;
 }
 
@@ -709,6 +776,7 @@ html[data-beta="on"] .site-content .command-dialog .command-dialog-footer {
   html[data-beta="on"] .developer-form-dialog,
   html[data-beta="on"] .developer-policy-modal {
     width: 100%;
+    max-height: calc(100vh - 32px);
     max-height: calc(100dvh - 32px);
     padding: 22px 18px calc(18px + env(safe-area-inset-bottom));
     border-radius: var(--beta-card-radius) !important;
