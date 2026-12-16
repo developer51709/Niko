@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from utils import announcements, mcp_keys  # noqa: E402
-from webapp import app, config, mcp_deploy, mcp_server, updates  # noqa: E402
+from webapp import app, build_info, config, mcp_deploy, mcp_server, site_build, updates  # noqa: E402
 from webapp.routes import mcp_routes  # noqa: E402
 
 
@@ -297,6 +297,74 @@ def test_staff_mcp_metadata_is_owner_only(monkeypatch):
     assert owner_key not in json.dumps(payload)
 
 
+def test_status_includes_a_timestamp_and_build_source(monkeypatch):
+    build = {
+        "version": "2.30.0",
+        "site_build": "/assets/index-test.js",
+        "repository": "developer51709/Niko",
+        "commit": "c" * 40,
+        "branch": "main",
+        "source": "mcp",
+        "deployed_at": 123,
+    }
+    monkeypatch.setattr(mcp_server, "key_summary", lambda: {"configured": True})
+    monkeypatch.setattr(build_info, "build_info", lambda: build)
+    monkeypatch.setattr(mcp_server, "_bot", lambda: object())
+    monkeypatch.setattr(mcp_server, "_run", lambda coro, timeout=20: coro.close() or {"online": True})
+
+    payload = mcp_server._status()
+
+    assert isinstance(payload["generated_at"], int)
+    assert payload["generated_at"] > 0
+    assert payload["build"] == build
+
+
+def test_build_info_reads_git_and_the_last_deploy(monkeypatch, tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "package.json").write_text(json.dumps({"version": "9.9.9"}), encoding="utf-8")
+    git = root / ".git"
+    (git / "refs" / "heads").mkdir(parents=True)
+    (git / "HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
+    git_sha = "a" * 40
+    (git / "refs" / "heads" / "main").write_text(git_sha + "\n", encoding="utf-8")
+    (git / "config").write_text(
+        '[remote "origin"]\n\turl = https://github.com/example/repo.git\n',
+        encoding="utf-8",
+    )
+    for name in (
+        "GITHUB_REPOSITORY", "NIKO_BUILD_COMMIT", "NIKO_BUILD_BRANCH",
+        "RENDER_GIT_COMMIT", "RENDER_GIT_BRANCH", "GIT_COMMIT", "GIT_BRANCH",
+        "SOURCE_VERSION",
+    ):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(updates, "last_run", lambda: None)
+    monkeypatch.setattr(site_build, "build_id", lambda: "/assets/index-test.js")
+
+    info = build_info.build_info(root)
+
+    assert info["version"] == "9.9.9"
+    assert info["site_build"] == "/assets/index-test.js"
+    assert info["repository"] == "example/repo"
+    assert info["commit"] == git_sha
+    assert info["branch"] == "main"
+    assert info["source"] == "git"
+
+    deploy_sha = "b" * 40
+    monkeypatch.setattr(updates, "last_run", lambda: {
+        "source": "mcp",
+        "repository": "other/repo",
+        "commit": deploy_sha,
+        "finished_at": 123,
+    })
+    info = build_info.build_info(root)
+
+    assert info["commit"] == deploy_sha
+    assert info["repository"] == "other/repo"
+    assert info["source"] == "mcp"
+    assert info["deployed_at"] == 123
+
+
 def test_staff_can_rotate_the_key_without_a_restart(monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "https://niko.example")
     monkeypatch.setattr(mcp_routes, "_current_staff_role", lambda: "owner")
@@ -448,6 +516,8 @@ def test_commit_deploy_fetches_files_instead_of_carrying_them_in_json(monkeypatc
     assert result["commit"] == commit_sha
     assert result["areas"]["website"]["written"] == 1
     assert (tmp_path / "src" / "website" / "dist" / "index.html").read_bytes() == body
+    assert updates.last_run()["commit"] == commit_sha
+    assert updates.last_run()["repository"]
     assert any(url.endswith(".diff") for url in calls)
     assert any("raw.githubusercontent.com" in url for url in calls)
 

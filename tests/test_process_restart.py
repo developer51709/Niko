@@ -75,6 +75,32 @@ def test_restart_keeps_the_listening_socket_and_its_pid(monkeypatch):
     assert [record["state"] for record in seen["records"]] == ["restarting"]
 
 
+def test_a_supervised_start_finishes_a_restarting_handoff(monkeypatch):
+    seen = []
+    monkeypatch.setattr(
+        handoff,
+        "last",
+        lambda: {"state": "restarting", "pid": 99, "port": 45513, "at": 1},
+    )
+    monkeypatch.setattr(handoff, "_remember", lambda record: seen.append(record))
+
+    assert handoff.record_supervised_start(5000) is True
+    assert len(seen) == 1
+    assert seen[0]["state"] == "restarted"
+    assert seen[0]["pid"] == os.getpid()
+    assert seen[0]["port"] == 5000
+    assert seen[0]["at"] >= 1
+
+
+def test_a_normal_supervised_start_keeps_the_last_handoff_state(monkeypatch):
+    seen = []
+    monkeypatch.setattr(handoff, "last", lambda: {"state": "failed"})
+    monkeypatch.setattr(handoff, "_remember", lambda record: seen.append(record))
+
+    assert handoff.record_supervised_start(5000) is False
+    assert seen == []
+
+
 def test_a_process_without_an_inherited_socket_binds_the_port_normally(monkeypatch):
     monkeypatch.delenv(handoff.INHERITED_FD_ENV, raising=False)
 

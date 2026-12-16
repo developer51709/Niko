@@ -418,10 +418,16 @@ if __name__ == "__main__":
         # the historical inherited-socket / PORT behaviour unchanged.
         if SUPERVISED:
             api_server.start_api_server(bot, host="127.0.0.1", port=0)
-            _report("api_listening", host="127.0.0.1", port=api_server.listening_port())
+            api_port = api_server.listening_port()
+            _report("api_listening", host="127.0.0.1", port=api_port)
+            # The handoff module can be older when an update applies only the
+            # bot area; keep the supervised start working without the helper.
+            record_started = getattr(handoff, "record_supervised_start", None)
+            if callable(record_started):
+                record_started(api_port)
             logging.info(
                 "Startup",
-                f"Supervised dashboard API listening on 127.0.0.1:{api_server.listening_port()}",
+                f"Supervised dashboard API listening on 127.0.0.1:{api_port}",
             )
         elif handoff.adopt(bot):
             logging.info("Startup", "Dashboard API resumed on the inherited socket.")

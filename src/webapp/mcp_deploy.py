@@ -211,7 +211,14 @@ def _reload(area: str, changes: list[dict], bot, current: dict) -> dict:
     return outcome
 
 
-def apply_payloads(files, bot=None, actor: str = "MCP") -> dict:
+def apply_payloads(
+    files,
+    bot=None,
+    actor: str = "MCP",
+    *,
+    repository: str | None = None,
+    commit: str | None = None,
+) -> dict:
     """Write files from an MCP push and reload the areas they belong to.
 
     The response is deliberately shaped like an update run so the staff page
@@ -321,6 +328,10 @@ def apply_payloads(files, bot=None, actor: str = "MCP") -> dict:
             "handoff": handoff_needed,
             "supervised_restart": supervised_restart_needed,
         }
+        if repository:
+            run["repository"] = str(repository)
+        if commit:
+            run["commit"] = str(commit)
         updates._record(run)
 
         if handoff_needed:
@@ -639,7 +650,9 @@ def apply_commit(
     if len(entries) > MAX_FILES:
         raise ValueError(f"At most {MAX_FILES} files may be pushed at once.")
 
-    result = apply_payloads(list(entries.values()), bot=bot, actor=actor)
+    result = apply_payloads(
+        list(entries.values()), bot=bot, actor=actor, repository=repo, commit=ref,
+    )
     return {
         **result,
         "repository": repo,

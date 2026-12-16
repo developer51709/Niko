@@ -19,6 +19,49 @@ from utils.prefix_alias import alias_of, is_prefix_alias
 VERSION = "2.30.0"
 
 
+def _command_package(record: dict, class_packages: dict[str, str]) -> str | None:
+    """The ``cogs.<package>`` that owns a command record."""
+    module = str(record.get("module") or "")
+    parts = module.split(".")
+    if len(parts) >= 2 and parts[0] == "cogs":
+        return f"{parts[0]}.{parts[1]}"
+    return class_packages.get(str(record.get("cog") or ""))
+
+
+def _sync_cog_command_counts(bot, public_records: list[dict]) -> None:
+    """Set each cog row to the public command count it contributes.
+
+    The registry is the same source as ``bot.command_count``, so counting rows
+    from it makes the per-cog values add up to the total. A command belongs to
+    its callback's extension package; the cog name is only a fallback when the
+    callback has no ``cogs.*`` module.
+    """
+    rows = getattr(bot, "cog_status", None)
+    if not isinstance(rows, list):
+        return
+    row_names = {
+        str(row.get("name")) for row in rows
+        if isinstance(row, dict) and row.get("name")
+    }
+    packages = set(row_names)
+    class_packages: dict[str, str] = {}
+    for cog in (getattr(bot, "cogs", None) or {}).values():
+        module = str(getattr(type(cog), "__module__", "") or "")
+        parts = module.split(".")
+        if len(parts) >= 2 and parts[0] == "cogs":
+            package = f"{parts[0]}.{parts[1]}"
+            packages.add(package)
+            class_packages[type(cog).__name__] = package
+    counts = {name: 0 for name in packages}
+    for record in public_records:
+        package = _command_package(record, class_packages)
+        if package in counts:
+            counts[package] += 1
+    for row in rows:
+        if isinstance(row, dict) and row.get("name") in counts:
+            row["commands"] = counts[str(row["name"])]
+
+
 def write_bot_stats(bot):
     try:
         os.makedirs("data", exist_ok=True)
@@ -353,13 +396,15 @@ def write_commands(bot):
             "devmembers", "deveval", "devexec", "devsay", "devshutdown", "syncemojis",
             "replaceemojis", "appemojis", "emojistatus", "staff", "staff help", "staff manage",
         }
-        public_command_count = sum(
-            1 for command in commands_data
+        public_records = [
+            command for command in commands_data
             if command.get("name")
             and command.get("name") not in internal_command_names
             and str(command["name"]).lower() not in legacy_internal_names
-        )
+        ]
+        public_command_count = len(public_records)
         bot._status_command_count = public_command_count
+        _sync_cog_command_counts(bot, public_records)
 
         os.makedirs("data", exist_ok=True)
         with open("data/commands.json", "w") as f:

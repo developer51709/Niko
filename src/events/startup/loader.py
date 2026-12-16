@@ -63,40 +63,76 @@ def _declare(bot, module_name: str, state: str, reason: str = None, declared: bo
     })
 
 
-def _cog_of(bot, module_name: str):
-    """The loaded cog whose class lives in this module.
+#: Packages whose commands stay out of the public command count.
+_INTERNAL_COG_PACKAGES = {"owner", "ownercog", "development", "staff", "staffcog"}
 
-    A cog's class name (``MusicSystem``) rarely matches its module
-    (``cogs.music``), so the extension is found by module instead of by name.
-    """
-    for cog in bot.cogs.values():
-        module = getattr(cog.__class__, "__module__", "")
+
+def _cogs_of(bot, module_name: str) -> list:
+    """Every loaded cog whose class lives in this extension package."""
+    found = []
+    for cog in (getattr(bot, "cogs", None) or {}).values():
+        module = str(getattr(cog.__class__, "__module__", "") or "")
         if module == module_name or module.startswith(f"{module_name}."):
-            return cog
-    return None
+            found.append(cog)
+    return found
+
+
+def _is_internal_module(module_name: str) -> bool:
+    return any(part.lower() in _INTERNAL_COG_PACKAGES for part in module_name.split("."))
+
+
+def _module_matches(command, module_name: str) -> bool:
+    callback = getattr(command, "callback", None)
+    module = str(getattr(callback, "__module__", "") or "")
+    return module == module_name or module.startswith(f"{module_name}.")
 
 
 def _count_commands(bot, module_name: str) -> int:
-    """How many commands this cog registered, for the loaded rows.
+    """How many public commands this cog package registered, for the loaded rows.
 
-    Hybrid commands are registered as both a prefix and an application command,
-    so the names are collected in a set to count each one once.
+    One package can add several cogs (``cogs.utility`` adds 11), and a slash
+    group carries its subcommands under the parent command. Walk both trees,
+    skip short aliases and hidden operator commands, and keep one entry per
+    qualified name so hybrid commands are counted once. Private staff/owner
+    packages stay out, because the public command total leaves them out too.
     """
-    cog = _cog_of(bot, module_name)
-    if cog is None:
+    if _is_internal_module(module_name):
         return 0
+    cogs = _cogs_of(bot, module_name)
+    if not cogs:
+        return 0
+    cog_ids = {id(cog) for cog in cogs}
+
+    def lives_here(command) -> bool:
+        owner = getattr(command, "cog", None) or getattr(command, "binding", None)
+        return (owner is not None and id(owner) in cog_ids) or _module_matches(command, module_name)
+
     names = set()
     try:
-        for command in bot.commands:
-            if alias_of(command):
-                # A short prefix alias shares its target's callback: counting it
-                # would report the cog as having a command it does not own.
+        for command in bot.walk_commands():
+            if alias_of(command) or getattr(command, "hidden", False):
                 continue
-            if getattr(command, "cog", None) is cog:
-                names.add(command.qualified_name)
-        for command in bot.tree.walk_commands():
-            if getattr(command, "binding", None) is cog:
-                names.add(getattr(command, "qualified_name", command.name))
+            if lives_here(command):
+                names.add(str(getattr(command, "qualified_name", None) or command.name))
+    except Exception:
+        pass
+
+    def visit(command, parent_name: str, in_package: bool) -> None:
+        if getattr(command, "hidden", False):
+            return
+        name = getattr(command, "name", None)
+        if not name:
+            return
+        qualified = f"{parent_name} {name}" if parent_name else str(name)
+        in_package = in_package or lives_here(command)
+        if in_package:
+            names.add(qualified)
+        for child in getattr(command, "commands", ()) or ():
+            visit(child, qualified, in_package)
+
+    try:
+        for command in bot.tree.get_commands():
+            visit(command, "", False)
     except Exception:
         pass
     return len(names)

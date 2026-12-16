@@ -169,7 +169,7 @@ REPORT_STATUSES = (
 TOOLS: list[dict] = [
     {
         "name": "niko_status",
-        "description": "Current bot, gateway, cog, incident and deployment state. Use this before debugging or deploying.",
+        "description": "Current bot, gateway, cog, incident and deployment state, with the snapshot time and deployed build/source identity. Use this before debugging or deploying.",
         "inputSchema": _empty_schema(),
     },
     {
@@ -390,13 +390,21 @@ def _run(coroutine, timeout: float = 20):
 
 
 def _status() -> dict:
+    try:
+        from . import build_info
+
+        build = build_info.build_info()
+    except Exception as exc:
+        build = {"error": f"{type(exc).__name__}: {exc}"}
     payload = {
+        "generated_at": int(time.time()),
         "server": {
             "name": SERVER_NAME,
             "version": SERVER_VERSION,
             **key_summary(),
             "process": os.environ.get("NIKO_WEB_ROLE") == "1" and "dashboard" or "bot",
         },
+        "build": build,
         "update": {
             "progress": updates.progress(),
             "last": updates.last_run(),

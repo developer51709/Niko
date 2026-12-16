@@ -84,6 +84,28 @@ def adopt(bot=None) -> bool:
     return True
 
 
+def record_supervised_start(port: int | None = None) -> bool:
+    """Finish a handoff record after a supervised child starts.
+
+    A supervised child binds its own loopback API instead of adopting the
+    inherited public socket, so :func:`adopt` never runs there. Without this
+    the file stayed ``restarting`` after every supervised in-place restart.
+    Only a record that is still in progress is changed, so normal boots keep
+    the previous result.
+    """
+    record = last()
+    if not isinstance(record, dict) or record.get("state") != "restarting":
+        return False
+    _remember({
+        "state": "restarted",
+        "pid": os.getpid(),
+        "port": port if port is not None else record.get("port"),
+        "at": int(time.time()),
+    })
+    logging.info("Handoff", "Supervised restart complete; the new child is serving.")
+    return True
+
+
 def schedule(delay: float = 2.0) -> None:
     """Restart after the response that asked for it has been sent."""
     threading.Thread(target=_delayed_restart, args=(delay,), name="niko-handoff", daemon=True).start()
