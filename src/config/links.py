@@ -5,6 +5,23 @@ from urllib.parse import urlencode
 
 WEBSITE = "https://nikobot.cc"
 
+#: The gift site lives on its own subdomain. ``GIFT_ORIGIN`` wins when the
+#: deployment keeps it somewhere else; otherwise it follows ``PUBLIC_URL``.
+def gift_website() -> str:
+    explicit = (os.environ.get("GIFT_ORIGIN") or "").strip().rstrip("/")
+    if explicit.startswith(("http://", "https://")):
+        return explicit
+    public = (os.environ.get("PUBLIC_URL") or "").strip()
+    if public.startswith(("http://", "https://")):
+        from urllib.parse import urlparse
+
+        parts = urlparse(public)
+        label = (os.environ.get("GIFT_SUBDOMAIN") or "gift").strip().lower().split(".")[0] or "gift"
+        port = f":{parts.port}" if parts.port else ""
+        return f"{parts.scheme}://{label}.{parts.hostname}{port}"
+    return "https://gift.nikobot.cc"
+
+
 #: Permissions the OAuth prompt asks for. Administrator (``permissions=8``) is
 #: deliberately not included: Discord's bot review, and top.gg's approval
 #: checklist, reject bots that only work when they are invited as an

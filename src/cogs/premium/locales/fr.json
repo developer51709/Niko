@@ -25,7 +25,7 @@
     "open_checkout": "Ouvrir le paiement",
     "gift_title": "Offrir premium",
     "gift_active_note": "-# Cela ajoute un mois de plus à l'abonnement actuel.",
-    "gift_blurb": "Tu peux offrir un, trois, six ou douze mois sur l'écran suivant. Ton cadeau reste actif même si tu quittes le serveur, et le propriétaire est prévenu de qui l'a offert.",
+    "gift_blurb": "Tu peux acheter un, trois, six ou douze mois sur le site cadeau. Après le paiement, tu reçois un lien cadeau ; la personne qui l'ouvre choisit un serveur dont elle est membre et y active premium.",
     "continue_payment": "Continuer vers le paiement",
     "invalid_server_id": "Ce n'est pas un ID de serveur valide.",
     "choose_server": "Choisis un serveur où Niko est présent pour lui offrir premium.",
@@ -34,6 +34,9 @@
     "months_many": "{count} mois",
     "days_one": "{count} jour",
     "days_many": "{count} jours",
+    "gift_receipt_title": "Ton lien cadeau est prêt",
+    "gift_receipt_body": "**{duration}** de Niko Premium sont payés. Partage ce lien avec la personne à qui tu l'offres :\n{url}\n\nElle se connecte, choisit un serveur dont elle est membre, et premium y démarre tout de suite.",
+    "gift_receipt_button": "Ouvrir le lien cadeau",
     "gift_dm_title": "Ton serveur a reçu premium en cadeau",
     "gift_dm_body": "**{server}** dispose maintenant de Niko Premium pour **{duration}**.\n\n**Offert par :** {gifter}\n**Actif jusqu'au :** **{until}**\n\nPremium inclut la modération d'images par IA, propulsée par fal.ai. Tu peux l'activer dans le dashboard, rubrique Modération.",
     "payment_title": "Paiement confirmé",
@@ -48,7 +51,7 @@
   "commands": {
     "premium.description": "Gérer Niko Premium pour un serveur",
     "premium.gift.args.server_id": "ID du serveur à offrir (ce serveur par défaut)",
-    "premium.gift.description": "Offrir Premium à un serveur dont vous êtes membre",
+    "premium.gift.description": "Obtenir un lien cadeau premium pour n'importe quel serveur",
     "premium.status.description": "Afficher l'abonnement Premium de ce serveur",
     "premium.upgrade.description": "Obtenir le lien de paiement pour ce serveur"
   }

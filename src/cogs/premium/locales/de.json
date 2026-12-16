@@ -25,7 +25,7 @@
     "open_checkout": "Kasse öffnen",
     "gift_title": "Premium verschenken",
     "gift_active_note": "-# Das fügt dem aktuellen Abo einen weiteren Monat hinzu.",
-    "gift_blurb": "Auf dem nächsten Bildschirm kannst du einen, drei, sechs oder zwölf Monate verschenken. Dein Geschenk bleibt aktiv, auch wenn du den Server verlässt, und der Inhaber erfährt, von wem es kommt.",
+    "gift_blurb": "Auf der Geschenkseite kannst du einen, drei, sechs oder zwölf Monate kaufen. Nach der Zahlung bekommst du einen Geschenk-Link; wer ihn öffnet, wählt einen Server, in dem er Mitglied ist, und aktiviert Premium dort.",
     "continue_payment": "Weiter zur Zahlung",
     "invalid_server_id": "Das ist keine gültige Server-ID.",
     "choose_server": "Wähle einen Server, auf dem Niko ist, um Premium zu verschenken.",
@@ -34,6 +34,9 @@
     "months_many": "{count} Monate",
     "days_one": "{count} Tag",
     "days_many": "{count} Tage",
+    "gift_receipt_title": "Dein Geschenk-Link ist bereit",
+    "gift_receipt_body": "**{duration}** Niko Premium sind bezahlt. Teile diesen Link mit der Person, die du beschenkst:\n{url}\n\nSie meldet sich an, wählt einen Server, in dem sie Mitglied ist, und Premium startet dort sofort.",
+    "gift_receipt_button": "Geschenk-Link öffnen",
     "gift_dm_title": "Dein Server hat Premium geschenkt bekommen",
     "gift_dm_body": "**{server}** hat jetzt Niko Premium für **{duration}**.\n\n**Geschenkt von:** {gifter}\n**Aktiv bis:** **{until}**\n\nPremium enthält KI-Bildmoderation von fal.ai. Du kannst sie im Dashboard unter Moderation aktivieren.",
     "payment_title": "Zahlung bestätigt",
@@ -48,7 +51,7 @@
   "commands": {
     "premium.description": "Verwalte Niko Premium für einen Server",
     "premium.gift.args.server_id": "Server-ID zum Verschenken (standardmäßig dieser Server)",
-    "premium.gift.description": "Verschenke Premium an einen Server, in dem du Mitglied bist",
+    "premium.gift.description": "Erstelle einen Premium-Geschenk-Link für jeden Server",
     "premium.status.description": "Zeig das Premium-Abo dieses Servers",
     "premium.upgrade.description": "Hol dir den Checkout-Link für diesen Server"
   }

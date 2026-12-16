@@ -160,13 +160,12 @@ def api_premium_plans():
 def api_premium_gift_targets():
     """Every mutual server the signed-in member belongs to, with premium state.
 
-    Gifting needs membership rather than Manage Server, so the manage list is
-    the wrong source. The gateway's member cache is the wrong source too: it
-    only holds the members a guild has been chunked with, so a large server the
-    member is in silently vanished from the gift page. The member's own OAuth
-    guild list covers every server they are in, and intersecting it with the
-    guilds Niko is in gives exactly the mutual servers a gift can be bought
-    for.
+    Gifts are claimed on a server the recipient belongs to, so membership is
+    the rule rather than Manage Server. The gateway's member cache is the wrong
+    source too: it only holds members a guild has been chunked with, so a large
+    server the member is in silently vanished. The member's own OAuth guild
+    list covers every server they are in, and intersecting it with the guilds
+    Niko is in gives exactly the mutual servers a gift can be applied to.
     """
     user_id = _user_id()
     if user_id is None:
@@ -254,7 +253,7 @@ def api_premium_guilds():
 async def _create_checkout(
     *,
     kind: str,
-    guild_id: int,
+    guild_id: int | None,
     payer_id: int,
     pay_currency: str,
     network: str,
@@ -264,21 +263,27 @@ async def _create_checkout(
 
     The amount is always the price of a whitelisted term (less the active sale,
     for a server's first term), never a value from the request body, so the
-    browser cannot choose what it pays.
+    browser cannot choose what it pays. A gift is not tied to a server at
+    checkout, so it pays the term list price and stores guild 0 until claimed.
     """
     bot = _billing_bot()
-    first_term = await billing.get_subscription(bot.cxn, guild_id) is None
-    price = billing.quote(months, first_term=first_term)
+    is_gift = kind == billing.KIND_GIFT
+    if is_gift:
+        price = billing.quote(months, first_term=False)
+        order_id = build_order_id("premium", kind, payer_id)
+        description = f"Niko Premium gift - {billing.price_label(price['amount_cents'])}"
+    else:
+        first_term = await billing.get_subscription(bot.cxn, guild_id) is None
+        price = billing.quote(months, first_term=first_term)
+        # OxaPay rejects order ids over 50 characters, so the id is built to fit
+        # rather than assembled by hand (the old form was 69 for a purchase).
+        order_id = build_order_id("premium", kind, guild_id)
+        guild = _discord_bot.get_guild(guild_id) if _discord_bot is not None else None
+        description = (
+            f"Niko Premium subscription - {guild.name if guild else guild_id} - "
+            f"{billing.price_label(price['amount_cents'])}"
+        )
     amount_cents = price["amount_cents"]
-    # OxaPay rejects order ids over 50 characters, so the id is built to fit
-    # rather than assembled by hand (the old form was 69 for a purchase).
-    order_id = build_order_id("premium", kind, guild_id)
-    guild = _discord_bot.get_guild(guild_id) if _discord_bot is not None else None
-    label = "gift" if kind == billing.KIND_GIFT else "subscription"
-    description = (
-        f"Niko Premium {label} - {guild.name if guild else guild_id} - "
-        f"{billing.price_label(amount_cents)}"
-    )
     if price["months"] > 1:
         description += f" ({price['months']} months)"
     if price["discount_percent"]:
@@ -303,7 +308,7 @@ async def _create_checkout(
         bot.cxn,
         order_id=order_id,
         track_id=result["trackId"],
-        guild_id=guild_id,
+        guild_id=guild_id or 0,
         payer_id=payer_id,
         kind=kind,
         months=price["months"],
@@ -318,7 +323,8 @@ async def _create_checkout(
         promo=price["sale_label"],
     )
     payload = _checkout_payload(result, order_id=order_id, price=price)
-    payload["guild_id"] = str(guild_id)
+    if guild_id is not None:
+        payload["guild_id"] = str(guild_id)
     return payload
 
 
@@ -383,10 +389,11 @@ def api_premium_checkout():
 @require_auth
 @require_csrf
 def api_premium_gift_checkout():
-    """Buy premium for a server the payer belongs to.
+    """Buy a premium gift link without choosing a server.
 
-    Gifting needs membership rather than Manage Server, and the term is one of
-    ``GIFT_MONTH_OPTIONS`` — both rules live here and nowhere else.
+    The recipient chooses the server when they open the link, so checkout only
+    validates the offered term and payment coin. The link is created once the
+    webhook confirms the payment.
     """
     if not payment_configured():
         return jsonify({"error": "Payments are not configured yet."}), 503
@@ -398,18 +405,10 @@ def api_premium_gift_checkout():
     pay_currency = str(body.get("pay_currency") or "").upper()
     if not _crypto_valid(pay_currency):
         return jsonify({"error": "That cryptocurrency is not available."}), 400
-    raw_guild = str(body.get("guild_id") or "").strip()
-    if not raw_guild.isdigit():
-        return jsonify({"error": "Choose a server first."}), 400
-    guild_id = int(raw_guild)
-    if _discord_bot is None or _discord_bot.get_guild(guild_id) is None:
-        return jsonify({"error": "Niko is not in that server."}), 404
 
     user_id = _user_id()
     if user_id is None:
         return jsonify({"error": "Not authenticated"}), 401
-    if not _is_member(guild_id, user_id):
-        return jsonify({"error": "You have to be a member of that server to gift it premium."}), 403
 
     network = resolve_network(pay_currency, body.get("network"))
     if network is None:
@@ -418,7 +417,7 @@ def api_premium_gift_checkout():
     try:
         payload = run_on_bot_loop(_create_checkout(
             kind=billing.KIND_GIFT,
-            guild_id=guild_id,
+            guild_id=None,
             payer_id=user_id,
             pay_currency=pay_currency,
             network=network,
@@ -433,7 +432,7 @@ def api_premium_gift_checkout():
 @app.route("/api/premium/gift/orders/<order_id>")
 @require_auth
 def api_premium_gift_order(order_id):
-    """Poll a gift: its payment state and the recipient's resulting term."""
+    """Poll a gift purchase: payment state and its shareable link once paid."""
     try:
         bot = _billing_bot()
         payment = run_on_bot_loop(billing.get_payment(bot.cxn, order_id=order_id))
@@ -441,19 +440,17 @@ def api_premium_gift_order(order_id):
             return jsonify({"error": "Gift not found."}), 404
         if int(payment["payer_id"]) != (_user_id() or 0):
             return jsonify({"error": "Gift not found."}), 404
-        subscription = run_on_bot_loop(
-            billing.get_subscription(bot.cxn, int(payment["guild_id"]))
-        )
+        gift = run_on_bot_loop(billing.get_gift_by_order(bot.cxn, order_id))
     except Exception:
         return jsonify({"error": "Gift status is temporarily unavailable."}), 503
 
+    view = billing.gift_view(gift) if gift else None
     return jsonify({
         "order_id": payment["order_id"],
         "track_id": payment.get("track_id"),
         "status": payment.get("status"),
         "paid": str(payment.get("status", "")).lower() in billing.PAID_STATUSES,
         "months": int(payment.get("months") or 1),
-        "guild_id": str(payment.get("guild_id")),
         "amount_cents": payment.get("amount_cents"),
         "amount_label": billing.price_label(int(payment.get("amount_cents") or 0)),
         "address": payment.get("address"),
@@ -461,7 +458,109 @@ def api_premium_gift_order(order_id):
         "pay_currency": payment.get("pay_currency"),
         "qr_code": payment.get("qr_code"),
         "expires_at": payment.get("expires_at"),
-        "subscription": billing.subscription_view(subscription),
+        "gift_id": view["id"] if view else None,
+        "gift_url": view["url"] if view else None,
+    })
+
+
+def _valid_gift_id(value: str) -> bool:
+    return bool(value) and len(value) <= 128 and all(
+        character.isalnum() or character in "-_" for character in value
+    )
+
+
+@app.route("/api/premium/gifts/<gift_id>")
+def api_premium_gift(gift_id):
+    """Public details of a gift link, enough to show what the link offers."""
+    if not _valid_gift_id(gift_id):
+        return jsonify({"error": "Gift not found."}), 404
+    try:
+        bot = _billing_bot()
+        gift = run_on_bot_loop(billing.get_gift(bot.cxn, gift_id))
+    except Exception:
+        return jsonify({"error": "Gift details are temporarily unavailable."}), 503
+    if gift is None:
+        return jsonify({"error": "Gift not found."}), 404
+    return jsonify({"gift": billing.gift_view(gift)})
+
+
+@app.route("/api/premium/gifts/<gift_id>/claim", methods=["POST"])
+@require_auth
+@require_csrf
+def api_premium_claim_gift(gift_id):
+    """Apply a gift link to a server the signed-in member belongs to."""
+    if not _valid_gift_id(gift_id):
+        return jsonify({"error": "Gift not found."}), 404
+    body = request.get_json(silent=True) or {}
+    raw_guild = str(body.get("guild_id") or "").strip()
+    if not raw_guild.isdigit():
+        return jsonify({"error": "Choose a server first."}), 400
+    guild_id = int(raw_guild)
+    user_id = _user_id()
+    if user_id is None:
+        return jsonify({"error": "Not authenticated"}), 401
+    if _discord_bot is None or _discord_bot.get_guild(guild_id) is None:
+        return jsonify({"error": "Niko is not in that server."}), 404
+    if not _is_member(guild_id, user_id):
+        return jsonify({"error": "You have to be a member of that server to claim this gift."}), 403
+
+    guild = _discord_bot.get_guild(guild_id)
+    user_name = _display_name()
+
+    async def claim_and_activate():
+        bot = _billing_bot()
+        gift = await billing.claim_gift(
+            bot.cxn,
+            gift_id,
+            guild_id=guild_id,
+            user_id=user_id,
+            user_name=user_name,
+            guild_name=getattr(guild, "name", None),
+        )
+        gifter_id = gift.get("payer_id") or gift.get("created_by")
+        gifter_name = gift.get("gifter_name") or gift.get("created_by_name")
+        try:
+            subscription = await billing.activate_subscription(
+                bot.cxn,
+                guild_id=guild_id,
+                months=int(gift.get("months") or 1),
+                source=billing.KIND_GIFT,
+                gifted_by=int(gifter_id) if gifter_id else None,
+                gifted_by_name=gifter_name,
+                owner_id=int(getattr(guild, "owner_id", 0) or 0) or None,
+            )
+        except Exception:
+            await billing.release_gift(bot.cxn, gift_id)
+            raise
+        try:
+            from cogs.premium.cog import notify_gift
+
+            await notify_gift(
+                bot,
+                guild_id=guild_id,
+                gifted_by_id=int(gifter_id) if gifter_id else None,
+                gifted_by_name=gifter_name,
+                months=int(gift.get("months") or 1),
+                expires_at=subscription.get("expires_at"),
+            )
+        except Exception as error:
+            logging.warning("Billing", f"Gift claim notice for guild {guild_id} failed: {error}")
+        return gift, subscription
+
+    try:
+        gift, subscription = run_on_bot_loop(claim_and_activate())
+    except LookupError:
+        return jsonify({"error": "Gift not found."}), 404
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 409
+    except Exception:
+        return jsonify({"error": "The gift could not be applied right now."}), 503
+    logging.success("Billing", f"Gift {gift_id} claimed for guild {guild_id} by {user_id}")
+    return jsonify({
+        "ok": True,
+        "gift": billing.gift_view(gift),
+        "premium": billing.subscription_view(subscription),
+        "guild_id": str(guild_id),
     })
 
 
@@ -529,6 +628,37 @@ async def _confirm_payment(track_id: str):
     payment, newly_paid = await billing.confirm_payment(bot.cxn, track_id)
     if payment is None or not newly_paid:
         return payment, False
+    kind = payment.get("kind") or billing.KIND_PURCHASE
+    months = int(payment.get("months") or 1)
+    if kind == billing.KIND_GIFT:
+        payer_id = int(payment["payer_id"])
+        payer = bot.get_user(payer_id) if bot is not None else None
+        if payer is None and bot is not None:
+            try:
+                payer = await bot.fetch_user(payer_id)
+            except Exception:
+                payer = None
+        gifter_name = None
+        if payer is not None:
+            gifter_name = getattr(payer, "display_name", None) or getattr(payer, "name", None)
+        gift = await billing.ensure_gift_for_payment(bot.cxn, payment, gifter_name=gifter_name)
+        try:
+            from cogs.premium.cog import notify_gift_purchase
+
+            await notify_gift_purchase(
+                bot,
+                payer_id=payer_id,
+                months=months,
+                amount_cents=int(payment.get("amount_cents") or billing.PREMIUM_PRICE_CENTS),
+                gift_url=billing.gift_url(gift["gift_id"]),
+            )
+        except Exception as error:
+            logging.warning("Billing", f"Gift receipt for {payment.get('order_id')} failed: {error}")
+        logging.success(
+            "Billing",
+            f"Premium gift paid for payer {payer_id} ({payment.get('order_id')})",
+        )
+        return payment, True
     guild_id = int(payment["guild_id"])
     guild = bot.get_guild(guild_id)
     subscription = await billing.activate_subscription(
@@ -551,7 +681,7 @@ async def _confirm_payment(track_id: str):
     )
     logging.success(
         "Billing",
-        f"Premium {payment.get('kind')} confirmed for guild {guild_id} "
+        f"Premium {kind} confirmed for guild {guild_id} "
         f"({payment.get('order_id')})",
     )
     return payment, True
@@ -617,12 +747,20 @@ def api_staff_billing():
         bot = _billing_bot()
         payments = run_on_bot_loop(billing.recent_payments(bot.cxn, limit=60))
         subscriptions = run_on_bot_loop(billing.list_subscriptions(bot.cxn, limit=100))
+        gifts = run_on_bot_loop(billing.list_gifts(bot.cxn, limit=100))
         totals = run_on_bot_loop(billing.billing_totals(bot.cxn))
     except Exception:
         return jsonify({"error": "Billing data is temporarily unavailable."}), 503
 
+    gift_views = [billing.gift_view(row) for row in gifts]
+    gift_by_order = {
+        str(row.get("order_id")): billing.gift_view(row)
+        for row in gifts
+        if row.get("order_id")
+    }
     for payment in payments:
-        payment["guild_name"] = _guild_label(payment.get("guild_id"))
+        guild_id = int(payment.get("guild_id") or 0)
+        payment["guild_name"] = _guild_label(guild_id) if guild_id else None
         payment["amount_label"] = billing.price_label(int(payment.get("amount_cents") or 0))
         payment["list_label"] = billing.price_label(
             int(payment.get("list_cents") or payment.get("amount_cents") or 0)
@@ -632,6 +770,10 @@ def api_staff_billing():
             getattr(user, "global_name", None) or getattr(user, "name", None) if user else None
         )
         payment["paid"] = str(payment.get("status", "")).lower() in billing.PAID_STATUSES
+        gift = gift_by_order.get(str(payment.get("order_id")))
+        payment["gift_id"] = gift["id"] if gift else None
+        payment["gift_url"] = gift["url"] if gift else None
+        payment["gift_status"] = gift["status"] if gift else None
 
     views = []
     for row in subscriptions:
@@ -643,6 +785,7 @@ def api_staff_billing():
     return jsonify({
         "payments": payments,
         "subscriptions": views,
+        "gifts": gift_views,
         "totals": {
             **totals,
             "paid_label": billing.price_label(int(totals.get("paid_cents") or 0)),
@@ -735,3 +878,63 @@ def api_staff_subscription(guild_id):
         return jsonify({"error": "The subscription could not be changed."}), 503
     logging.info("Billing", f"Staff {_user_id()} set {guild_id} to {action}")
     return jsonify({"ok": True, "premium": billing.subscription_view(row)})
+
+
+@app.route("/api/staff/billing/gifts", methods=["POST"])
+@require_auth
+@require_csrf
+def api_staff_create_gift():
+    """Create a no-payment gift link for giveaways. Bot owner only."""
+    error = _require_owner()
+    if error:
+        return error
+    body = request.get_json(silent=True) or {}
+    try:
+        months = int(body.get("months") or 1)
+    except (TypeError, ValueError):
+        return jsonify({"error": "Months must be a number."}), 400
+    if months < 1 or months > MAX_STAFF_GRANT_MONTHS:
+        return jsonify({"error": f"Giveaway gifts must be between 1 and {MAX_STAFF_GRANT_MONTHS} months."}), 400
+    label = str(body.get("label") or "").strip()[:120]
+    actor = _user_id()
+    if actor is None:
+        return jsonify({"error": "Not authenticated"}), 401
+    try:
+        bot = _billing_bot()
+        gift = run_on_bot_loop(billing.create_gift(
+            bot.cxn,
+            months=months,
+            source=billing.GIFT_SOURCE_STAFF,
+            created_by=actor,
+            created_by_name=_display_name(),
+            label=label or None,
+        ))
+    except Exception:
+        return jsonify({"error": "The gift link could not be created."}), 503
+    logging.info("Billing", f"Owner {actor} created a {months}-month gift link {gift.get('gift_id')}")
+    return jsonify({"ok": True, "gift": billing.gift_view(gift)})
+
+
+@app.route("/api/staff/billing/gifts/<gift_id>/revoke", methods=["POST"])
+@require_auth
+@require_csrf
+def api_staff_revoke_gift(gift_id):
+    """Revoke an unclaimed gift link. Bot owner only."""
+    error = _require_owner()
+    if error:
+        return error
+    if not _valid_gift_id(gift_id):
+        return jsonify({"error": "Gift not found."}), 404
+    try:
+        bot = _billing_bot()
+        gift = run_on_bot_loop(billing.get_gift(bot.cxn, gift_id))
+        if gift is None:
+            return jsonify({"error": "Gift not found."}), 404
+        revoked = run_on_bot_loop(billing.revoke_gift(bot.cxn, gift_id))
+        if not revoked:
+            return jsonify({"error": "Only an unclaimed gift link can be revoked."}), 409
+        refreshed = run_on_bot_loop(billing.get_gift(bot.cxn, gift_id)) or gift
+    except Exception:
+        return jsonify({"error": "The gift link could not be revoked."}), 503
+    logging.info("Billing", f"Owner {_user_id()} revoked gift link {gift_id}")
+    return jsonify({"ok": True, "gift": billing.gift_view(refreshed)})

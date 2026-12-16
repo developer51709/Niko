@@ -11,6 +11,7 @@ import { HomePage } from "./pages/HomePage";
 import { DonatePage } from "./pages/DonatePage";
 import { BillingPage } from "./pages/BillingPage";
 import { GiftPremiumPage } from "./pages/GiftPremiumPage";
+import { GiftClaimPage } from "./pages/GiftClaimPage";
 import { LegalPage } from "./pages/LegalPage";
 import { DataRemovalPage } from "./pages/DataRemovalPage";
 import { TranscriptPage } from "./pages/TranscriptPage";
@@ -104,6 +105,7 @@ export function App() {
   else if (page === "donate") pageContent = <DonatePage />;
   else if (page === "billing") pageContent = <BillingPage />;
   else if (page === "gift") pageContent = <GiftPremiumPage />;
+  else if (page === "gift-claim") pageContent = <GiftClaimPage />;
   else if (page === "transcript") {
     const pathParts = currentPath().split("/").filter(Boolean);
     pageContent = <TranscriptPage transcriptId={pathParts[1] || ""} />;

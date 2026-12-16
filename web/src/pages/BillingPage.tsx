@@ -5,7 +5,7 @@ import { Icon } from "../components/Icon";
 import { NetworkIcon } from "../components/NetworkIcon";
 import { PublicHeader } from "../components/PublicHeader";
 import { useStrings } from "../i18n";
-import { navigate } from "../router";
+import { giftHref, navigate } from "../router";
 
 type Perk = { key: string; title: string; description: string };
 
@@ -135,9 +135,9 @@ export function BillingPage() {
 
   useEffect(() => {
     if (legacyGift) {
-      window.location.replace(`/billing/gift${guildParam ? `?guild=${guildParam}` : ""}`);
+      window.location.replace(giftHref("/"));
     }
-  }, [guildParam, legacyGift]);
+  }, [legacyGift]);
 
   const [plan, setPlan] = useState<Plan | null>(null);
   const [amount, setAmount] = useState(() => {
@@ -413,7 +413,7 @@ export function BillingPage() {
                   {targets && targets.length > 0 && (
                     <p className="billing-hint">
                       {t("server.giftHint")}{" "}
-                      <a href={`/billing/gift${guildId ? `?guild=${guildId}` : ""}`}>{t("server.giftLink")}</a>.
+                      <a href={giftHref("/")}>{t("server.giftLink")}</a>.
                     </p>
                   )}
                 </div>

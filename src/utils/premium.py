@@ -15,7 +15,11 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
+from urllib.parse import quote as _url_quote
+
+from config.links import gift_website
 
 # ── Plan ─────────────────────────────────────────────────────────────────────
 
@@ -60,6 +64,12 @@ KIND_PURCHASE = "purchase"
 KIND_RENEWAL = "renewal"
 KIND_GIFT = "gift"
 KIND_STAFF = "staff"
+
+GIFT_SOURCE_PURCHASE = "purchase"
+GIFT_SOURCE_STAFF = "staff"
+GIFT_STATUS_AVAILABLE = "available"
+GIFT_STATUS_CLAIMED = "claimed"
+GIFT_STATUS_REVOKED = "revoked"
 
 PAID_STATUSES = {"paid", "confirmed"}
 OPEN_STATUSES = {"waiting", "paying", "confirming"}
@@ -474,6 +484,199 @@ async def get_payment(pool, *, order_id: str | None = None, track_id: str | None
     if track_id:
         return await store.read_one({"track_id": str(track_id)})
     return None
+
+
+# ── Gift links ───────────────────────────────────────────────────────────────
+
+
+def gift_origin() -> str:
+    """The public origin of the gift site, e.g. ``https://gift.nikobot.cc``."""
+    return gift_website()
+
+
+def gift_url(gift_id: str) -> str:
+    """The shareable gift link on the gift subdomain."""
+    return f"{gift_origin()}/claim/{_url_quote(str(gift_id), safe='')}"
+
+
+def gift_view(row) -> dict | None:
+    """Shape a gift record for the website without exposing account ids."""
+    if not row:
+        return None
+    gift_id = str(row.get("gift_id") or "")
+    status = str(row.get("status") or GIFT_STATUS_AVAILABLE).lower()
+    return {
+        "id": gift_id,
+        "gift_id": gift_id,
+        "url": gift_url(gift_id) if gift_id else "",
+        "months": int(row.get("months") or 1),
+        "status": status,
+        "available": status == GIFT_STATUS_AVAILABLE,
+        "claimed": status == GIFT_STATUS_CLAIMED,
+        "source": row.get("source") or GIFT_SOURCE_PURCHASE,
+        "label": row.get("label") or None,
+        "gifter_name": row.get("gifter_name") or row.get("created_by_name") or None,
+        "guild_id": str(row["guild_id"]) if row.get("guild_id") not in (None, "", 0, "0") else None,
+        "guild_name": row.get("guild_name") or None,
+        "claimed_by_name": row.get("claimed_by_name") or None,
+        "claimed_at": row.get("claimed_at"),
+        "created_at": row.get("created_at"),
+    }
+
+
+async def get_gift(pool, gift_id: str) -> dict | None:
+    pool = _require_pool(pool)
+    return await pool.documents("premium_gifts").read_one({"gift_id": str(gift_id)})
+
+
+async def get_gift_by_order(pool, order_id: str) -> dict | None:
+    pool = _require_pool(pool)
+    return await pool.documents("premium_gifts").read_one({"order_id": str(order_id)})
+
+
+async def create_gift(
+    pool,
+    *,
+    months: int,
+    source: str = GIFT_SOURCE_PURCHASE,
+    order_id: str | None = None,
+    payer_id: int | None = None,
+    gifter_name: str | None = None,
+    created_by: int | None = None,
+    created_by_name: str | None = None,
+    label: str | None = None,
+    now: datetime | None = None,
+) -> dict:
+    """Store a new single-use gift link."""
+    pool = _require_pool(pool)
+    store = pool.documents("premium_gifts")
+    gift_id = secrets.token_urlsafe(18)
+    for _ in range(5):
+        if await store.read_one({"gift_id": gift_id}) is None:
+            break
+        gift_id = secrets.token_urlsafe(18)
+    moment = now or utcnow()
+    row = {
+        "gift_id": gift_id,
+        "order_id": str(order_id) if order_id else None,
+        "payer_id": int(payer_id) if payer_id else None,
+        "created_by": int(created_by) if created_by else None,
+        "gifter_name": gifter_name or created_by_name or None,
+        "created_by_name": created_by_name or None,
+        "label": (label or "").strip()[:120] or None,
+        "source": source,
+        "months": max(1, int(months)),
+        "status": GIFT_STATUS_AVAILABLE,
+        "guild_id": None,
+        "guild_name": None,
+        "claimed_by": None,
+        "claimed_by_name": None,
+        "claimed_at": None,
+        "created_at": to_iso(moment),
+        "updated_at": to_iso(moment),
+    }
+    await store.write(row)
+    return await get_gift(pool, gift_id) or row
+
+
+async def ensure_gift_for_payment(
+    pool,
+    payment: dict,
+    *,
+    gifter_name: str | None = None,
+) -> dict:
+    """Return the gift link for a paid gift payment, creating it once."""
+    order_id = str(payment.get("order_id") or "")
+    if order_id:
+        existing = await get_gift_by_order(pool, order_id)
+        if existing is not None:
+            return existing
+    return await create_gift(
+        pool,
+        months=int(payment.get("months") or 1),
+        source=GIFT_SOURCE_PURCHASE,
+        order_id=order_id or None,
+        payer_id=int(payment.get("payer_id") or 0) or None,
+        gifter_name=gifter_name,
+    )
+
+
+async def claim_gift(
+    pool,
+    gift_id: str,
+    *,
+    guild_id: int,
+    user_id: int,
+    user_name: str | None = None,
+    guild_name: str | None = None,
+    now: datetime | None = None,
+) -> dict:
+    """Claim one available gift for a guild exactly once."""
+    pool = _require_pool(pool)
+    store = pool.documents("premium_gifts")
+    gift = await store.read_one({"gift_id": str(gift_id)})
+    if gift is None:
+        raise LookupError("Gift not found.")
+    status = str(gift.get("status") or GIFT_STATUS_AVAILABLE).lower()
+    if status == GIFT_STATUS_REVOKED:
+        raise ValueError("This gift link was revoked.")
+    if status == GIFT_STATUS_CLAIMED:
+        raise ValueError("This gift has already been claimed.")
+    moment = now or utcnow()
+    result = await store.update(
+        {"gift_id": str(gift_id), "status": GIFT_STATUS_AVAILABLE},
+        {"$set": {
+            "status": GIFT_STATUS_CLAIMED,
+            "guild_id": int(guild_id),
+            "guild_name": guild_name,
+            "claimed_by": int(user_id),
+            "claimed_by_name": user_name,
+            "claimed_at": to_iso(moment),
+            "updated_at": to_iso(moment),
+        }},
+    )
+    if not int(result.get("matched_count") or 0):
+        latest = await store.read_one({"gift_id": str(gift_id)})
+        if latest is None:
+            raise LookupError("Gift not found.")
+        if str(latest.get("status") or "").lower() == GIFT_STATUS_REVOKED:
+            raise ValueError("This gift link was revoked.")
+        raise ValueError("This gift has already been claimed.")
+    return await get_gift(pool, gift_id) or {}
+
+
+async def release_gift(pool, gift_id: str) -> None:
+    """Put a claimed gift back on the shelf if activation fails."""
+    pool = _require_pool(pool)
+    await pool.documents("premium_gifts").update(
+        {"gift_id": str(gift_id), "status": GIFT_STATUS_CLAIMED},
+        {"$set": {
+            "status": GIFT_STATUS_AVAILABLE,
+            "guild_id": None,
+            "guild_name": None,
+            "claimed_by": None,
+            "claimed_by_name": None,
+            "claimed_at": None,
+            "updated_at": now_iso(),
+        }},
+    )
+
+
+async def revoke_gift(pool, gift_id: str) -> bool:
+    """Revoke an unclaimed gift link; claimed or missing returns False."""
+    pool = _require_pool(pool)
+    result = await pool.documents("premium_gifts").update(
+        {"gift_id": str(gift_id), "status": GIFT_STATUS_AVAILABLE},
+        {"$set": {"status": GIFT_STATUS_REVOKED, "updated_at": now_iso()}},
+    )
+    return bool(int(result.get("matched_count") or 0))
+
+
+async def list_gifts(pool, limit: int = 100) -> list[dict]:
+    pool = _require_pool(pool)
+    return await pool.documents("premium_gifts").read(
+        sort=[("created_at", -1), ("gift_id", -1)], limit=int(limit)
+    )
 
 
 async def update_payment_status(pool, track_id: str, status: str) -> None:

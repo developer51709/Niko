@@ -316,19 +316,26 @@ performed server-side; the frontend must not be treated as the security boundary
 | POST | `/api/premium/checkout` | Start a one-month white-label purchase; returns the crypto address, amount, and QR code |
 | GET | `/api/premium/orders/<order_id>` | Poll a checkout and the guild's resulting term |
 | GET | `/api/premium/gift-targets` | Mutual servers the signed-in member belongs to, with premium state |
-| POST | `/api/premium/gift/checkout` | Start a gift for 1, 3, 6, or 12 months on a server the payer belongs to |
-| GET | `/api/premium/gift/orders/<order_id>` | Poll a gift and the recipient's resulting term |
+| POST | `/api/premium/gift/checkout` | Buy a gift for 1, 3, 6, or 12 months without choosing a server |
+| GET | `/api/premium/gift/orders/<order_id>` | Poll a gift purchase and read its shareable gift link once paid |
+| GET | `/api/premium/gifts/<gift_id>` | Public details of a gift link |
+| POST | `/api/premium/gifts/<gift_id>/claim` | Claim a gift for a server the signed-in member belongs to |
+| POST | `/api/staff/billing/gifts` | Owner-only: create a giveaway gift link (1–12 months, optional label) |
+| POST | `/api/staff/billing/gifts/<gift_id>/revoke` | Owner-only: revoke an unclaimed gift link |
 | GET | `/api/donations/meta` | Presets, currencies, totals, and goal for the donation page |
 | POST | `/api/donations/invoice` | Create a white-label donation quote from a signed `/donate` token |
 | GET | `/api/donations/<order_id>` | Donation payment status, reconciled with the provider while open |
 
 The premium checkout stores nothing the browser sends about money: the price,
 currency, and month length come from `utils/premium.py`. Buying and gifting are
-separate endpoints — the purchase route only accepts `purchase` and always
-charges one month, while the gift route requires membership instead of Manage
-Server and only accepts the offered terms. An OxaPay callback is the only thing
-that extends a term, and `confirm_payment` makes a repeated callback a no-op, so
-a retried provider notification cannot add a second month. Donations are
+separate endpoints — the purchase route only accepts `purchase` and requires
+Manage Server for its target server, while the gift route needs no server at all
+and only accepts the offered terms. A paid gift creates a single-use link on the
+gift subdomain; the recipient signs in and claims it for a server they belong to.
+The claim route enforces membership and extends any active term. An OxaPay
+callback is the only thing that creates a paid gift or extends a term, and
+`confirm_payment` makes a repeated callback a no-op, so a retried provider
+notification cannot create a second link or add a second month. Donations are
 credited through a single locked confirmation, so a webhook retry and the
 bot's poller can never both count the same payment.
 

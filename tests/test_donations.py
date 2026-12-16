@@ -420,7 +420,7 @@ def _gift_route(monkeypatch, pool, *, member=True, managed=(), months=1, guild_i
         premium_routes, "run_on_bot_loop", lambda awaitable, timeout=8: asyncio.run(awaitable)
     )
 
-    body = {"guild_id": guild_id, "months": months, "pay_currency": pay_currency}
+    body = {"months": months, "pay_currency": pay_currency}
     if network is not None:
         body["network"] = network
     with premium_routes.app.test_request_context(json=body):
@@ -445,16 +445,17 @@ def test_a_gift_uses_the_gift_page_and_costs_the_term(monkeypatch, pool):
     payment = asyncio.run(premium.get_payment(pool, order_id=payload["order_id"]))
     assert payment["kind"] == premium.KIND_GIFT
     assert payment["months"] == 3
+    assert payment["guild_id"] == 0
 
 
-def test_gifting_needs_membership_not_manage_server(monkeypatch, pool):
-    status, _, captured = _gift_route(monkeypatch, pool, member=True, managed=())
+def test_a_gift_checkout_is_not_tied_to_a_server(monkeypatch, pool):
+    status, _, captured = _gift_route(
+        monkeypatch, pool, member=False, managed=(), guild_id="999", user_id="7"
+    )
     assert status == 200
     assert captured["amount"] == premium.term_price_cents(1) / 100
-
-    refused, _, captured = _gift_route(monkeypatch, pool, member=False, managed=("42",))
-    assert refused == 403
-    assert captured == {}
+    payment = asyncio.run(premium.get_payment(pool, order_id=captured["order_id"]))
+    assert payment["guild_id"] == 0
 
 
 def test_a_gift_term_that_is_not_offered_is_refused(monkeypatch, pool):

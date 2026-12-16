@@ -61,7 +61,7 @@ The result is a companion that feels native to Discord — fast slash commands, 
 ### Premium
 - Monthly server subscriptions with a white-label OxaPay crypto checkout
 - AI image moderation (`fal-ai/imageutils/nsfw`) as the premium perk
-- Gift premium to a server you are in, with an automatic DM to its owner
+- Buy premium gift links on the gift subdomain, or create giveaway links as the owner
 - Renewal reminders before a subscription ends and an owner billing tab
 
 ### Progression and economy

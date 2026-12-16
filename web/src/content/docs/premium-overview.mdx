@@ -66,15 +66,17 @@ Twice a year a sale window can take a percentage off a server's **first** term, 
 
 ## Gifting premium
 
-Gifting is its own checkout, not a checkbox on the subscription page. Any member of a server can send it premium:
+Gifting is its own checkout on the gift subdomain, not a checkbox on the subscription page:
 
 ```
-/premium gift [server_id]
+/premium gift
 ```
 
-That opens **/billing/gift**, where you pick from every server you and Niko are both in and a length of **1, 3, 6, or 12 months**. The full price is quoted up front from the term price, so the term is the only thing you choose.
+That opens **https://gift.nikobot.cc/**, where you pick a length of **1, 3, 6, or 12 months** and pay. The full price is quoted up front from the term price, so the term is the only thing you choose. A gift is **not tied to a server** at checkout.
 
-Gifting needs server membership, not Manage Server, and the gifter pays. The server owner receives a DM naming the gifter and the date the new term ends. Gifts extend an active term instead of replacing it, so no paid days are lost.
+After payment, you get a gift link at **https://gift.nikobot.cc/claim/…** and a DM receipt. Send that link to the person you are gifting. They sign in, pick any server they are a member of that Niko is in, and the premium term is applied there. Gifts extend an active term instead of replacing it, so no paid days are lost, and the server owner receives a DM naming the gifter and the new end date.
+
+Each gift link works once. The bot owner can also create no-payment gift links for giveaways in the owner **Billing** tab, then copy or revoke them.
 
 ## Donations
 
@@ -92,7 +94,7 @@ Once the network confirms, you receive a DM receipt, the **Supporter** role in t
 
 ## The owner view
 
-Bot owners get a **Billing** tab in the staff workspace. It lists recent payments, active subscriptions, revenue totals, and renewal dates, with notes for billing follow-ups and manual grant/cancel controls for the rare case something goes wrong.
+Bot owners get a **Billing** tab in the staff workspace. It lists recent payments, active subscriptions, revenue totals, renewal dates, and gift links, with notes for billing follow-ups, manual grant/cancel controls, and a giveaway gift-link creator.
 
 ## Payments and policies
 

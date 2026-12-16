@@ -402,6 +402,7 @@ const PAGE_METADATA: PageMetadata[] = [
   { path: "/terms", title: "Terms of service — Niko", description: "The terms that apply when you use Niko in a Discord server.", section: "Niko legal" },
   { path: "/data-removal", title: "Data removal — Niko", description: "Request deletion of your Niko account data or a server you own, and read the strict policy that protects moderation records.", section: "Privacy" },
   { path: "/community", title: "Community policy — Niko", description: "The community expectations for every server using Niko.", section: "Niko legal" },
+  { path: "/gift", title: "Gift Niko Premium — Niko", description: "Buy a Niko Premium gift link and let the recipient apply it to any server they are in.", section: "Premium gifting" },
   ...docsMetadata(),
   ...CHANGELOG.map(metadataForChangelog),
 ];

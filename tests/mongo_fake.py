@@ -171,7 +171,7 @@ class Collection(_CollectionBase):
                 document[key] = value
             for key, value in (update.get("$inc") or {}).items():
                 document[key] = (document.get(key) or 0) + value
-            return
+            return SimpleNamespace(matched_count=1, modified_count=1, upserted_id=None)
         if upsert:
             document = dict(update.get("$setOnInsert") or {})
             document.update(update.get("$set") or {})
@@ -179,6 +179,8 @@ class Collection(_CollectionBase):
                 document[key] = (document.get(key) or 0) + value
             if document.get("_id") is not None:
                 self.documents[document["_id"]] = document
+            return SimpleNamespace(matched_count=0, modified_count=0, upserted_id=document.get("_id"))
+        return SimpleNamespace(matched_count=0, modified_count=0, upserted_id=None)
 
     async def delete_one(self, filter_doc):
         return SimpleNamespace(deleted_count=self._delete_one(filter_doc))

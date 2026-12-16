@@ -25,7 +25,7 @@
     "open_checkout": "Abrir el pago",
     "gift_title": "Regalar premium",
     "gift_active_note": "-# Esto añade otro mes a la suscripción actual.",
-    "gift_blurb": "En la siguiente pantalla puedes regalar uno, tres, seis o doce meses. Tu regalo sigue activo aunque salgas del servidor, y el propietario sabrá quién lo envió.",
+    "gift_blurb": "Puedes comprar uno, tres, seis o doce meses en el sitio de regalos. Después del pago recibes un enlace de regalo; quien lo abra elige un servidor en el que esté y activa premium allí.",
     "continue_payment": "Continuar al pago",
     "invalid_server_id": "Ese no es un ID de servidor válido.",
     "choose_server": "Elige un servidor en el que esté Niko para regalarle premium.",
@@ -34,6 +34,9 @@
     "months_many": "{count} meses",
     "days_one": "{count} día",
     "days_many": "{count} días",
+    "gift_receipt_title": "Tu enlace de regalo está listo",
+    "gift_receipt_body": "**{duration}** de Niko Premium están pagados. Comparte este enlace con la persona a la que se lo regalas:\n{url}\n\nEsa persona inicia sesión, elige un servidor en el que esté y premium se activa allí al instante.",
+    "gift_receipt_button": "Abrir enlace de regalo",
     "gift_dm_title": "Tu servidor ha recibido premium de regalo",
     "gift_dm_body": "**{server}** ahora tiene Niko Premium durante **{duration}**.\n\n**Regalado por:** {gifter}\n**Activo hasta:** **{until}**\n\nPremium incluye moderación de imágenes con IA de fal.ai. Puedes activarla en el panel, en Moderación.",
     "payment_title": "Pago confirmado",
@@ -48,7 +51,7 @@
   "commands": {
     "premium.description": "Gestiona Niko Premium para un servidor",
     "premium.gift.args.server_id": "ID del servidor al que regalar (por defecto este servidor)",
-    "premium.gift.description": "Regala premium a un servidor del que eres miembro",
+    "premium.gift.description": "Obtén un enlace de regalo premium para cualquier servidor",
     "premium.status.description": "Muestra la suscripción premium de este servidor",
     "premium.upgrade.description": "Obtén el enlace de pago para este servidor"
   }

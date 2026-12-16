@@ -717,6 +717,30 @@ async def _create_tables(bot):
         except Exception:
             pass  # already present, or MongoDB has no ALTER TABLE
 
+    # Gift links are bought or created by the owner without naming a server.
+    # The recipient picks a server they are in when they open the link.
+    await bot.cxn.execute("""
+        CREATE TABLE IF NOT EXISTS premium_gifts (
+            gift_id         TEXT PRIMARY KEY,
+            order_id        TEXT,
+            payer_id        INTEGER,
+            created_by      INTEGER,
+            gifter_name     TEXT,
+            created_by_name TEXT,
+            label           TEXT,
+            source          TEXT NOT NULL DEFAULT 'purchase',
+            months          INTEGER NOT NULL DEFAULT 1,
+            status          TEXT NOT NULL DEFAULT 'available',
+            guild_id        INTEGER,
+            guild_name      TEXT,
+            claimed_by      INTEGER,
+            claimed_by_name TEXT,
+            claimed_at      TEXT,
+            created_at      TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at      TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+
     # ── Guild ownership history ─────────────────────────────────────────────
     # A server owner must still be able to request deletion of their server's
     # data after Niko has been removed. The row keeps the owner recorded at the

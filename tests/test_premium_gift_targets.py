@@ -19,11 +19,19 @@ from webapp import auth  # noqa: E402
 from webapp.routes import premium_routes  # noqa: E402
 
 
+class _EmptyStore:
+    async def read_one(self, *_args, **_kwargs):
+        return None
+
+
 class EmptyPool:
     """A database that has never seen a subscription."""
 
     async def fetchrow(self, *_args, **_kwargs):
         return None
+
+    def documents(self, _name):
+        return _EmptyStore()
 
 
 def _guild(guild_id: int, name: str, *, member_cached: bool = True):

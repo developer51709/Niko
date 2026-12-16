@@ -3,7 +3,7 @@ Premium server subscriptions.
 
   /premium status    → current plan, expiry, and what premium unlocks
   /premium upgrade   → white-label crypto checkout link for this server
-  /premium gift      → gift 1, 3, 6, or 12 months to a server the user is in
+  /premium gift      → buy a 1, 3, 6, or 12 month gift link on the gift site
 
 A background loop expires lapsed terms and DMs the server owner a few days
 before the term ends, so the server can renew before moderation pauses. The
@@ -29,7 +29,6 @@ from utils.premium import (
     PREMIUM_REMINDER_DAYS,
     expire_lapsed,
     get_subscription,
-    is_premium,
     mark_reminder_sent,
     parse_ts,
     price_label,
@@ -58,9 +57,9 @@ def _days(ctx, count: int) -> str:
 
 
 def billing_url(guild_id: int | str, *, gift: bool = False) -> str:
-    """Public checkout for one guild; gifts have their own page."""
+    """Public checkout for one guild; gifts live on the gift subdomain."""
     if gift:
-        return f"{links.WEBSITE}/billing/gift?guild={guild_id}"
+        return links.gift_website()
     return f"{links.WEBSITE}/billing?guild={guild_id}"
 
 
@@ -154,6 +153,51 @@ async def notify_gift(
     return delivered
 
 
+async def notify_gift_purchase(
+    bot,
+    *,
+    payer_id: int,
+    months: int,
+    amount_cents: int,
+    gift_url: str,
+) -> bool:
+    """Send the buyer their shareable gift link after payment."""
+    if bot is None:
+        return False
+    try:
+        payer = bot.get_user(int(payer_id)) or await bot.fetch_user(int(payer_id))
+    except Exception:
+        payer = None
+    view = _premium_view()
+    view.add_item(
+        discord.ui.Container(
+            discord.ui.TextDisplay(
+                content=(
+                    f"### {get_emoji('heart')} {msg(payer, 'gift_receipt_title')}\n"
+                    + msg(
+                        payer,
+                        "gift_receipt_body",
+                        duration=_duration(payer, months),
+                        url=gift_url,
+                    )
+                )
+            ),
+            discord.ui.ActionRow(
+                discord.ui.Button(
+                    label=msg(payer, "gift_receipt_button"),
+                    style=discord.ButtonStyle.link,
+                    url=gift_url,
+                )
+            ),
+            accent_colour=discord.Colour(ACCENT),
+        )
+    )
+    delivered = await _dm(payer, view)
+    if not delivered and payer is not None:
+        logging.info("Premium", f"Gift receipt for {payer_id} could not be delivered.")
+    return delivered
+
+
 async def notify_purchase(
     bot,
     *,
@@ -164,7 +208,7 @@ async def notify_purchase(
     expires_at,
     amount_cents: int,
 ) -> bool:
-    """Send the payer a receipt and, for a gift, notify the owner."""
+    """Send the payer a receipt; new gifts use the gift-link receipt above."""
     if bot is None:
         return False
     guild = bot.get_guild(int(guild_id))
@@ -174,7 +218,6 @@ async def notify_purchase(
     except Exception:
         payer = None
 
-    gifted = kind == KIND_GIFT
     view = _premium_view()
     view.add_item(
         discord.ui.Container(
@@ -190,13 +233,13 @@ async def notify_purchase(
                         until=_expiry_label(expires_at, guild),
                     )
                     + "\n\n"
-                    + msg(guild, "payment_gift_note" if gifted else "payment_thanks")
+                    + msg(guild, "payment_thanks")
                 )
             )
         )
     )
     delivered = await _dm(payer, view)
-    if gifted:
+    if kind == KIND_GIFT:
         await notify_gift(
             bot,
             guild_id=guild_id,
@@ -384,49 +427,14 @@ class PremiumCog(commands.Cog, name="Premium"):
         await interaction.followup.send(view=view, ephemeral=True)
 
     @premium.command(name="gift", description=CMDS.text("premium.gift.description"))
-    @app_commands.describe(server_id=CMDS.arg("premium.gift", "server_id"))
-    async def premium_gift(self, interaction: discord.Interaction, server_id: str | None = None):
+    async def premium_gift(self, interaction: discord.Interaction):
         await interaction.response.defer(ephemeral=True)
-        target = interaction.guild
-        if server_id:
-            if not server_id.strip().isdigit():
-                return await interaction.followup.send(
-                    f"{get_emoji('danger')} {msg(interaction, 'invalid_server_id')}", ephemeral=True
-                )
-            target = self.bot.get_guild(int(server_id.strip()))
-        if target is None:
-            return await interaction.followup.send(
-                f"{get_emoji('danger')} {msg(interaction, 'choose_server')}",
-                ephemeral=True,
-            )
-        member = target.get_member(interaction.user.id)
-        if member is None:
-            try:
-                member = await target.fetch_member(interaction.user.id)
-            except Exception:
-                member = None
-        if member is None:
-            return await interaction.followup.send(
-                f"{get_emoji('danger')} {msg(interaction, 'not_member', server=target.name)}",
-                ephemeral=True,
-            )
-
-        already = False
-        if getattr(self.bot, "cxn", None):
-            try:
-                already = await is_premium(self.bot.cxn, target.id)
-            except Exception:
-                already = False
         view = _premium_view()
         view.add_item(
             discord.ui.Container(
                 discord.ui.TextDisplay(
                     content=(
                         f"### {get_emoji('heart')} {msg(interaction, 'gift_title')}\n"
-                        f"**{target.name}**\n"
-                        + msg(interaction, "plan_price", price=price_label())
-                        + ("\n\n" + msg(interaction, "gift_active_note") if already else "")
-                        + "\n\n"
                         + msg(interaction, "gift_blurb")
                     )
                 ),
@@ -434,7 +442,7 @@ class PremiumCog(commands.Cog, name="Premium"):
                     discord.ui.Button(
                         label=msg(interaction, "continue_payment"),
                         style=discord.ButtonStyle.link,
-                        url=billing_url(target.id, gift=True),
+                        url=billing_url(0, gift=True),
                     )
                 ),
                 accent_colour=discord.Colour(ACCENT),

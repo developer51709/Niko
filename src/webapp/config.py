@@ -86,6 +86,10 @@ SUBDOMAIN_ROUTING = _flag("SUBDOMAIN_ROUTING")
 SUBDOMAIN_SECTIONS = {
     "dash": "/dashboard",
     "status": "/status",
+    # The gift checkout lives at the root of `gift.` and claim links stay in the
+    # same subtree, so `/claim/<token>` is the short form of
+    # `/gift/claim/<token>`.
+    "gift": "/gift",
 }
 
 #: Sections that are a single page, so their host has nothing else to show.

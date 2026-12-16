@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createStaffGuildInvite, getAuth, getDeveloperMe, getGuilds, getTeamRecruitmentSettings, getTeamRecruitmentSubmissions, getStaffBilling, getStaffDataRemovalRequests, getStaffMembers, getStaffBlacklist, getStaffBlacklistAppeals, getStaffErrorReports, getStaffMaintenance, setStaffErrorReportStatus, updateStaffErrorReportIncident, deleteStaffErrorReport, getStaffGuilds, getStaffMe, getStats, leaveStaffGuild, manageStaffMember, resetStaffGuildProfile, resolveStaffBillingPayment, reviewStaffDataRemoval, reviewTeamRecruitmentSubmission, reviewStaffBlacklistAppeal, saveGlobalProfile, saveStaffProfile, sendStaffGuildNotice, setTeamRecruitmentOpeningStatus, setStaffGuildBlacklist, updateStaffBlacklist, updateStaffSubscription } from "../api";
+import { createStaffGift, createStaffGuildInvite, getAuth, getDeveloperMe, getGuilds, getTeamRecruitmentSettings, getTeamRecruitmentSubmissions, getStaffBilling, getStaffDataRemovalRequests, getStaffMembers, getStaffBlacklist, getStaffBlacklistAppeals, getStaffErrorReports, getStaffMaintenance, setStaffErrorReportStatus, updateStaffErrorReportIncident, deleteStaffErrorReport, getStaffGuilds, getStaffMe, getStats, leaveStaffGuild, manageStaffMember, resetStaffGuildProfile, resolveStaffBillingPayment, reviewStaffDataRemoval, reviewTeamRecruitmentSubmission, reviewStaffBlacklistAppeal, revokeStaffGift, saveGlobalProfile, saveStaffProfile, sendStaffGuildNotice, setTeamRecruitmentOpeningStatus, setStaffGuildBlacklist, updateStaffBlacklist, updateStaffSubscription } from "../api";
 import { DiscordMarkdown } from "../components/DiscordMarkdown";
 import { DiscordStatusAvatar } from "../components/DiscordStatusAvatar";
 import { Icon } from "../components/Icon";
@@ -205,6 +205,8 @@ export function StaffDashboardPage() {
   const [billingNotes, setBillingNotes] = useState<Record<string, string>>({});
   const [billingGuild, setBillingGuild] = useState("");
   const [billingMonths, setBillingMonths] = useState("1");
+  const [giftMonths, setGiftMonths] = useState("1");
+  const [giftLabel, setGiftLabel] = useState("");
   const [dataRemoval, setDataRemoval] = useState<StaffDataRemovalRequest[] | null>(null);
   const [dataRemovalNotes, setDataRemovalNotes] = useState<Record<string, string>>({});
   const [dataRemovalBusy, setDataRemovalBusy] = useState(false);
@@ -727,6 +729,41 @@ export function StaffDashboardPage() {
     } catch (reason) { notifyError(reason instanceof Error ? reason.message : t("billing.changeFailed"), "staff-billing"); }
     finally { setBillingBusy(false); }
   };
+  const createBillingGift = async () => {
+    if (billingBusy) return;
+    const months = Number(giftMonths);
+    if (!Number.isInteger(months) || months < 1 || months > 12) {
+      notifyError(t("billing.giftCreateFailed"), "staff-billing");
+      return;
+    }
+    setBillingBusy(true);
+    try {
+      await createStaffGift(months, giftLabel.trim(), auth.csrf_token);
+      notifySuccess(t("billing.giftCreated"), "staff-billing");
+      setGiftLabel("");
+      await refreshBilling();
+    } catch (reason) { notifyError(reason instanceof Error ? reason.message : t("billing.giftCreateFailed"), "staff-billing"); }
+    finally { setBillingBusy(false); }
+  };
+  const revokeBillingGift = async (giftId: string) => {
+    if (billingBusy) return;
+    if (!window.confirm(t("billing.revokeGiftConfirm"))) return;
+    setBillingBusy(true);
+    try {
+      await revokeStaffGift(giftId, auth.csrf_token);
+      notifySuccess(t("billing.giftRevoked"), "staff-billing");
+      await refreshBilling();
+    } catch (reason) { notifyError(reason instanceof Error ? reason.message : t("billing.giftRevokeFailed"), "staff-billing"); }
+    finally { setBillingBusy(false); }
+  };
+  const copyBillingGift = async (url: string) => {
+    try {
+      await navigator.clipboard.writeText(url);
+      notifySuccess(t("billing.giftCopied"), "staff-billing");
+    } catch {
+      notifyError(t("billing.copyFailed"), "staff-billing");
+    }
+  };
   async function refreshNikoApplications() {
     setNikoBusy(true);
     try {
@@ -973,13 +1010,24 @@ export function StaffDashboardPage() {
           <button type="button" className="button button-primary" disabled={billingBusy || !billingGuild.trim()} onClick={() => void changeBillingSubscription(billingGuild, "grant")}>{t("billing.grant")}</button>
           <button type="button" className="button button-muted" disabled={billingBusy || !billingGuild.trim()} onClick={() => void changeBillingSubscription(billingGuild, "cancel")}>{t("billing.cancel")}</button>
         </div>
+        <h3 className="staff-billing-heading">{t("billing.gifts")}</h3>
+        <p className="staff-guild-blacklist-note">{t("billing.giftsHint")}</p>
+        <div className="staff-billing-grant staff-billing-gift-form">
+          <label className="form-field"><span className="form-label">{t("billing.giftMonths")}</span><input type="number" min="1" max="12" value={giftMonths} onChange={(event) => setGiftMonths(event.target.value)} /></label>
+          <label className="form-field"><span className="form-label">{t("billing.giftLabel")}</span><input maxLength={120} value={giftLabel} onChange={(event) => setGiftLabel(event.target.value)} placeholder={t("billing.giftLabelPlaceholder")} /></label>
+          <button type="button" className="button button-primary" disabled={billingBusy} onClick={() => void createBillingGift()}>{t("billing.createGift")}</button>
+        </div>
+        {billing.gifts.length === 0 ? <div className="staff-guild-empty">{t("billing.noGifts")}</div> : <div className="staff-guild-list">{billing.gifts.map((gift) => <article className="staff-guild-card staff-billing-subscription" key={gift.id}>
+          <div className="staff-billing-payment-head"><div className="staff-guild-title"><strong>{gift.label ? `${gift.label} · ` : ""}{t("billing.giftMonthsLabel", { months: gift.months })}</strong><small>{gift.status === "claimed" ? t("billing.giftClaimed", { server: gift.guild_name || t("billing.guild", { id: gift.guild_id || "" }) }) : gift.source === "staff" ? t("billing.giftStaff") : t("billing.giftPurchased")}{gift.claimed_by_name ? ` · ${gift.claimed_by_name}` : ""}</small></div><span className={`staff-guild-status${gift.status === "available" ? " is-approved" : gift.status === "claimed" ? " is-resolved" : " is-blocked"}`}><i />{t(`billing.giftStatus.${gift.status}`)}</span></div>
+          <div className="staff-billing-payment-foot"><code>{gift.id}</code><span className="staff-appeal-privacy">{gift.url}</span><button type="button" className="button button-muted button-small" onClick={() => void copyBillingGift(gift.url)}>{t("billing.copyGift")}</button>{gift.available && <button type="button" className="button button-muted button-small" disabled={billingBusy} onClick={() => void revokeBillingGift(gift.id)}>{t("billing.revokeGift")}</button>}</div>
+        </article>)}</div>}
         <h3 className="staff-billing-heading">{t("billing.recentPayments")}</h3>
         {billing.payments.length === 0 ? <div className="staff-guild-empty">{t("billing.noPayments")}</div> : <div className="staff-guild-list">{billing.payments.map((payment) => {
           const state = billingPaymentState(payment);
           const note = billingNoteFor(payment);
           const savedNote = payment.issue_note ?? "";
           return <article className={`staff-guild-card staff-billing-payment ${state.className}`} key={payment.order_id}>
-            <div className="staff-billing-payment-head"><div className="staff-guild-title"><strong>{payment.guild_name || t("billing.guild", { id: payment.guild_id })} · {payment.amount_label}</strong><small>{payment.kind} · {payment.pay_currency || payment.currency} · {payment.payer_name || t("billing.user", { id: payment.payer_id })} · {payment.created_at ? new Date(payment.created_at.replace(" ", "T") + "Z").toLocaleString() : t("billing.unknownTime")}</small></div><span className={`staff-guild-status ${state.className}`}><i />{state.label}</span></div>
+            <div className="staff-billing-payment-head"><div className="staff-guild-title"><strong>{payment.kind === "gift" ? t("billing.giftPayment") : payment.guild_name || t("billing.guild", { id: payment.guild_id })} · {payment.amount_label}</strong><small>{payment.kind} · {payment.pay_currency || payment.currency} · {payment.payer_name || t("billing.user", { id: payment.payer_id })} · {payment.created_at ? new Date(payment.created_at.replace(" ", "T") + "Z").toLocaleString() : t("billing.unknownTime")}</small></div><span className={`staff-guild-status ${state.className}`}><i />{state.label}</span></div>
             <div className="staff-billing-payment-foot"><code>{payment.order_id}</code><span className={`staff-billing-payment-paid${payment.paid ? " is-paid" : ""}`}>{payment.paid ? t("billing.cryptoReceived") : t("billing.providerStatus", { status: payment.status })}</span></div>
             <div className="staff-billing-payment-note"><label className="form-field staff-billing-note"><span className="form-label">{t("billing.noteLabel")}</span><input maxLength={1000} value={note} onChange={(event) => setBillingNotes((current) => ({ ...current, [payment.order_id]: event.target.value }))} placeholder={t("billing.notePlaceholder")} /></label><button type="button" className="button button-muted button-small" disabled={billingBusy || note === savedNote} onClick={() => void saveBillingNote(payment)}>{t("billing.saveNote")}</button></div>
             <div className="staff-billing-payment-actions">

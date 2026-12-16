@@ -102,6 +102,8 @@ def _is_indexable(path: str) -> bool:
         or path.startswith("/apply/")
         or path.startswith("/team/apply/")
         or path.startswith("/billing")
+        or path.startswith("/gift")
+        or path.startswith("/claim/")
         or path.startswith("/help/")
     )
 

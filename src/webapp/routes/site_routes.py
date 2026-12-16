@@ -172,6 +172,7 @@ def partnership_page():
 @app.route("/data-removal")
 @app.route("/donate")
 @app.route("/billing")
+@app.route("/gift")
 @app.route("/transcript/<path:path>")
 @app.route("/transcript")
 def public_spa_route(path=None):
@@ -189,6 +190,7 @@ def public_spa_route(path=None):
 @app.route("/community/<path:path>")
 @app.route("/donate/<path:path>")
 @app.route("/billing/<path:path>")
+@app.route("/gift/<path:path>")
 @app.route("/dashboard/<path:path>")
 def nested_spa_route(path):
     return serve_spa_shell()

@@ -1,4 +1,4 @@
-export type Page = "home" | "commands" | "docs" | "docs-detail" | "developers" | "status" | "leaderboard" | "guild-leaderboard" | "dashboard" | "developer" | "staff" | "staff-email" | "staff-email-reports" | "email-report" | "appeal" | "application" | "team-application" | "team" | "team-member" | "support" | "discord" | "partnership" | "privacy" | "terms" | "data-removal" | "community" | "donate" | "billing" | "gift" | "transcript" | "changelog" | "changelog-detail" | "flagged-media" | "not-found" | "render-lab";
+export type Page = "home" | "commands" | "docs" | "docs-detail" | "developers" | "status" | "leaderboard" | "guild-leaderboard" | "dashboard" | "developer" | "staff" | "staff-email" | "staff-email-reports" | "email-report" | "appeal" | "application" | "team-application" | "team" | "team-member" | "support" | "discord" | "partnership" | "privacy" | "terms" | "data-removal" | "community" | "donate" | "billing" | "gift" | "gift-claim" | "transcript" | "changelog" | "changelog-detail" | "flagged-media" | "not-found" | "render-lab";
 
 // Unlisted scratch route for eyeballing Discord text and profile popup
 // rendering. It is deliberately not linked, documented, or prerendered.
@@ -99,6 +99,21 @@ export function dashboardHref() {
   return "/dashboard";
 }
 
+/**
+ * Where the gift site lives: the gift subdomain when section routing is on,
+ * otherwise the `/gift` page on this host. `path` is relative to the gift site
+ * root (`/` or `/claim/<id>`).
+ */
+export function giftHref(path = "/") {
+  const suffix = path === "/" ? "/" : path;
+  const origin = sectionOrigin("/gift");
+  if (origin) return `${origin}${suffix}`;
+  const apex = path === "/" ? "/gift" : `/gift${path}`;
+  if (PATH_PREFIX === "/gift") return publicPath(apex);
+  if (PATH_PREFIX) return siteHref(apex);
+  return apex;
+}
+
 /** The apex path behind a URL on this host: "/staff" -> "/dashboard/staff". */
 export function apexPath(pathname: string) {
   if (!PATH_PREFIX) return pathname;
@@ -179,7 +194,9 @@ export function pageFromPath(pathname = currentPath()): Page {
   if (path === "/data-removal") return "data-removal";
   if (path === "/community") return "community";
   if (path === "/donate" || path.startsWith("/donate")) return "donate";
-  if (path === "/billing/gift") return "gift";
+  if (path.startsWith("/gift/claim/")) return "gift-claim";
+  if (path === "/gift" || path === "/billing/gift") return "gift";
+  if (path.startsWith("/gift/")) return "not-found";
   if (path === "/billing" || path.startsWith("/billing/")) return "billing";
   if (path === "/transcript" || path.startsWith("/transcript/")) return "transcript";
   if (path === "/changelog") return "changelog";

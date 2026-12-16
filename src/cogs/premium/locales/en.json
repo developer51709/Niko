@@ -25,7 +25,7 @@
     "open_checkout": "Open checkout",
     "gift_title": "Gift premium",
     "gift_active_note": "-# This adds another month on top of the current subscription.",
-    "gift_blurb": "You can gift one, three, six or twelve months on the next screen. Your gift stays active even if you leave the server, and the owner is told who sent it.",
+    "gift_blurb": "You can buy one, three, six or twelve months on the gift site. After payment you get a gift link; whoever opens it picks a server they are in and applies premium there.",
     "continue_payment": "Continue to payment",
     "invalid_server_id": "That is not a valid server ID.",
     "choose_server": "Choose a server Niko is in to gift premium to.",
@@ -34,6 +34,9 @@
     "months_many": "{count} months",
     "days_one": "{count} day",
     "days_many": "{count} days",
+    "gift_receipt_title": "Your gift link is ready",
+    "gift_receipt_body": "**{duration}** of Niko Premium is paid for. Share this link with the person you are gifting:\n{url}\n\nThey sign in, pick a server they are in, and premium starts there right away.",
+    "gift_receipt_button": "Open gift link",
     "gift_dm_title": "Your server was gifted premium",
     "gift_dm_body": "**{server}** now has Niko Premium for **{duration}**.\n\n**Gifted by:** {gifter}\n**Active until:** **{until}**\n\nPremium includes AI image moderation, powered by fal.ai. You can turn it on in the dashboard under Moderation.",
     "payment_title": "Payment confirmed",
@@ -48,7 +51,7 @@
   "commands": {
     "premium.description": "Manage Niko Premium for a server",
     "premium.gift.args.server_id": "Server ID to gift (defaults to this server)",
-    "premium.gift.description": "Gift premium to a server you are a member of",
+    "premium.gift.description": "Get a premium gift link for any server",
     "premium.status.description": "Show this server's premium subscription",
     "premium.upgrade.description": "Get the checkout link for this server"
   }

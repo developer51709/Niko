@@ -972,6 +972,24 @@ export type PremiumSubscription = {
   gifted_by_name?: string | null;
 };
 
+export type PremiumGift = {
+  id: string;
+  gift_id?: string;
+  url: string;
+  months: number;
+  status: "available" | "claimed" | "revoked" | string;
+  available: boolean;
+  claimed: boolean;
+  source?: string;
+  label?: string | null;
+  gifter_name?: string | null;
+  guild_id?: string | null;
+  guild_name?: string | null;
+  claimed_by_name?: string | null;
+  claimed_at?: string | null;
+  created_at?: string | null;
+};
+
 export type StaffBillingPayment = {
   order_id: string;
   track_id: string | null;
@@ -993,11 +1011,15 @@ export type StaffBillingPayment = {
   resolved_at?: string | null;
   created_at?: string | null;
   paid_at?: string | null;
+  gift_id?: string | null;
+  gift_url?: string | null;
+  gift_status?: string | null;
 };
 
 export type StaffBillingResponse = {
   payments: StaffBillingPayment[];
   subscriptions: (PremiumSubscription & { guild_name?: string | null; owner_id?: string | null })[];
+  gifts: PremiumGift[];
   totals: { paid_count: number; paid_cents: number; paid_label: string; active_count: number; expiring_soon: number };
   gateway: { configured: boolean; model: string };
 };

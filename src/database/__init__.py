@@ -178,6 +178,7 @@ PRIMARY_KEYS: dict = {
     "donation_invoices": "order_id",
     "premium_subscriptions": "guild_id",
     "premium_payments": "order_id",
+    "premium_gifts": "gift_id",
     "transcripts": "transcript_id",
     "ticket_config": "guild_id",
     "sticky_messages": "channel_id",
