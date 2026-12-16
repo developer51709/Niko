@@ -274,7 +274,7 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
           {t(premiumActive ? "moderation.managePremium" : "moderation.upgrade")}
         </button>
       </section>
-      <section className="dash-panel settings-panel">
+      <section className="dash-panel settings-panel moderation-panel">
         <SettingsSectionTitle label={t("moderation.rulesLabel")} title={t("moderation.rulesTitle")} detail={t("moderation.rulesDetail")} icon="shield" />
         <SettingCards>
           {flags.map(([key, label, hint]) => {
@@ -295,7 +295,7 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
         </SettingCards>
         {experimentalFlags.size > 0 && <p className="setting-note setting-card-note">{t("moderation.scamNote")}</p>}
       </section>
-      <section className="dash-panel settings-panel">
+      <section className="dash-panel settings-panel moderation-panel">
         <SettingsSectionTitle label={t("moderation.wordsLabel")} title={t("moderation.wordsTitle")} detail={t("moderation.wordsDetail")} icon="shield" />
         <div className="settings-category-editor blocked-words-editor">
           <div className="blocked-words-toolbar">
@@ -344,7 +344,7 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
           <small className="blocked-words-note">{t("moderation.matchNoteBefore")} <code>cat</code> {t("moderation.matchNoteMiddle")} <code>*</code> {t("moderation.matchNoteSuffix")} <code>cat*</code> {t("moderation.matchNoteSuffixExample")} <code>*cat*</code> {t("moderation.matchNoteAnywhere")} <code>c.a.t</code> {t("moderation.matchNoteEnd")}</small>
         </div>
       </section>
-      <section className="dash-panel settings-panel">
+      <section className="dash-panel settings-panel moderation-panel">
         <SettingsSectionTitle label={t("moderation.presetsLabel")} title={t("moderation.presetsTitle")} detail={t("moderation.presetsDetail")} icon="shield" />
         {presetCatalog.length === 0
           ? <p className="setting-note">{t("moderation.presetsUnavailable")}</p>
@@ -358,7 +358,7 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
           </SettingCards>}
         <p className="setting-note setting-card-note">{t("moderation.presetsNote")}</p>
       </section>
-      <section className="dash-panel settings-panel"><SettingsSectionTitle label={t("moderation.thresholdsLabel")} title={t("moderation.thresholdsTitle")} detail={t("moderation.thresholdsDetail")} /><div className="form-grid">
+      <section className="dash-panel settings-panel moderation-panel"><SettingsSectionTitle label={t("moderation.thresholdsLabel")} title={t("moderation.thresholdsTitle")} detail={t("moderation.thresholdsDetail")} /><div className="moderation-form-panel"><div className="form-grid">
         <Field label={t("moderation.spamMessages")} hint={t("moderation.spamMessagesHint")}><input type="number" min="1" max="100" value={values.spam_threshold ?? 6} onChange={(e) => setValues({ ...values, spam_threshold: e.target.value })} /></Field>
         <Field label={t("moderation.spamInterval")}><input type="number" min="1" max="3600" value={values.spam_interval ?? 7} onChange={(e) => setValues({ ...values, spam_interval: e.target.value })} /></Field>
         <Field label={t("moderation.maxMentions")}><input type="number" min="1" max="100" value={values.max_mentions ?? 5} onChange={(e) => setValues({ ...values, max_mentions: e.target.value })} /></Field>
@@ -367,8 +367,8 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
         <Field label={t("moderation.antiraidAction")}><Select placeholder={null} options={localizeOptions(ANTIRAID_ACTIONS, t)} value={values.antiraid?.action ?? "kick"} onChange={(value) => updateNested("antiraid", "action", value)} /></Field>
         <Field label={t("moderation.newAccount")} hint={t("moderation.newAccountHint")}><input type="number" min="0" max="365" value={values.antiraid?.new_account_days ?? 0} onChange={(e) => updateNested("antiraid", "new_account_days", e.target.value)} /></Field>
         <Field label={t("moderation.lockdownSlowmode")} hint={t("moderation.lockdownSlowmodeHint")}><input type="number" min="1" max="21600" value={values.antiraid?.lockdown_slowmode ?? 30} onChange={(e) => updateNested("antiraid", "lockdown_slowmode", e.target.value)} /></Field>
-      </div></section>
-      <section className="dash-panel settings-panel"><SettingsSectionTitle label={t("moderation.antinukeLabel")} title={t("moderation.antinukeTitle")} detail={t("moderation.antinukeDetail")} icon="shield" /><div className="form-grid">
+      </div></div></section>
+      <section className="dash-panel settings-panel moderation-panel"><SettingsSectionTitle label={t("moderation.antinukeLabel")} title={t("moderation.antinukeTitle")} detail={t("moderation.antinukeDetail")} icon="shield" /><div className="moderation-form-panel"><div className="form-grid">
         <Field label={t("moderation.bans")}><input type="number" min="1" max="100" value={values.antinuke?.ban_threshold ?? 3} onChange={(e) => updateNested("antinuke", "ban_threshold", e.target.value)} /></Field>
         <Field label={t("moderation.kicks")}><input type="number" min="1" max="100" value={values.antinuke?.kick_threshold ?? 3} onChange={(e) => updateNested("antinuke", "kick_threshold", e.target.value)} /></Field>
         <Field label={t("moderation.channelDeletes")}><input type="number" min="1" max="100" value={values.antinuke?.channel_delete_threshold ?? 3} onChange={(e) => updateNested("antinuke", "channel_delete_threshold", e.target.value)} /></Field>
@@ -377,8 +377,8 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
         <Field label={t("moderation.webhookDeletes")}><input type="number" min="1" max="100" value={values.antinuke?.webhook_delete_threshold ?? 3} onChange={(e) => updateNested("antinuke", "webhook_delete_threshold", e.target.value)} /></Field>
         <Field label={t("moderation.interval")} hint={t("moderation.intervalHint")}><input type="number" min="1" max="3600" value={values.antinuke?.interval ?? 10} onChange={(e) => updateNested("antinuke", "interval", e.target.value)} /></Field>
         <Field label={t("moderation.actionLabel")}><Select placeholder={null} options={localizeOptions(ANTINUKE_ACTIONS, t)} value={values.antinuke?.action ?? "strip"} onChange={(value) => updateNested("antinuke", "action", value)} /></Field>
-      </div></section>
-      <section className="dash-panel settings-panel"><SettingsSectionTitle label={t("moderation.extLabel")} title={t("moderation.extTitle")} detail={t("moderation.extDetail")} icon="shield" /><div className="form-grid">
+      </div></div></section>
+      <section className="dash-panel settings-panel moderation-panel"><SettingsSectionTitle label={t("moderation.extLabel")} title={t("moderation.extTitle")} detail={t("moderation.extDetail")} icon="shield" /><div className="moderation-form-panel"><div className="form-grid">
         <Field label={t("moderation.floodMembers")} hint={t("moderation.floodMembersHint")}><input type="number" min="1" max="1000" value={values.antiraid_ext?.interaction_threshold ?? 5} onChange={(e) => updateNested("antiraid_ext", "interaction_threshold", e.target.value)} /></Field>
         <Field label={t("moderation.floodWindow")}><input type="number" min="1" max="3600" value={values.antiraid_ext?.interaction_window ?? 30} onChange={(e) => updateNested("antiraid_ext", "interaction_window", e.target.value)} /></Field>
         <Field label={t("moderation.newFor")} hint={t("moderation.newForHint")}><input type="number" min="1" max="86400" value={values.antiraid_ext?.join_age_limit ?? 120} onChange={(e) => updateNested("antiraid_ext", "join_age_limit", e.target.value)} /></Field>
@@ -387,7 +387,7 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
         <Field label={t("moderation.appCommands")}><input type="number" min="1" max="1000" value={values.antiraid_ext?.ext_app_threshold ?? 3} onChange={(e) => updateNested("antiraid_ext", "ext_app_threshold", e.target.value)} /></Field>
         <Field label={t("moderation.appWindow")}><input type="number" min="1" max="3600" value={values.antiraid_ext?.ext_app_window ?? 15} onChange={(e) => updateNested("antiraid_ext", "ext_app_window", e.target.value)} /></Field>
         <Field label={t("moderation.appAction")}><Select placeholder={null} options={localizeOptions(APP_ABUSE_ACTIONS, t)} value={values.antiraid_ext?.ext_app_action ?? "kick"} onChange={(value) => updateNested("antiraid_ext", "ext_app_action", value)} /></Field>
-      </div></section>
+      </div></div></section>
       <SaveFooter state={state} />
     </form>
     <BlockedWordDialog open={wordDialogOpen} words={blockedWords} onAdd={addBlockedWord} onClose={() => setWordDialogOpen(false)} />

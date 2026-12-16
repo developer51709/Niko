@@ -61,11 +61,6 @@ function loggingCategoryOptions(server: ServerConfig | undefined, t: (key: strin
   return categories.map((category) => [category.key, category.label, category.description || ""]);
 }
 
-function channelLabel(resources: GuildResources | null, id: string | number | null | undefined, t: (key: string, values?: Record<string, string | number>) => string) {
-  if (!id) return t("server.notSet");
-  return resources?.channels.find((channel) => String(channel.id) === String(id))?.name || t("server.savedChannel", { id });
-}
-
 function channelsWithSelected(resources: GuildResources | null, selected: string | number | null | undefined) {
   const selectedId = selected ? String(selected) : "";
   const channels = resources?.channels || [];
@@ -88,6 +83,7 @@ export function ServerSettingsView({ guildId, config, resources, csrfToken }: { 
   const loggingCategories = loggingCategoryOptions(config?.server, t);
   const [values, setValues] = useState(() => initialValues(config?.server));
   const [state, setState] = useState(initialSave);
+  const enabledLogging = loggingCategories.filter(([key]) => !values.disabled_logging.includes(key)).length;
 
   useEffect(() => {
     if (config?.server) setValues(initialValues(config.server));
@@ -135,9 +131,34 @@ export function ServerSettingsView({ guildId, config, resources, csrfToken }: { 
         </div>
       </section>
 
-      <section className="dash-panel settings-panel"><SectionTitle label={t("server.auditLabel")} title={t("server.loggingTitle")} detail={t("server.loggingDetail")} icon="book" /><div className="server-logging-list">
-        {loggingCategories.map(([key, label, description]) => { const channels = channelsWithSelected(resources, values.logging[key]); const fieldLabel = t("server.logsFor", { category: label }); return <div className="server-logging-row" key={key} title={description || undefined}><div className="form-field"><span className="form-label">{fieldLabel}</span><ChannelSelect channels={channels} value={String(values.logging[key] || "")} placeholder={t("server.notSet")} ariaLabel={fieldLabel} onChange={(value) => setLoggingChannel(key, value)} /></div><div className="server-logging-toggle"><span><strong>{t("server.enabled")}</strong><small>{channelLabel(resources, values.logging[key], t)}</small></span><Switch checked={!values.disabled_logging.includes(key)} onCheckedChange={() => toggleLogging(key)} aria-label={t("server.enableLogging", { category: label })} /></div></div>; })}
-      </div></section>
+      <section className="dash-panel settings-panel server-logging-panel">
+        <SectionTitle label={t("server.auditLabel")} title={t("server.loggingTitle")} detail={t("server.loggingDetail")} icon="book" />
+        <div className="server-logging-toolbar">
+          <span className={`server-logging-count${enabledLogging ? "" : " is-idle"}`}>
+            <span className={`status-dot${enabledLogging ? "" : " is-idle"}`} aria-hidden="true" />
+            {t("server.loggingEnabledCount", { enabled: enabledLogging, total: loggingCategories.length })}
+          </span>
+        </div>
+        <div className="server-logging-grid">
+          {loggingCategories.map(([key, label, description]) => {
+            const enabled = !values.disabled_logging.includes(key);
+            const channels = channelsWithSelected(resources, values.logging[key]);
+            const fieldLabel = t("server.logsFor", { category: label });
+            return <div className="server-logging-card" key={key}>
+              <div className="server-logging-card-head">
+                <div className="server-logging-card-copy">
+                  <strong>{label}</strong>
+                  {description && <small>{description}</small>}
+                </div>
+                <Switch checked={enabled} onCheckedChange={() => toggleLogging(key)} aria-label={t("server.enableLogging", { category: label })} />
+              </div>
+              <div className="server-logging-picker">
+                <ChannelSelect channels={channels} value={String(values.logging[key] || "")} placeholder={t("server.notSet")} ariaLabel={fieldLabel} onChange={(value) => setLoggingChannel(key, value)} />
+              </div>
+            </div>;
+          })}
+        </div>
+      </section>
 
       <SaveFooter state={state} />
     </form>

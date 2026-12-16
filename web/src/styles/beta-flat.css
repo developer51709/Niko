@@ -977,7 +977,6 @@ html[data-beta="on"] body :is(
   .honeypot-ban,
   .honeypot-scanner,
   .honeypot-record-status,
-  .server-logging-row .server-logging-toggle,
   .docs-page .docs-empty,
   .docs-page .docs-empty-icon,
   .docs-page .mobile-menu-toggle,
@@ -1638,6 +1637,61 @@ html[data-beta="on"] .blocked-words-response-label {
 }
 html[data-beta="on"] .blocked-words-response-label::before {
   background: var(--beta-accent);
+}
+
+/* Moderation tab: shared surfaces for every card. */
+html[data-beta="on"] .moderation-panel .setting-card {
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: var(--beta-field-radius) !important;
+}
+html[data-beta="on"] .moderation-panel .setting-card:hover {
+  background: var(--beta-card-raised) !important;
+}
+html[data-beta="on"] .moderation-panel .setting-card.is-locked:hover {
+  background: var(--beta-card-muted) !important;
+}
+html[data-beta="on"] .moderation-panel .setting-note {
+  margin: 0;
+  padding: 0;
+  color: var(--beta-dim) !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  font-size: 10px;
+  line-height: 1.65;
+}
+html[data-beta="on"] .moderation-panel .setting-card-note {
+  margin-top: 14px;
+}
+html[data-beta="on"] .moderation-form-panel {
+  padding: 16px;
+  background: var(--beta-card-raised) !important;
+  border: 0 !important;
+  border-radius: var(--beta-field-radius) !important;
+  box-shadow: none !important;
+}
+
+/* Server logging cards */
+html[data-beta="on"] .server-logging-count .status-dot.is-idle {
+  background: var(--beta-dim);
+}
+html[data-beta="on"] .server-logging-card {
+  background: var(--beta-card-raised) !important;
+  border: 0 !important;
+  border-radius: var(--beta-field-radius) !important;
+  box-shadow: none !important;
+}
+html[data-beta="on"] .server-logging-card:hover {
+  background: var(--beta-card-raised) !important;
+}
+html[data-beta="on"] .server-logging-card-copy small {
+  color: var(--beta-dim) !important;
+}
+@media (max-width: 760px) {
+  html[data-beta="on"] .moderation-form-panel {
+    padding: 14px;
+  }
 }
 
 

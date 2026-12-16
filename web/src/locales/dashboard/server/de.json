@@ -16,6 +16,7 @@
   "server.auditLabel": "Audit-Trail",
   "server.loggingTitle": "Log-Ziele",
   "server.loggingDetail": "Wähle für jeden Ereignistyp einen Kanal und deaktiviere Kategorien, die du nicht brauchst.",
+  "server.loggingEnabledCount": "{enabled} von {total} Kategorien aktiviert",
   "server.logsFor": "{category}-Logs",
   "server.enabled": "Aktiviert",
   "server.enableLogging": "{category}-Logging aktivieren",

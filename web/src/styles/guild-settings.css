@@ -431,11 +431,22 @@
 .prefix-development-note small { display: block; }
 .prefix-development-note strong { color: var(--muted); font-size: 11px; }
 .prefix-development-note small { margin-top: 4px; color: var(--dim); font-size: 10px; line-height: 1.5; }
-.server-logging-list { display: grid; gap: 0; border-top: 1px solid var(--line); }
-.server-logging-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, .65fr); align-items: end; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line-soft); }
-.server-logging-toggle { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 42px; padding: 8px 12px; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 9px; }
-.server-logging-toggle strong { color: var(--ink); font-size: 11px; }
-.server-logging-toggle small { display: block; margin-top: 3px; color: var(--dim); font-size: 10px; }
+/* Server logging: compact category cards with a direct channel picker. */
+.server-logging-panel > .settings-section-title { margin-bottom: 20px; }
+.server-logging-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 12px; }
+.server-logging-count { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-size: 11px; font-weight: 650; }
+.server-logging-count.is-idle { color: var(--dim); }
+.server-logging-count .status-dot { width: 6px; height: 6px; }
+.server-logging-count .status-dot.is-idle { background: var(--dim); }
+.server-logging-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.server-logging-card { display: grid; gap: 10px; min-width: 0; padding: 12px 13px 13px; background: var(--surface-muted); border: 1px solid var(--line-soft); border-radius: 14px; transition: background .16s ease, border-color .16s ease; }
+.server-logging-card:hover { background: var(--surface-raised); border-color: var(--line); }
+.server-logging-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; min-width: 0; }
+.server-logging-card-copy { display: grid; gap: 3px; min-width: 0; }
+.server-logging-card-copy strong { color: var(--ink); font-size: 11px; line-height: 1.35; }
+.server-logging-card-copy small { display: -webkit-box; overflow: hidden; color: var(--dim); font-size: 9.5px; line-height: 1.45; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.server-logging-picker { min-width: 0; }
+.server-logging-picker .dash-select { width: 100%; }
 .form-field input, .form-field select, .form-field textarea { background: var(--surface-raised); border-color: var(--line); border-radius: 8px; }
 .form-field input:hover, .form-field select:hover, .form-field textarea:hover { border-color: var(--line); }
 .form-field input:focus, .form-field select:focus, .form-field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(184, 197, 211, .16); }
@@ -497,15 +508,6 @@
   .dash-top-actions .user-pill span { overflow: hidden; text-overflow: ellipsis; }
   .settings-intro > div { min-width: 0; flex: 1; }
   .settings-intro strong, .settings-intro p { overflow-wrap: anywhere; }
-  /* Logging rows stack so every channel picker gets the full card width. */
-  .server-logging-list { padding-top: 2px; border-top: 0; }
-  .server-logging-row { grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 10px; padding: 13px 0; }
-  .server-logging-row .form-field { min-width: 0; }
-  /* The enable switch drops its raised box and becomes a quiet footer row; the channel
-     name it repeated is already visible in the picker above it. */
-  .server-logging-row .server-logging-toggle { min-height: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
-  .server-logging-toggle small { display: none; }
-  .server-logging-toggle strong { color: var(--dim); font: 9.5px "Space Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
   .dashboard-layout .guild-feature-settings > .settings-panel { padding: 18px; }
   .dashboard-layout .settings-category-editor .settings-option-row { align-items: stretch; }
   .dashboard-layout .settings-category-editor .settings-option-remove { flex: 0 0 auto; }
@@ -1106,6 +1108,25 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .leveling-excluded-option, .leveling-excluded-clear, .leveling-excluded-check { transition: none; }
+}
+
+/* Moderation tab: one rhythm and surface set shared by every card. */
+.dashboard-layout .moderation-panel > .settings-section-title { margin-bottom: 20px; }
+.dashboard-layout .moderation-panel .setting-cards { gap: 8px; }
+.dashboard-layout .moderation-panel .setting-card { min-height: 84px; padding: 14px 16px; background: var(--surface-muted); border: 1px solid var(--line-soft); border-radius: 14px; }
+.dashboard-layout .moderation-panel .setting-card:hover { background: var(--surface-raised); border-color: var(--line); }
+.dashboard-layout .moderation-panel .setting-card.is-locked:hover { background: var(--surface-muted); border-color: var(--line-soft); }
+.dashboard-layout .moderation-panel .setting-note { margin: 0; padding: 0; color: var(--dim); background: transparent; border: 0; border-radius: 0; font-size: 10px; line-height: 1.65; }
+.dashboard-layout .moderation-panel .setting-card-note { margin-top: 14px; }
+.dashboard-layout .moderation-form-panel { padding: 16px; background: var(--surface-muted); border: 1px solid var(--line-soft); border-radius: 14px; }
+.dashboard-layout .moderation-form-panel .form-grid { gap: 14px 16px; }
+@media (max-width: 760px) {
+  .server-logging-grid { grid-template-columns: 1fr; }
+  .server-logging-card { padding: 12px; }
+  .dashboard-layout .moderation-form-panel { padding: 14px; }
+}
+@media (max-width: 700px) {
+  .dashboard-layout .moderation-panel .setting-card { min-height: 0; padding: 13px 14px; }
 }
 
 /* Add blocked word popup */

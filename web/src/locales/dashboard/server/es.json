@@ -16,6 +16,7 @@
   "server.auditLabel": "Registro de auditoría",
   "server.loggingTitle": "Destinos de los registros",
   "server.loggingDetail": "Elige un canal para cada tipo de evento y desactiva las categorías que no necesites.",
+  "server.loggingEnabledCount": "{enabled} de {total} categorías activadas",
   "server.logsFor": "Registros de {category}",
   "server.enabled": "Activado",
   "server.enableLogging": "Activar los registros de {category}",

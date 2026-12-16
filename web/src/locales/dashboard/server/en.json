@@ -16,6 +16,7 @@
   "server.auditLabel": "Audit trail",
   "server.loggingTitle": "Logging destinations",
   "server.loggingDetail": "Pick a channel for each event type and disable categories you do not need.",
+  "server.loggingEnabledCount": "{enabled} of {total} categories enabled",
   "server.logsFor": "{category} logs",
   "server.enabled": "Enabled",
   "server.enableLogging": "Enable {category} logging",

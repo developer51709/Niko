@@ -16,6 +16,7 @@
   "server.auditLabel": "Piste d’audit",
   "server.loggingTitle": "Destinations des logs",
   "server.loggingDetail": "Choisis un salon pour chaque type d’événement et désactive les catégories dont tu n’as pas besoin.",
+  "server.loggingEnabledCount": "{enabled} sur {total} catégories activées",
   "server.logsFor": "Logs {category}",
   "server.enabled": "Activé",
   "server.enableLogging": "Activer les logs {category}",
