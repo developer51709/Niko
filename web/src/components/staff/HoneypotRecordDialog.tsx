@@ -5,6 +5,7 @@ import { formatNumber } from "../../utils/format";
 import type { HoneypotRecordsResponse } from "../../types";
 import { AnimatedDetails } from "../AnimatedDetails";
 import { Icon } from "../Icon";
+import { useBetaPopupDismiss } from "../BetaPopup";
 
 /**
  * The timeline of one address's visits.
@@ -26,6 +27,7 @@ export function HoneypotRecordDialog({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const { closing, dismiss } = useBetaPopupDismiss(onClose);
 
   useEffect(() => {
     let cancelled = false;
@@ -51,19 +53,19 @@ export function HoneypotRecordDialog({
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        dismiss();
       }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [dismiss]);
 
   const records = payload?.records ?? [];
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+    <div className={`modal-backdrop${closing ? " is-closing" : ""}`} role="presentation" onClick={dismiss}>
       <section
-        className="modal-card honeypot-records-dialog"
+        className={`modal-card honeypot-records-dialog${closing ? " is-closing" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="honeypot-records-title"
@@ -71,11 +73,12 @@ export function HoneypotRecordDialog({
       >
         <header className="honeypot-records-head">
           <div>
+            <span className="beta-popup-media" aria-hidden="true"><Icon name="shield" size={22} /></span>
             <span className="panel-kicker">{t("honeypot.recordDialogKicker")}</span>
             <h3 id="honeypot-records-title">{t("honeypot.recordDialogTitle", { ip })}</h3>
             <p>{t("honeypot.recordDialogBody")}</p>
           </div>
-          <button ref={closeRef} type="button" className="button button-muted button-small" onClick={onClose}>
+          <button ref={closeRef} type="button" className="button button-muted button-small" onClick={dismiss}>
             {t("honeypot.close")}
           </button>
         </header>

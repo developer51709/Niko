@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useBetaPopup } from "../BetaPopup";
 import {
   createDeveloperApplication,
   getDeveloperApplicationReview,
@@ -65,6 +66,7 @@ export function DeveloperApplicationsView({ auth, me }: { auth: AuthStatus; me: 
   const [preview, setPreview] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
+  const formPopup = useBetaPopup(formOpen);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -195,17 +197,18 @@ export function DeveloperApplicationsView({ auth, me }: { auth: AuthStatus; me: 
       </section>
       {approvedApps.length ? <p className="form-hint">Approved applications can create app-bound keys on the <DeveloperDocsLink to="/dashboard/developer/keys">API keys</DeveloperDocsLink> page.</p> : null}
 
-      {formOpen ? createPortal(
+      {formPopup.visible ? createPortal(
         <div
-          className="developer-form-backdrop"
+          className={`developer-form-backdrop${formPopup.closing ? " is-closing" : ""}`}
           onMouseDown={(event) => {
             // Only a click that starts and ends on the backdrop dismisses; a
             // drag out of the dialog (selecting the popup text) must not.
             if (event.target === event.currentTarget && !submitting) setFormOpen(false);
           }}
         >
-          <section className="developer-form-dialog" role="dialog" aria-modal="true" aria-labelledby="developer-application-form-title">
+          <section className={`developer-form-dialog${formPopup.closing ? " is-closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="developer-application-form-title">
             <header className="developer-form-head">
+              <span className="beta-popup-media" aria-hidden="true"><Icon name="file" size={22} /></span>
               <div>
                 <span className="panel-kicker">New submission</span>
                 <h2 id="developer-application-form-title">Register your bot</h2>

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getCommands } from "../api";
 import { Footer } from "../components/Footer";
 import { Icon } from "../components/Icon";
+import { betaUiEnabled, useBetaAccess } from "../beta";
 import { PublicHeader } from "../components/PublicHeader";
 import { PublicPageIntro } from "../components/PublicPageIntro";
 import { type Translate, useLanguage, useStrings } from "../i18n";
@@ -135,6 +136,8 @@ function CommandDetailDialog({ command, originEl, onClose }: { command: Command;
   const closeRef = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState(false);
   const [entered, setEntered] = useState(false);
+  const beta = betaUiEnabled(useBetaAccess());
+  const [betaClosing, setBetaClosing] = useState(false);
   const { t } = useStrings("commands");
   const { describe, describeParameter } = useCommandCopy();
   const onCloseRef = useRef(onClose);
@@ -156,6 +159,12 @@ function CommandDetailDialog({ command, originEl, onClose }: { command: Command;
     const dialog = dialogRef.current;
     const scrim = scrimRef.current;
     if (!dialog || !scrim) return;
+    // Beta uses the shared popup rise instead of expanding out of the card.
+    if (beta) {
+      scrim.style.opacity = "1";
+      setEntered(true);
+      return;
+    }
     const rect = dialog.getBoundingClientRect();
     finalRect.current = rect;
     fallbackOrigin.current = originEl.getBoundingClientRect();
@@ -203,7 +212,7 @@ function CommandDetailDialog({ command, originEl, onClose }: { command: Command;
       dialogAnim.cancel();
       scrimAnim.cancel();
     };
-  }, [originEl]);
+  }, [originEl, beta]);
 
   useEffect(() => () => {
     if (enterTimer.current !== null) window.clearTimeout(enterTimer.current);
@@ -282,6 +291,12 @@ function CommandDetailDialog({ command, originEl, onClose }: { command: Command;
   const requestClose = () => {
     if (closing.current) return;
     closing.current = true;
+    if (beta) {
+      setBetaClosing(true);
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      closeTimer.current = window.setTimeout(finishClose, reduced ? 0 : 300);
+      return;
+    }
     setEntered(false);
     if (enterTimer.current !== null) {
       window.clearTimeout(enterTimer.current);
@@ -334,11 +349,12 @@ function CommandDetailDialog({ command, originEl, onClose }: { command: Command;
   requestCloseRef.current = requestClose;
 
   return (
-    <div className="command-dialog-backdrop" role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) requestClose(); }}>
+    <div className={`command-dialog-backdrop${betaClosing ? " is-closing" : ""}`} role="presentation" onMouseDown={(event) => { if (event.currentTarget === event.target) requestClose(); }}>
       <div className="command-dialog-scrim" aria-hidden="true" ref={scrimRef} />
-      <section className={`command-dialog${entered ? " is-ready" : ""}`} role="dialog" aria-modal="true" aria-labelledby="command-dialog-title" aria-describedby="command-dialog-description" ref={dialogRef}>
+      <section className={`command-dialog${entered ? " is-ready" : ""}${betaClosing ? " is-closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="command-dialog-title" aria-describedby="command-dialog-description" ref={dialogRef}>
         <header className="command-dialog-header">
           <div className="command-dialog-heading">
+            <span className="beta-popup-media" aria-hidden="true"><Icon name="terminal" size={22} /></span>
             <div className="command-dialog-title-group">
               <div className="command-dialog-kicker">
                 <span>{categoryLabel(command.category)}</span>

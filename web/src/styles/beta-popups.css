@@ -1,0 +1,795 @@
+/* Beta popups: the design and motion of the beta confirmation prompt.
+   Every popup is one opaque flat card with a centred icon-and-title header,
+   a tinted footer band for its actions, and the same blur-and-turn rise.
+   All rules are gated on the beta attribute, so the non-beta popups keep
+   exactly the layout and motion they had. */
+
+/* Shared icon tile: hidden unless beta renders it. */
+.beta-popup-media { display: none; }
+
+html[data-beta="on"] .beta-popup-media {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 auto;
+  margin-bottom: 6px;
+  color: var(--beta-muted);
+  background: var(--beta-card-muted);
+  border-radius: 9px;
+}
+
+/* ── Backdrops ─────────────────────────────────────────────────────────────── */
+
+html[data-beta="on"] body :is(
+  .confirm-backdrop,
+  .ai-experiment-backdrop,
+  .profile-editor-backdrop,
+  .developer-form-backdrop,
+  .developer-policy-backdrop,
+  .modal-backdrop,
+  .command-dialog-backdrop
+) {
+  background: color-mix(in srgb, var(--beta-canvas) 86%, #000) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html[data-beta="on"] .site-content .command-dialog-scrim {
+  background: transparent !important;
+}
+
+/* ── Shared popup motion: the beta-confirm entrance and exit ──────────────── */
+
+@keyframes beta-popup-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes beta-popup-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes beta-popup-in {
+  from {
+    opacity: 0;
+    filter: blur(10px);
+    transform: perspective(500px) translateZ(-100px) rotateY(25deg) rotateX(5deg);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: perspective(500px) translateZ(0) rotateY(0deg) rotateX(0deg);
+  }
+}
+
+@keyframes beta-popup-out {
+  from {
+    opacity: 1;
+    filter: blur(0);
+    transform: perspective(500px) translateZ(0) rotateY(0deg) rotateX(0deg);
+  }
+  to {
+    opacity: 0;
+    filter: blur(10px);
+    transform: perspective(500px) translateZ(-100px) rotateY(25deg) rotateX(5deg);
+  }
+}
+
+html[data-beta="on"] body :is(
+  .confirm-backdrop,
+  .ai-experiment-backdrop,
+  .profile-editor-backdrop,
+  .developer-form-backdrop,
+  .developer-policy-backdrop,
+  .modal-backdrop,
+  .command-dialog-backdrop
+) {
+  animation: beta-popup-fade .2s ease-out both !important;
+}
+
+html[data-beta="on"] body :is(
+  .confirm-dialog,
+  .ai-experiment-dialog,
+  .profile-editor-dialog,
+  .developer-form-dialog,
+  .developer-policy-modal,
+  .modal-card,
+  .command-dialog
+) {
+  transform-style: preserve-3d;
+  animation: beta-popup-in .45s cubic-bezier(.17, .67, .51, 1) both !important;
+}
+
+html[data-beta="on"] body :is(
+  .confirm-backdrop,
+  .ai-experiment-backdrop,
+  .profile-editor-backdrop,
+  .developer-form-backdrop,
+  .developer-policy-backdrop,
+  .modal-backdrop,
+  .command-dialog-backdrop
+).is-closing {
+  animation: beta-popup-fade-out .3s ease-in both !important;
+  pointer-events: none;
+}
+
+html[data-beta="on"] body :is(
+  .confirm-dialog,
+  .ai-experiment-dialog,
+  .profile-editor-dialog,
+  .developer-form-dialog,
+  .developer-policy-modal,
+  .modal-card,
+  .command-dialog
+).is-closing {
+  animation: beta-popup-out .3s cubic-bezier(.67, .17, .62, .64) both !important;
+  pointer-events: none;
+}
+
+/* The reference confirmation prompt shares the same footer and tile tokens. */
+html[data-beta="on"] .beta-confirm-media {
+  color: var(--beta-muted);
+  background: var(--beta-card-muted);
+  border-radius: 9px;
+}
+
+html[data-beta="on"] .beta-confirm-footer {
+  background: var(--beta-card-muted);
+  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius);
+}
+
+/* ── Shared close control ─────────────────────────────────────────────────── */
+
+html[data-beta="on"] .profile-editor-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  color: var(--beta-muted) !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+}
+
+html[data-beta="on"] .profile-editor-close:hover {
+  color: var(--beta-ink) !important;
+  background: var(--beta-card-raised) !important;
+}
+
+/* ── AI experiment learn-more popup ───────────────────────────────────────── */
+
+html[data-beta="on"] .ai-experiment-dialog {
+  position: relative;
+  width: min(100%, 27rem);
+  padding: 24px;
+  gap: 14px;
+  border-radius: var(--beta-card-radius) !important;
+}
+
+html[data-beta="on"] .ai-experiment-dialog > header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 28px;
+  text-align: center;
+}
+
+html[data-beta="on"] .ai-experiment-dialog > header > div {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+html[data-beta="on"] .ai-experiment-mark {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 6px;
+  color: var(--beta-muted);
+  background: var(--beta-card-muted);
+  border: 0 !important;
+  border-radius: 9px;
+}
+
+html[data-beta="on"] .ai-experiment-meta {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+html[data-beta="on"] .ai-experiment-dialog header h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+
+html[data-beta="on"] .ai-experiment-lead {
+  margin: 0;
+  padding: 0;
+  color: var(--beta-ink);
+  text-align: center;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+html[data-beta="on"] .ai-experiment-copy {
+  color: var(--beta-muted) !important;
+  text-align: center;
+  text-wrap: pretty;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+html[data-beta="on"] .ai-experiment-dialog > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 4px -24px -24px;
+  padding: 16px 24px;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+}
+
+/* ── Customization settings popups ────────────────────────────────────────── */
+
+html[data-beta="on"] .profile-editor-dialog {
+  position: relative;
+  width: min(100%, 27rem);
+  padding: 24px;
+  gap: 14px;
+  border-radius: var(--beta-card-radius) !important;
+}
+
+html[data-beta="on"] .profile-editor-dialog > header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 28px;
+  text-align: center;
+}
+
+html[data-beta="on"] .profile-editor-dialog > header > div {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+html[data-beta="on"] .profile-editor-dialog header h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+
+html[data-beta="on"] .profile-editor-dialog > footer {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 4px -24px -24px;
+  padding: 16px 24px;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+}
+
+html[data-beta="on"] .profile-editor-dialog > footer .button {
+  width: 100%;
+  min-height: 40px;
+}
+
+@media (min-width: 480px) {
+  html[data-beta="on"] .profile-editor-dialog > footer {
+    flex-direction: row;
+  }
+  html[data-beta="on"] .profile-editor-dialog > footer .button {
+    width: auto;
+  }
+}
+
+/* ── Developer popups ─────────────────────────────────────────────────────── */
+
+html[data-beta="on"] .developer-form-dialog {
+  position: relative;
+  padding: 24px;
+  border-radius: var(--beta-card-radius) !important;
+}
+
+html[data-beta="on"] .developer-key-dialog {
+  width: min(100%, 48rem);
+}
+
+html[data-beta="on"] .developer-form-head {
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 0 28px;
+  text-align: center;
+}
+
+html[data-beta="on"] .developer-form-head > div {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+html[data-beta="on"] .developer-form-head h2 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: -.03em;
+}
+
+html[data-beta="on"] .developer-form-head p {
+  max-width: 42rem;
+  margin: 0;
+  color: var(--beta-muted) !important;
+  font-size: 11.5px;
+  line-height: 1.7;
+  text-wrap: balance;
+}
+
+html[data-beta="on"] .developer-form-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  color: var(--beta-muted) !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+}
+
+html[data-beta="on"] .developer-form-close:hover {
+  color: var(--beta-ink) !important;
+  background: var(--beta-card-raised) !important;
+}
+
+html[data-beta="on"] .developer-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 4px -24px -24px;
+  padding: 16px 24px;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+}
+
+html[data-beta="on"] .developer-form-actions {
+  justify-content: flex-end;
+}
+
+html[data-beta="on"] .developer-form-dialog .button {
+  min-height: 40px;
+}
+
+/* Developer policy popup */
+
+html[data-beta="on"] .developer-policy-modal {
+  display: grid;
+  gap: 12px;
+  width: min(100%, 30rem);
+  padding: 24px;
+  color: var(--beta-ink) !important;
+  background: var(--beta-card) !important;
+  border: 0 !important;
+  border-radius: var(--beta-card-radius) !important;
+  box-shadow: none !important;
+}
+
+html[data-beta="on"] .developer-policy-modal > .beta-popup-media {
+  justify-self: center;
+  margin-bottom: 0;
+}
+
+html[data-beta="on"] .developer-policy-kicker {
+  color: var(--beta-muted) !important;
+  text-align: center;
+}
+
+html[data-beta="on"] .developer-policy-modal > h2 {
+  margin: 0;
+  text-align: center;
+  font-size: 17px;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+
+html[data-beta="on"] .developer-policy-modal > p {
+  margin: 0;
+  color: var(--beta-muted) !important;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+html[data-beta="on"] .developer-policy-modal > ul {
+  margin: 0;
+  color: var(--beta-muted) !important;
+  font-size: 11px;
+  line-height: 1.65;
+}
+
+html[data-beta="on"] .developer-policy-agree {
+  margin: 0;
+  color: var(--beta-muted) !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 12px !important;
+}
+
+html[data-beta="on"] .developer-policy-link {
+  margin: 0;
+  justify-self: start;
+  color: var(--beta-accent) !important;
+}
+
+html[data-beta="on"] .developer-policy-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px -24px -24px;
+  padding: 16px 24px;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+}
+
+html[data-beta="on"] .developer-policy-actions .button {
+  width: 100%;
+  min-height: 40px;
+  flex: 1 1 auto;
+}
+
+@media (min-width: 480px) {
+  html[data-beta="on"] .developer-policy-actions {
+    flex-direction: row-reverse;
+  }
+  html[data-beta="on"] .developer-policy-actions .button {
+    width: auto;
+    flex: 0 0 auto;
+  }
+}
+
+/* ── Shared dashboard modal cards ─────────────────────────────────────────── */
+
+html[data-beta="on"] body .modal-card {
+  position: relative;
+  padding: 24px !important;
+  border-radius: var(--beta-card-radius) !important;
+}
+
+html[data-beta="on"] body .modal-card > .panel-heading,
+html[data-beta="on"] body .modal-card > .honeypot-records-head {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  flex-wrap: nowrap !important;
+  gap: 6px !important;
+  margin: 0 0 18px !important;
+  padding: 0 30px !important;
+  text-align: center !important;
+  border: 0 !important;
+}
+
+html[data-beta="on"] body .modal-card > .panel-heading > div,
+html[data-beta="on"] body .modal-card > .honeypot-records-head > div {
+  display: grid !important;
+  justify-items: center !important;
+  gap: 6px !important;
+  width: 100%;
+  min-width: 0;
+}
+
+html[data-beta="on"] body .modal-card > .panel-heading h3,
+html[data-beta="on"] body .modal-card > .honeypot-records-head h3 {
+  margin: 0 !important;
+  color: var(--beta-ink) !important;
+  font-size: 17px !important;
+  line-height: 1.3 !important;
+  letter-spacing: -.02em !important;
+}
+
+html[data-beta="on"] body .modal-card > .panel-heading p,
+html[data-beta="on"] body .modal-card > .honeypot-records-head p {
+  max-width: 56ch;
+  margin: 0 !important;
+  color: var(--beta-muted) !important;
+  font-size: 11.5px !important;
+  line-height: 1.7 !important;
+  text-wrap: balance;
+}
+
+html[data-beta="on"] body .modal-card > .panel-heading > button,
+html[data-beta="on"] body .modal-card > .honeypot-records-head > button {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  min-height: 34px;
+  margin: 0 !important;
+  padding: 8px 14px;
+  color: var(--beta-muted) !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+  font-size: 10.5px;
+}
+
+html[data-beta="on"] body .modal-card > .panel-heading > .dialog-close {
+  width: 34px;
+  padding: 0;
+}
+
+/* Honeypot records dialog keeps its own padding so the list scrolls inside. */
+html[data-beta="on"] .dashboard-layout .modal-card.honeypot-records-dialog {
+  padding: 0 !important;
+}
+
+html[data-beta="on"] .dashboard-layout .modal-card.honeypot-records-dialog .honeypot-records-head {
+  padding: 24px 24px 16px !important;
+  margin-bottom: 0 !important;
+}
+
+html[data-beta="on"] .dashboard-layout .modal-card.honeypot-records-dialog .honeypot-records-head p {
+  max-width: 56ch;
+  color: var(--beta-muted) !important;
+  font-size: 11.5px !important;
+  line-height: 1.7 !important;
+}
+
+html[data-beta="on"] .dashboard-layout .modal-card.honeypot-records-dialog .honeypot-records-note {
+  padding: 12px 24px;
+}
+
+html[data-beta="on"] .dashboard-layout .modal-card.honeypot-records-dialog .honeypot-record-list {
+  padding: 0 24px 24px;
+}
+
+/* Broadcast rename dialog */
+
+html[data-beta="on"] body .modal-card.broadcast-rename-modal {
+  width: min(100%, 27rem) !important;
+}
+
+html[data-beta="on"] .broadcast-rename-actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  margin: 18px -24px -24px !important;
+  padding: 16px 24px !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+}
+
+html[data-beta="on"] .broadcast-rename-actions .button {
+  width: 100%;
+  min-height: 40px;
+}
+
+@media (min-width: 480px) {
+  html[data-beta="on"] .broadcast-rename-actions {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+  html[data-beta="on"] .broadcast-rename-actions .button {
+    width: auto;
+  }
+}
+
+/* ── Command detail popup ─────────────────────────────────────────────────── */
+
+html[data-beta="on"] .site-content .command-dialog.command-dialog {
+  position: relative;
+  transform-origin: center center;
+}
+
+html[data-beta="on"] .site-content .command-dialog-header {
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 6px !important;
+  padding: 24px 24px 16px !important;
+  text-align: center;
+  border: 0 !important;
+}
+
+html[data-beta="on"] .site-content .command-dialog-heading {
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+html[data-beta="on"] .site-content .command-dialog-title-group {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+html[data-beta="on"] .site-content .command-dialog-kicker {
+  justify-content: center;
+  margin: 0;
+  color: var(--beta-muted) !important;
+}
+
+html[data-beta="on"] .site-content .command-dialog-kicker i {
+  background: var(--beta-dim) !important;
+}
+
+html[data-beta="on"] .site-content .command-dialog-header h2 {
+  margin: 0 !important;
+  color: var(--beta-ink) !important;
+  font-size: 19px !important;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+
+html[data-beta="on"] .site-content .command-dialog-header h2 code {
+  color: var(--beta-ink) !important;
+}
+
+html[data-beta="on"] .site-content .command-dialog-header .context-invocation {
+  color: var(--beta-ink) !important;
+  font-size: 16px;
+}
+
+html[data-beta="on"] .site-content .command-dialog .dialog-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  color: var(--beta-muted) !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+}
+
+html[data-beta="on"] .site-content .command-dialog .dialog-close:hover {
+  color: var(--beta-ink) !important;
+  background: var(--beta-card-raised) !important;
+}
+
+html[data-beta="on"] .site-content .command-dialog .command-dialog-description {
+  color: var(--beta-muted) !important;
+  text-align: center;
+  text-wrap: pretty;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+html[data-beta="on"] .site-content .command-dialog .command-detail-section,
+html[data-beta="on"] .site-content .command-dialog .command-dialog-footer {
+  opacity: 1 !important;
+  transform: none !important;
+  pointer-events: auto !important;
+  transition: none !important;
+}
+
+html[data-beta="on"] .site-content .command-dialog .command-dialog-footer {
+  padding: 16px 24px !important;
+  color: var(--beta-muted) !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+}
+
+/* ── Small screens ────────────────────────────────────────────────────────── */
+
+@media (max-width: 640px) {
+  html[data-beta="on"] .ai-experiment-dialog,
+  html[data-beta="on"] .profile-editor-dialog {
+    padding: 22px 18px;
+  }
+
+  html[data-beta="on"] .ai-experiment-dialog > footer,
+  html[data-beta="on"] .profile-editor-dialog > footer {
+    margin: 10px -18px -22px;
+    padding: 14px 18px;
+  }
+
+  html[data-beta="on"] .developer-form-backdrop,
+  html[data-beta="on"] .developer-policy-backdrop {
+    align-items: center;
+    padding: 16px;
+  }
+
+  html[data-beta="on"] .developer-form-dialog,
+  html[data-beta="on"] .developer-policy-modal {
+    width: 100%;
+    max-height: calc(100dvh - 32px);
+    padding: 22px 18px calc(18px + env(safe-area-inset-bottom));
+    border-radius: var(--beta-card-radius) !important;
+  }
+
+  html[data-beta="on"] .developer-form-footer,
+  html[data-beta="on"] .developer-policy-actions {
+    align-items: stretch;
+    flex-direction: column;
+    margin: 4px -18px calc(-18px - env(safe-area-inset-bottom));
+    padding: 14px 18px;
+  }
+
+  html[data-beta="on"] body .modal-card {
+    padding: 22px 18px !important;
+  }
+
+  html[data-beta="on"] body .modal-card.broadcast-rename-modal .broadcast-rename-actions {
+    margin: 18px -18px -22px !important;
+    padding: 14px 18px !important;
+  }
+
+  html[data-beta="on"] .site-content .command-dialog-header {
+    padding: 22px 18px 14px !important;
+  }
+
+  html[data-beta="on"] .site-content .command-dialog .command-dialog-footer {
+    padding: 14px 18px !important;
+  }
+}
+
+@media (max-width: 720px) {
+  html[data-beta="on"] .site-content .command-dialog.command-dialog {
+    border-radius: var(--beta-card-radius) !important;
+  }
+}
+
+/* Portrait phones: the policy bar stacks primary above the quiet button. */
+@media (max-width: 479px) {
+  html[data-beta="on"] .developer-policy-actions {
+    flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-beta="on"] body :is(
+    .confirm-backdrop,
+    .ai-experiment-backdrop,
+    .profile-editor-backdrop,
+    .developer-form-backdrop,
+    .developer-policy-backdrop,
+    .modal-backdrop,
+    .command-dialog-backdrop
+  ),
+  html[data-beta="on"] body :is(
+    .confirm-dialog,
+    .ai-experiment-dialog,
+    .profile-editor-dialog,
+    .developer-form-dialog,
+    .developer-policy-modal,
+    .modal-card,
+    .command-dialog
+  ),
+  html[data-beta="on"] body :is(
+    .confirm-backdrop,
+    .ai-experiment-backdrop,
+    .profile-editor-backdrop,
+    .developer-form-backdrop,
+    .developer-policy-backdrop,
+    .modal-backdrop,
+    .command-dialog-backdrop
+  ).is-closing,
+  html[data-beta="on"] body :is(
+    .confirm-dialog,
+    .ai-experiment-dialog,
+    .profile-editor-dialog,
+    .developer-form-dialog,
+    .developer-policy-modal,
+    .modal-card,
+    .command-dialog
+  ).is-closing {
+    animation: none !important;
+  }
+}

@@ -15,6 +15,7 @@ import { DiscordMarkdown } from "../DiscordMarkdown";
 import { Icon } from "../Icon";
 import { LoadingCard } from "../LoadingCard";
 import { ColorPicker } from "./ColorPicker";
+import { useBetaPopupValue } from "../BetaPopup";
 import { notifyError, notifyLoading, notifySuccess } from "../../utils/toast";
 import { registerContextMenuExtras } from "../../utils/contextMenu";
 import type { StaffBroadcast, StaffBroadcastMedia, StaffBroadcastMention, StaffBroadcastStatus } from "../../types";
@@ -101,6 +102,7 @@ export function BroadcastStudioView({ csrfToken }: BroadcastStudioProps) {
   const fileInput = useRef<HTMLInputElement>(null);
   const loadedFor = useRef<string | null>(null);
   const initialized = useRef(false);
+  const renamePopup = useBetaPopupValue(renameTarget);
 
   const selected = broadcasts.find((broadcast) => broadcast.id === selectedId) || null;
   const active = selected?.status === "sending" || selected?.status === "syncing";
@@ -397,8 +399,9 @@ export function BroadcastStudioView({ csrfToken }: BroadcastStudioProps) {
   // The dialog edits the readable part of the name only: the extension is read
   // from the attachment and shown as a fixed suffix, because the server keeps
   // the one that matches the stored bytes.
-  const { stem: renameStem, extension: renameExtension } = renameTarget
-    ? splitFileName(renameTarget.filename)
+  const renameDisplayTarget = renamePopup.value ?? renameTarget;
+  const { stem: renameStem, extension: renameExtension } = renameDisplayTarget
+    ? splitFileName(renameDisplayTarget.filename)
     : { stem: "", extension: "" };
 
   const openRename = (media: StaffBroadcastMedia) => {
@@ -912,10 +915,10 @@ export function BroadcastStudioView({ csrfToken }: BroadcastStudioProps) {
 
       {/* The page's own dialog, not the browser's prompt: the same backdrop,
           heading and field styling as the rest of the staff workspace. */}
-      {renameTarget && (
-        <div className="modal-backdrop" role="presentation" onClick={closeRename}>
+      {renamePopup.value && (
+        <div className={`modal-backdrop${renamePopup.closing ? " is-closing" : ""}`} role="presentation" onClick={closeRename}>
           <section
-            className="modal-card broadcast-rename-modal"
+            className={`modal-card broadcast-rename-modal${renamePopup.closing ? " is-closing" : ""}`}
             role="dialog"
             aria-modal="true"
             aria-labelledby="broadcast-rename-title"
@@ -923,6 +926,7 @@ export function BroadcastStudioView({ csrfToken }: BroadcastStudioProps) {
           >
             <div className="panel-heading">
               <div>
+                <span className="beta-popup-media" aria-hidden="true"><Icon name="image" size={22} /></span>
                 <span className="panel-kicker">{t("broadcast.renameKicker")}</span>
                 <h3 id="broadcast-rename-title">{t("broadcast.renameTitle")}</h3>
               </div>

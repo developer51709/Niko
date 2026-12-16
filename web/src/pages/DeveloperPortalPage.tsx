@@ -19,6 +19,7 @@ import {
   updateDeveloperKey,
 } from "../api";
 import { AuthScreen, DiscordSignIn } from "../components/AuthScreen";
+import { useBetaPopup, useBetaPopupValue } from "../components/BetaPopup";
 import { ConfirmDialog } from "../components/dashboard/ConfirmDialog";
 import { DashboardShell, type ShellTab } from "../components/dashboard/DashboardShell";
 import { StatCard } from "../components/dashboard/DashboardViews";
@@ -129,6 +130,11 @@ export function DeveloperPortalPage() {
   const [accessQuery, setAccessQuery] = useState("");
   const [appealNotes, setAppealNotes] = useState<Record<string, string>>({});
   const [reviewingAppeal, setReviewingAppeal] = useState("");
+
+  // Beta popups stay mounted for their closing animation; non-beta closes at once.
+  const keyDialogPopup = useBetaPopupValue(keyDialog);
+  const keySecretPopup = useBetaPopupValue(keySecret);
+  const policyPopup = useBetaPopup(Boolean(me?.access.enabled && !me.access.policy_accepted && !policyDismissed));
 
   const isOwner = Boolean(me?.access.is_owner);
   const applicationRoute = developerApplicationRoute(routePath);
@@ -516,10 +522,10 @@ export function DeveloperPortalPage() {
     </AuthScreen>;
   }
 
-  const policyOpen = !me.access.policy_accepted && !policyDismissed;
-  const policyModal = policyOpen ? (
-    <div className="developer-policy-backdrop">
-      <section className="developer-policy-modal" role="dialog" aria-modal="true" aria-labelledby="developer-policy-title">
+  const policyModal = policyPopup.visible ? (
+    <div className={`developer-policy-backdrop${policyPopup.closing ? " is-closing" : ""}`}>
+      <section className={`developer-policy-modal${policyPopup.closing ? " is-closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="developer-policy-title">
+        <span className="beta-popup-media" aria-hidden="true"><Icon name="file" size={22} /></span>
         <span className="developer-policy-kicker">Before your first key</span>
         <h2 id="developer-policy-title">Read the developer guidelines</h2>
         <p>API access is a responsibility. The full developer policies live in the developer documentation, beside the endpoint reference.</p>
@@ -893,26 +899,30 @@ export function DeveloperPortalPage() {
 
   // Both key forms and the one-time secret are popups, so the page keeps the
   // cards in place behind them and only the popup changes.
+  const shownKeyDialog = keyDialogPopup.value;
+  const shownKeySecret = keySecretPopup.value;
   const keyDialogs = (
     <>
-      {keyDialog ? (
+      {shownKeyDialog ? (
         <DeveloperKeyDialog
-          mode={keyDialog.mode}
-          initialName={keyDialog.mode === "edit" ? keyDialog.key.name : ""}
-          initialScopes={keyDialog.mode === "edit" ? keyDialog.key.scopes : []}
-          initialApplicationId={keyDialog.mode === "edit" ? keyDialog.key.application_id || "" : ""}
+          mode={shownKeyDialog.mode}
+          initialName={shownKeyDialog.mode === "edit" ? shownKeyDialog.key.name : ""}
+          initialScopes={shownKeyDialog.mode === "edit" ? shownKeyDialog.key.scopes : []}
+          initialApplicationId={shownKeyDialog.mode === "edit" ? shownKeyDialog.key.application_id || "" : ""}
           applications={keyApplications}
           scopesForApplication={scopesForApplication}
           busy={savingKey}
+          closing={keyDialogPopup.closing}
           onSubmit={saveKey}
           onClose={() => setKeyDialog(null)}
         />
       ) : null}
-      {keySecret ? (
+      {shownKeySecret ? (
         <DeveloperSecretDialog
-          title={keySecret.title}
-          name={keySecret.name}
-          secret={keySecret.secret}
+          title={shownKeySecret.title}
+          name={shownKeySecret.name}
+          secret={shownKeySecret.secret}
+          closing={keySecretPopup.closing}
           onClose={() => setKeySecret(null)}
         />
       ) : null}

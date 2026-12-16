@@ -19,6 +19,7 @@ import "./styles/beta-font.css";
 import "./styles/beta-appearance.css";
 import "./styles/beta-cards.css";
 import "./styles/beta-flat.css";
+import "./styles/beta-popups.css";
 import { installFontTester } from "./fontTester";
 
 // Public on purpose: the typeface tester is for anyone with a console, not just

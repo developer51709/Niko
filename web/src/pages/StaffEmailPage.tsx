@@ -3,6 +3,7 @@ import { ApiError, getAuth, getDeveloperMe, getGuilds, getStaffEmail, getStaffEm
 import { DashboardShell } from "../components/dashboard/DashboardShell";
 import { EmailMessageBody } from "../components/EmailMessageBody";
 import { Icon } from "../components/Icon";
+import { useBetaPopupDismiss } from "../components/BetaPopup";
 import { LoadingCard } from "../components/LoadingCard";
 import { Select } from "../components/dashboard/Select";
 import { AuthScreen, DiscordSignIn } from "../components/AuthScreen";
@@ -143,18 +144,19 @@ function Receipt({ message, onOpen }: { message: StaffEmailMessage; onOpen: (mes
 /** Everything the provider has said about one sent mail, in one panel. */
 function StatusDialog({ message, domain, onClose }: { message: StaffEmailMessage; domain: string; onClose: () => void }) {
   const { t } = useStrings("staff-email");
+  const { closing, dismiss } = useBetaPopupDismiss(onClose);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") dismiss();
     }
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [dismiss]);
 
   const events = message.events || [];
-  return <div className="modal-backdrop" role="presentation" onClick={onClose}>
+  return <div className={`modal-backdrop${closing ? " is-closing" : ""}`} role="presentation" onClick={dismiss}>
     <section
-      className="modal-card staff-email-status-modal"
+      className={`modal-card staff-email-status-modal${closing ? " is-closing" : ""}`}
       role="dialog"
       aria-modal="true"
       aria-labelledby="staff-email-status-title"
@@ -162,11 +164,12 @@ function StatusDialog({ message, domain, onClose }: { message: StaffEmailMessage
     >
       <div className="panel-heading">
         <div>
+          <span className="beta-popup-media" aria-hidden="true"><Icon name="mail" size={22} /></span>
           <span className="panel-kicker">{t("dialog.kicker")}</span>
           <h3 id="staff-email-status-title">{message.subject || t("dialog.noSubject")}</h3>
           <p>{statusLabel(message, t)} · {message.to_address}</p>
         </div>
-        <button type="button" className="button button-muted" onClick={onClose}>{t("dialog.close")}</button>
+        <button type="button" className="button button-muted" onClick={dismiss}>{t("dialog.close")}</button>
       </div>
 
       <dl className="staff-email-status-facts">

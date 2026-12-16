@@ -389,8 +389,7 @@ html[data-beta="on"] .command-toolbar .search-field:focus-within,
 html[data-beta="on"] .color-picker-field-shell:focus-within,
 html[data-beta="on"] .form-field input:focus,
 html[data-beta="on"] .form-field select:focus,
-html[data-beta="on"] .form-field textarea:focus,
-html[data-beta="on"] .dash-select-search input:focus {
+html[data-beta="on"] .form-field textarea:focus {
   background: var(--beta-card-raised) !important;
   box-shadow: inset 0 0 0 2px var(--beta-accent) !important;
   outline: 0 !important;
@@ -408,7 +407,21 @@ html[data-beta="on"] .search-input-wrapper .search-input,
 html[data-beta="on"] .staff-guild-search input {
   background: transparent !important;
   border: 0 !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
+}
+
+/* The dropdown search sits inside its own bar, so its field has no box or
+   focus ring of its own; the whole bar reads as the search control. The
+   selector mirrors the generic input rule so it wins on specificity. */
+html[data-beta="on"] body .dash-select-list .dash-select-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]),
+html[data-beta="on"] body .dash-select-list .dash-select-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):focus,
+html[data-beta="on"] body .dash-select-list .dash-select-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):focus-visible {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  outline: 0 !important;
 }
 
 html[data-beta="on"] .color-picker-checker {
@@ -509,7 +522,13 @@ html[data-beta="on"] .status-pill.wait {
 
 html[data-beta="on"] .select-menu-list,
 html[data-beta="on"] .dash-select-list {
-  overflow: hidden;
+  max-height: min(340px, calc(100dvh - 24px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--beta-line) transparent;
+  -webkit-overflow-scrolling: touch;
 }
 
 html[data-beta="on"] .select-menu-option,
@@ -530,7 +549,7 @@ html[data-beta="on"] .dashboard-menu-popover .dashboard-menu-current {
 }
 
 html[data-beta="on"] .dash-select-search {
-  background: transparent !important;
+  background: var(--beta-card-raised) !important;
   border: 0 !important;
 }
 

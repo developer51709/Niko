@@ -176,6 +176,7 @@ export function DeveloperKeyDialog({
   applications = [],
   scopesForApplication,
   busy = false,
+  closing = false,
   onSubmit,
   onClose,
 }: {
@@ -186,6 +187,7 @@ export function DeveloperKeyDialog({
   applications?: DeveloperApplication[];
   scopesForApplication: (applicationId: string) => DeveloperScope[];
   busy?: boolean;
+  closing?: boolean;
   onSubmit: (values: DeveloperKeyFormValues) => void;
   onClose: () => void;
 }) {
@@ -221,18 +223,19 @@ export function DeveloperKeyDialog({
 
   return createPortal(
     <div
-      className="developer-form-backdrop"
+      className={`developer-form-backdrop${closing ? " is-closing" : ""}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onClose();
       }}
     >
       <section
-        className="developer-form-dialog developer-key-dialog"
+        className={`developer-form-dialog developer-key-dialog${closing ? " is-closing" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="developer-key-dialog-title"
       >
         <header className="developer-form-head">
+          <span className="beta-popup-media" aria-hidden="true"><Icon name={mode === "create" ? "plus" : "settings"} size={22} /></span>
           <div>
             <span className="panel-kicker">{mode === "create" ? "New credential" : "Credential settings"}</span>
             <h2 id="developer-key-dialog-title">{heading}</h2>
@@ -309,11 +312,13 @@ export function DeveloperSecretDialog({
   title,
   name,
   secret,
+  closing = false,
   onClose,
 }: {
   title: string;
   name: string;
   secret: string;
+  closing?: boolean;
   onClose: () => void;
 }) {
   const [copied, setCopied] = useState(false);
@@ -329,18 +334,19 @@ export function DeveloperSecretDialog({
 
   return createPortal(
     <div
-      className="developer-form-backdrop"
+      className={`developer-form-backdrop${closing ? " is-closing" : ""}`}
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
       <section
-        className="developer-form-dialog developer-key-dialog developer-secret-dialog"
+        className={`developer-form-dialog developer-key-dialog developer-secret-dialog${closing ? " is-closing" : ""}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby="developer-secret-title"
       >
         <header className="developer-form-head">
+          <span className="beta-popup-media" aria-hidden="true"><Icon name="copy" size={22} /></span>
           <div>
             <span className="panel-kicker">Copy this now</span>
             <h2 id="developer-secret-title">{title}</h2>
