@@ -39,6 +39,28 @@ html[data-beta="on"] .site-content .docs-page {
   --shadow-soft: none;
 }
 
+/* The landing page's Discord command example cards stay on the public palette.
+   Everything around them still wears the beta surface tokens. */
+html[data-beta="on"] .home-example {
+  --canvas: #050607;
+  --surface: #111316;
+  --surface-muted: #191b1f;
+  --surface-raised: #202226;
+  --ink: #f4f5f7;
+  --muted: #b4bac3;
+  --dim: #858c96;
+  --line: #2d3035;
+  --line-soft: #22252a;
+  --accent: #aab1ba;
+  --accent-dark: #d5d9df;
+  --sage: #8bd5b1;
+  --filter-active: rgba(213, 220, 229, .08);
+  --filter-border: rgba(213, 220, 229, .2);
+  --shadow: 0 24px 70px rgba(0, 0, 0, .42);
+  --shadow-soft: 0 12px 34px rgba(0, 0, 0, .24);
+  color: var(--ink);
+}
+
 /* ── Page background and global effect reset ─────────────────────────────── */
 
 html[data-beta="on"],
@@ -66,9 +88,9 @@ html[data-beta="on"] .dashboard-layout .dash-content {
 
 /* Hide every border and shadow on UI chrome. Border width stays so layout does
    not jump; only the content dividers below restore a hairline colour. */
-html[data-beta="on"] body *,
-html[data-beta="on"] body *::before,
-html[data-beta="on"] body *::after {
+html[data-beta="on"] body *:not(.home-example):not(.home-example *),
+html[data-beta="on"] body *:not(.home-example):not(.home-example *)::before,
+html[data-beta="on"] body *:not(.home-example):not(.home-example *)::after {
   border-color: transparent !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
@@ -77,12 +99,12 @@ html[data-beta="on"] body *::after {
 
 /* Gradients are not used on any beta surface. Inline gradients that encode
    live data (role colours, chart rings) and uploaded images stay intact. */
-html[data-beta="on"] body *:not([style*="gradient"]):not([style*="url("]):not(.discord-name-gradient):not(.discord-name-toon):not(.discord-name-pop):not(.discord-name-prism):not(.color-picker-canvas) {
+html[data-beta="on"] body *:not(.home-example):not(.home-example *):not([style*="gradient"]):not([style*="url("]):not(.discord-name-gradient):not(.discord-name-toon):not(.discord-name-pop):not(.discord-name-prism):not(.color-picker-canvas) {
   background-image: none !important;
 }
 
-html[data-beta="on"] body :not(.color-picker-canvas):not(.discord-name-toon):not(.discord-name-pop)::before,
-html[data-beta="on"] body :not(.color-picker-canvas)::after {
+html[data-beta="on"] body :not(.home-example):not(.home-example *):not(.color-picker-canvas):not(.discord-name-toon):not(.discord-name-pop)::before,
+html[data-beta="on"] body :not(.home-example):not(.home-example *):not(.color-picker-canvas)::after {
   background-image: none !important;
 }
 
@@ -395,8 +417,8 @@ html[data-beta="on"] .form-field textarea:focus {
   outline: 0 !important;
 }
 
-html[data-beta="on"] :is(input, select, textarea):focus-visible,
-html[data-beta="on"] :is(button, a, [tabindex]):focus-visible {
+html[data-beta="on"] :is(input, select, textarea):not(.home-example *):focus-visible,
+html[data-beta="on"] :is(button, a, [tabindex]):not(.home-example *):focus-visible {
   outline: 2px solid var(--beta-accent) !important;
   outline-offset: 2px !important;
 }
@@ -737,10 +759,9 @@ html[data-beta="on"] .home-cta-mark {
 }
 
 html[data-beta="on"] :is(
-  .dc-invocation-command,
-  .discord-markdown .discord-md-mention-user,
-  .discord-markdown .discord-md-mention-role,
-  .discord-markdown .discord-md-mention-channel,
+  .discord-markdown .discord-md-mention-user:not(.home-example *),
+  .discord-markdown .discord-md-mention-role:not(.home-example *),
+  .discord-markdown .discord-md-mention-channel:not(.home-example *),
   .discord-server-tag-invite.is-join,
   .discord-profile-full-link
 ) {
@@ -749,18 +770,18 @@ html[data-beta="on"] :is(
 }
 
 html[data-beta="on"] :is(
-  .discord-markdown .discord-md-timestamp,
-  .dc-reply-body .discord-md-timestamp,
-  .dc-server-tag
+  .discord-markdown .discord-md-timestamp:not(.home-example *),
+  .dc-reply-body .discord-md-timestamp:not(.home-example *),
+  .dc-server-tag:not(.home-example *)
 ) {
   background: var(--beta-card-muted) !important;
   border: 0 !important;
 }
 
-html[data-beta="on"] .discord-md-code,
-html[data-beta="on"] .discord-md-pre,
-html[data-beta="on"] .discord-md-block-quote,
-html[data-beta="on"] .discord-md-spoiler {
+html[data-beta="on"] .discord-md-code:not(.home-example *),
+html[data-beta="on"] .discord-md-pre:not(.home-example *),
+html[data-beta="on"] .discord-md-block-quote:not(.home-example *),
+html[data-beta="on"] .discord-md-spoiler:not(.home-example *) {
   background: var(--beta-card-muted) !important;
   border: 0 !important;
 }
@@ -1333,14 +1354,14 @@ html[data-beta="on"] .developer-docs-method.is-put {
   background: color-mix(in srgb, #e9c877 18%, var(--beta-card)) !important;
 }
 
-html[data-beta="on"] .discord-markdown .discord-md-mention,
-html[data-beta="on"] .discord-markdown .discord-md-mention-everyone,
-html[data-beta="on"] .discord-markdown .discord-md-mention-here {
+html[data-beta="on"] .discord-markdown .discord-md-mention:not(.home-example *),
+html[data-beta="on"] .discord-markdown .discord-md-mention-everyone:not(.home-example *),
+html[data-beta="on"] .discord-markdown .discord-md-mention-here:not(.home-example *) {
   background: color-mix(in srgb, #5865f2 30%, var(--beta-card)) !important;
   border: 0 !important;
 }
 
-html[data-beta="on"] .discord-md-block-code {
+html[data-beta="on"] .discord-md-block-code:not(.home-example *) {
   background: var(--beta-card-muted) !important;
   border: 0 !important;
   border-radius: var(--beta-tile-radius) !important;
@@ -1417,11 +1438,11 @@ html[data-beta="on"] .devdocs-steps > div > span {
 
 /* ── Public copy follows the beta palette in both modes ───────────────────── */
 
-html[data-beta="on"] .site-content :is(h1, h2, h3, h4, h5, h6) {
+html[data-beta="on"] .site-content :is(h1, h2, h3, h4, h5, h6):not(.home-example *) {
   color: var(--beta-ink) !important;
 }
 
-html[data-beta="on"] .site-content :is(h1, h2, h3) em {
+html[data-beta="on"] .site-content :is(h1, h2, h3) em:not(.home-example *) {
   color: var(--beta-muted) !important;
 }
 
@@ -1473,7 +1494,7 @@ html[data-beta="on"] .site-content :is(
 html[data-beta="on"] .site-content :is(
   .shortcut-key,
   .docs-page .search-shortcut .shortcut-key,
-  .discord-md-code
+  .discord-md-code:not(.home-example *)
 ) {
   color: var(--beta-muted) !important;
   background: var(--beta-card-muted) !important;
@@ -1482,14 +1503,22 @@ html[data-beta="on"] .site-content :is(
 }
 
 html[data-beta="on"] .discord-markdown :is(
-  .discord-md-mention,
-  .discord-md-mention-user,
-  .discord-md-mention-role,
-  .discord-md-mention-channel,
-  .discord-md-mention-everyone,
-  .discord-md-mention-here
+  .discord-md-mention:not(.home-example *),
+  .discord-md-mention-user:not(.home-example *),
+  .discord-md-mention-role:not(.home-example *),
+  .discord-md-mention-channel:not(.home-example *),
+  .discord-md-mention-everyone:not(.home-example *),
+  .discord-md-mention-here:not(.home-example *)
 ) {
   color: var(--beta-accent) !important;
+}
+
+/* Discord user mentions keep Discord's own mention colour instead of the beta
+   accent, on every surface. */
+html[data-beta="on"] .discord-markdown .discord-md-mention.discord-md-mention-user {
+  color: #dce4ff !important;
+  background: rgba(88, 101, 242, .3) !important;
+  border: 0 !important;
 }
 
 html[data-beta="on"] .site-content .status-page .status-incident-target {
