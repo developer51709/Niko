@@ -3,6 +3,7 @@ from discord.ext import commands
 import json
 import re
 import random
+from pathlib import Path
 from typing import Dict
 from utils import logging
 from utils.i18n import make_flat_msg
@@ -13,6 +14,7 @@ from utils.command_locales import command_texts
 CMDS = command_texts(__package__)
 
 
+BLOCKED_WORDS_FILE = Path(__file__).with_name("blocked_words.json")
 _MAX_RECENT_MESSAGES = 2000
 
 # -----------------------------
@@ -406,7 +408,7 @@ class UwULock(commands.Cog):
 
     def _uwuify_text(self, text: str) -> str:
         try:
-            with open("blocked_words.json", "r") as f:
+            with BLOCKED_WORDS_FILE.open("r", encoding="utf-8") as f:
                 filters = json.load(f)
         except Exception:
             filters = {"slurs": [], "threats": []}
