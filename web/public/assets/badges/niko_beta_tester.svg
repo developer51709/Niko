@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <title>Beta Tester</title>
+  <rect x="1.25" y="1.25" width="21.5" height="21.5" rx="6.75" fill="#00bcd4"/>
+  <rect x="2" y="2" width="20" height="20" rx="6" fill="none" stroke="#fff" stroke-opacity="0.22" stroke-width="1.5"/>
+  <g transform="translate(4.900 4.900) scale(0.59167)"><path fill="#fff" d="M5 21q-1.275 0-1.812-1.137t.262-2.113L9 11V5H8q-.425 0-.712-.288T7 4t.288-.712T8 3h8q.425 0 .713.288T17 4t-.288.713T16 5h-1v6l5.55 6.75q.8.975.263 2.113T19 21z"/></g>
+</svg>

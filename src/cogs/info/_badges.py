@@ -27,6 +27,7 @@ _NIKO_BADGE_EMOJIS = {
     "niko_supporter": "badge_supporter_role",
     "niko_bug_hunter": "badge_bug_hunter_role",
     "niko_partner": "badge_partner_role",
+    "niko_beta_tester": "badge_beta_tester_role",
 }
 
 # One entry per Discord badge art in src/assets/emojis/badges; the flag names are tried

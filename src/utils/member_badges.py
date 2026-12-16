@@ -72,6 +72,7 @@ COMMUNITY_BADGE_ROLES = (
     ("supporter", "niko_supporter"),
     ("bugbounty", "niko_bug_hunter"),
     ("partner", "niko_partner"),
+    ("beta_tester", "niko_beta_tester"),
 )
 
 #: Every badge key in the order the popups show them. ``niko_staff`` is the
@@ -204,7 +205,16 @@ async def niko_badge_keys(bot, user_id: int) -> list[str]:
     except Exception:
         pass
 
-    # 4. Support-server roles: community roles for everyone, the staff and
+    # 4. Beta access is granted per account, so its badge does not need
+    #    support-server membership.
+    try:
+        from utils.premium import BetaAccess
+        if getattr(bot, "cxn", None) is not None and await BetaAccess.is_granted(bot.cxn, user_id):
+            found.add("niko_beta_tester")
+    except Exception:
+        pass
+
+    # 5. Support-server roles: community roles for everyone, the staff and
     #    specific roles for members the role sync has not reached yet.
     role_ids: set[int] = set()
     ids: dict = {}

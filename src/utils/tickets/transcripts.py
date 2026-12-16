@@ -318,6 +318,7 @@ _PROFILE_BADGE_FILES = {
     "niko_supporter": ("badges/niko_supporter.svg", "Supporter", "Donated to keep Niko's hosting running."),
     "niko_bug_hunter": ("badges/niko_bug_hunter.svg", "Bug Bounty Hunter", "Reported a bug that made Niko better."),
     "niko_partner": ("badges/niko_partner.svg", "Partner", "Owns a server partnered with Niko."),
+    "niko_beta_tester": ("badges/niko_beta_tester.svg", "Beta Tester", "Has beta access and tests new Niko features early."),
     # Discord draws a different boosting badge for every tier, so every tier has
     # its own art, name and description here too.
     **{

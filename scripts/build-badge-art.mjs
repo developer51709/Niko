@@ -51,6 +51,7 @@ const NIKO_BADGES = {
   niko_supporter: { label: "Supporter", color: "#f1c40f", icon: "coffee-rounded" },
   niko_bug_hunter: { label: "Bug Bounty Hunter", color: "#e84393", icon: "bug-report-rounded" },
   niko_partner: { label: "Partner", color: "#1abc9c", icon: "link-rounded" },
+  niko_beta_tester: { label: "Beta Tester", color: "#00bcd4", icon: "science-rounded" },
 };
 
 /** Emoji name in src/config/emojis.py -> badge SVG, relative to web/public/assets. */
@@ -102,6 +103,7 @@ const EMOJI_ART = {
   badge_supporter_role: "badges/niko_supporter.svg",
   badge_bug_hunter_role: "badges/niko_bug_hunter.svg",
   badge_partner_role: "badges/niko_partner.svg",
+  badge_beta_tester_role: "badges/niko_beta_tester.svg",
 };
 
 function badgeSvg(label, color, icon) {

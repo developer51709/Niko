@@ -27,6 +27,7 @@ ROLE_SPECS = {
     "supporter": ("Supporter", 0xF1C40F, False),
     "bugbounty": ("Bug Bounty", 0xE84393, False),
     "partner": ("Partner", 0x1ABC9C, False),
+    "beta_tester": ("Beta Tester", 0x00BCD4, False),
     "member": ("Member", 0x95A5A6, False),
     "announcements_ping": ("Announcements", 0x5865F2, False),
     "events_ping": ("Events", 0x1ABC9C, False),
@@ -282,6 +283,7 @@ ROLE_ICON_ASSETS = {
     "bugbounty": "badge_bug_hunter_role.png",
     "partner": "badge_partner_role.png",
     "supporter": "badge_supporter_role.png",
+    "beta_tester": "badge_beta_tester_role.png",
 }
 # Discord community servers prevent deleting channels referenced by these
 # server-level settings. Repoint them to the new canonical channels first.
@@ -375,6 +377,34 @@ async def support_role(bot, key: str):
     guild = bot.get_guild(SUPPORT_GUILD)
     role_id = ids["roles"].get(key)
     return guild.get_role(int(role_id)) if guild and role_id else None
+
+
+async def sync_beta_tester_role(bot, user_id: int, granted: bool) -> bool:
+    """Give or remove the support-server Beta Tester role for one member."""
+    try:
+        guild = bot.get_guild(SUPPORT_GUILD)
+        if guild is None:
+            return False
+        role = await support_role(bot, "beta_tester")
+        if role is None:
+            return False
+        member = guild.get_member(int(user_id))
+        if member is None:
+            member = await guild.fetch_member(int(user_id))
+        if member is None:
+            return False
+        if granted:
+            if role in member.roles:
+                return False
+            await member.add_roles(role, reason="Beta access granted")
+        else:
+            if role not in member.roles:
+                return False
+            await member.remove_roles(role, reason="Beta access revoked")
+        return True
+    except Exception as exc:
+        logging.warning("SupportServer", f"Could not sync Beta Tester role for {user_id}: {exc}")
+        return False
 
 
 async def persist_support_ids(bot, guild: discord.Guild, roles: dict, channels: dict) -> None:
@@ -955,6 +985,14 @@ async def assign_join_roles(bot, member: discord.Member, roles: dict) -> None:
     if supporter and supporter not in member.roles and await is_supporter(bot, member.id):
         additions.append(supporter)
     pool = getattr(bot, "cxn", None)
+    beta_role = member.guild.get_role(int(roles["beta_tester"])) if roles.get("beta_tester") else None
+    if pool and beta_role and beta_role not in member.roles:
+        try:
+            from utils.premium import BetaAccess
+            if await BetaAccess.is_granted(pool, member.id):
+                additions.append(beta_role)
+        except Exception:
+            pass
     if pool:
         row = await pool.documents("staff_members").read_one({"user_id": member.id})
         staff_key = str(row["role"]) if row else None
@@ -1002,6 +1040,12 @@ async def assign_support_roles(bot, guild: discord.Guild, roles: dict) -> None:
     except (discord.Forbidden, discord.HTTPException):
         members = list(guild.members)
     from utils.donations import is_supporter
+    beta_role = guild.get_role(int(roles["beta_tester"])) if roles.get("beta_tester") else None
+    try:
+        from utils.premium import BetaAccess
+        beta_user_ids = set(await BetaAccess.list_users(pool))
+    except Exception:
+        beta_user_ids = None
     for member in members:
         if member.id == getattr(bot.user, "id", None):
             continue
@@ -1011,6 +1055,12 @@ async def assign_support_roles(bot, guild: discord.Guild, roles: dict) -> None:
         supporter = guild.get_role(int(roles["supporter"])) if roles.get("supporter") else None
         if supporter and await is_supporter(bot, member.id) and supporter not in member.roles:
             add.append(supporter)
+        if beta_role and beta_user_ids is not None:
+            if member.id in beta_user_ids:
+                if beta_role not in member.roles:
+                    add.append(beta_role)
+            elif beta_role in member.roles:
+                await member.remove_roles(beta_role, reason="Remove Niko Beta Tester role without beta access")
         if shared_staff and member.id in staff_by_user and shared_staff not in member.roles:
             add.append(shared_staff)
         staff_key = staff_by_user.get(member.id)

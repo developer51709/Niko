@@ -645,6 +645,10 @@ def _configured_emoji(emoji_name: str):
         return "<:badge_bug_hunter_role:1571272113120350430>"
     if emoji_name == "badge_partner_role":
         return "<:badge_partner_role:1571272115968024690>"
+    # Stub id: the emoji sync uploads the PNG and rewrites this entry with the
+    # real application-emoji id.
+    if emoji_name == "badge_beta_tester_role":
+        return "<:badge_beta_tester_role:90000014>"
 
     # ==========================================================================
     # Server boosting

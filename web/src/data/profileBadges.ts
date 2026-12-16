@@ -70,6 +70,7 @@ const CATALOG: Record<string, { src: string; label: string; description: string 
   "niko_supporter": { src: "/assets/badges/niko_supporter.svg", label: "Supporter", description: "Donated to keep Niko's hosting running." },
   "niko_bug_hunter": { src: "/assets/badges/niko_bug_hunter.svg", label: "Bug Bounty Hunter", description: "Reported a bug that made Niko better." },
   "niko_partner": { src: "/assets/badges/niko_partner.svg", label: "Partner", description: "Owns a server partnered with Niko." },
+  "niko_beta_tester": { src: "/assets/badges/niko_beta_tester.svg", label: "Beta Tester", description: "Has beta access and tests new Niko features early." },
 };
 
 const PROFILE_BADGES: Record<string, { src: string; label: string; description: string }> = {
@@ -99,6 +100,7 @@ export const NIKO_BADGE_KEYS = [
   "niko_owner", "niko_head_admin", "niko_moderator", "niko_head_support", "niko_graphic_designer",
   "niko_support", "niko_event_coordinator", "niko_partnerships_promotions_lead",
   "niko_partnership_manager", "niko_staff", "niko_supporter", "niko_bug_hunter", "niko_partner",
+  "niko_beta_tester",
 ];
 
 /** One badge by key, or ``undefined`` for a key with no artwork. */

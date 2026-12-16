@@ -6,6 +6,7 @@ from discord.ext import commands
 from config import links
 from config.emojis import get_emoji
 from cogs.staff.base import CMDS, StaffCommands, _resolve_prefix
+from cogs.staff.support_server import sync_beta_tester_role
 from utils.moderation.manager import BlacklistManager
 from utils.paginator import PaginatedView, paginate
 from utils.premium import BetaAccess
@@ -385,6 +386,7 @@ class ModerationCommands:
     @beta.command(name="add", help=CMDS.help("beta.add"))
     async def beta_add(self, ctx, user: discord.User):
         added = await BetaAccess.add(self.bot.cxn, user.id)
+        await sync_beta_tester_role(self.bot, user.id, True)
         if added:
             view = discord.ui.LayoutView()
             view.add_item(discord.ui.Container(
@@ -406,6 +408,7 @@ class ModerationCommands:
     @beta.command(name="remove", help=CMDS.help("beta.remove"))
     async def beta_remove(self, ctx, user: discord.User):
         removed = await BetaAccess.remove(self.bot.cxn, user.id)
+        await sync_beta_tester_role(self.bot, user.id, False)
         if removed:
             view = discord.ui.LayoutView()
             view.add_item(discord.ui.Container(
