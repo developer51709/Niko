@@ -861,3 +861,141 @@ html[data-beta="on"] .site-content .command-dialog .command-dialog-footer {
     animation: none !important;
   }
 }
+
+/* ── Add blocked word popup ───────────────────────────────────────────────── */
+
+html[data-beta="on"] .blocked-word-backdrop {
+  background: color-mix(in srgb, var(--beta-canvas) 86%, #000) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: beta-popup-fade .2s ease-out both !important;
+}
+
+html[data-beta="on"] .blocked-word-backdrop.is-closing {
+  animation: beta-popup-fade-out .3s ease-in both !important;
+  pointer-events: none;
+}
+
+html[data-beta="on"] .blocked-word-dialog {
+  position: relative;
+  width: min(100%, 27rem);
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+  color: var(--beta-ink) !important;
+  background: var(--beta-card) !important;
+  border: 0 !important;
+  border-radius: var(--beta-card-radius) !important;
+  box-shadow: none !important;
+  transform-style: preserve-3d;
+  animation: beta-popup-in .45s cubic-bezier(.17, .67, .51, 1) both !important;
+}
+
+html[data-beta="on"] .blocked-word-dialog.is-closing {
+  animation: beta-popup-out .3s cubic-bezier(.67, .17, .62, .64) both !important;
+  pointer-events: none;
+}
+
+html[data-beta="on"] .blocked-word-dialog-media {
+  color: var(--beta-muted) !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 9px !important;
+}
+
+html[data-beta="on"] .blocked-word-dialog-head h2 {
+  color: var(--beta-ink) !important;
+}
+
+html[data-beta="on"] .blocked-word-dialog-head p {
+  max-width: 46ch;
+  color: var(--beta-muted) !important;
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+html[data-beta="on"] .blocked-word-dialog-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 34px;
+  height: 34px;
+  color: var(--beta-muted) !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+}
+
+html[data-beta="on"] .blocked-word-dialog-close:hover {
+  color: var(--beta-ink) !important;
+  background: var(--beta-card-raised) !important;
+}
+
+html[data-beta="on"] .blocked-word-dialog-field small {
+  color: var(--beta-dim) !important;
+}
+
+html[data-beta="on"] .blocked-word-dialog-field .blocked-word-dialog-error {
+  color: #ffb3aa !important;
+}
+
+html[data-beta="on"] .blocked-word-dialog-footer {
+  flex-direction: column-reverse;
+  gap: 8px;
+  margin: 2px -24px -24px !important;
+  padding: 16px 24px !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+}
+
+html[data-beta="on"] .blocked-word-dialog-footer .button {
+  width: 100%;
+  min-height: 40px;
+}
+
+html[data-beta="on"] .blocked-word-dialog-footer .button-muted {
+  color: var(--beta-muted) !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+
+html[data-beta="on"] .blocked-word-dialog-footer .button-muted:hover {
+  color: var(--beta-ink) !important;
+  background: var(--beta-card-raised) !important;
+}
+
+@media (min-width: 480px) {
+  html[data-beta="on"] .blocked-word-dialog-footer {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+  html[data-beta="on"] .blocked-word-dialog-footer .button {
+    width: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  html[data-beta="on"] .blocked-word-dialog {
+    padding: 22px 18px;
+  }
+  html[data-beta="on"] .blocked-word-dialog-footer {
+    margin: 2px -18px -22px !important;
+    padding: 14px 18px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-beta="on"] .blocked-word-backdrop,
+  html[data-beta="on"] .blocked-word-dialog,
+  html[data-beta="on"] .blocked-word-backdrop.is-closing,
+  html[data-beta="on"] .blocked-word-dialog.is-closing {
+    animation: none !important;
+  }
+}

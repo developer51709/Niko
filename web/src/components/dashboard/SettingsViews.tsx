@@ -12,11 +12,12 @@ import { Switch } from "./Switch";
 import { SettingCard, SettingCards, type SettingCardFlag } from "./SettingCards";
 import { ChannelSelect } from "./ChannelSelect";
 import { ChannelExclusionsPicker } from "./ChannelExclusionsPicker";
+import { BlockedWordDialog } from "./BlockedWordDialog";
 import { RolePicker } from "./RolePicker";
 import { RoleSelect } from "./RoleSelect";
 import { Select, localizeOptions, selectOptions } from "./Select";
 import { clearToasts, notifyError, notifyLoading, notifySuccess } from "../../utils/toast";
-import { Trash2, X } from "lucide-react";
+import { Plus, Trash2, X } from "lucide-react";
 import type { GlobalProfile, GuildConfig, GuildResources, GuildProfile, GuildTicketsResponse, PresetFilter } from "../../types";
 import { DashHeading } from "./DashboardViews";
 import { navigate, siteHref } from "../../router";
@@ -199,7 +200,7 @@ export function TicketsView({ guildId, config, resources, csrfToken }: { guildId
 export function ModerationView({ guildId, config, csrfToken }: { guildId: string; config: GuildConfig | null; csrfToken?: string }) {
   const { t } = useStrings("dashboard");
   const [values, setValues] = useState<Record<string, any>>({});
-  const [wordDraft, setWordDraft] = useState("");
+  const [wordDialogOpen, setWordDialogOpen] = useState(false);
   const [state, setState] = useState(initialSave);
   const [presetCatalog, setPresetCatalog] = useState<PresetFilter[]>([]);
   const applyConfig = (moderation: Record<string, any>) => {
@@ -224,11 +225,13 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
   useEffect(() => { applyConfig(config?.moderation || {}); }, [config]);
   const updateNested = (section: string, key: string, value: unknown) => setValues((current) => ({ ...current, [section]: { ...current[section], [key]: value } }));
   const blockedWords: string[] = values.blocked_words || [];
-  const addBlockedWord = () => {
-    const word = wordDraft.trim().toLowerCase();
-    setWordDraft("");
-    if (!word || blockedWords.includes(word)) return;
-    setValues({ ...values, blocked_words: [...blockedWords, word] });
+  const addBlockedWord = (word: string) => {
+    const normalized = word.trim().toLowerCase();
+    if (!normalized) return;
+    setValues((current) => {
+      const currentWords: string[] = (current.blocked_words || []).map(String);
+      return currentWords.includes(normalized) ? current : { ...current, blocked_words: [...currentWords, normalized] };
+    });
   };
   const removeBlockedWord = (word: string) => setValues({ ...values, blocked_words: blockedWords.filter((entry) => entry !== word) });
   const enabledPresets: string[] = values.badwords_presets || [];
@@ -296,11 +299,16 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
         <SettingsSectionTitle label={t("moderation.wordsLabel")} title={t("moderation.wordsTitle")} detail={t("moderation.wordsDetail")} icon="shield" />
         <div className="settings-category-editor blocked-words-editor">
           <div className="blocked-words-toolbar">
-            <span className="blocked-words-count">
-              <span className={`status-dot${blockedWords.length ? "" : " is-idle"}`} aria-hidden="true" />
-              {blockedWords.length === 0 ? t("moderation.noWords") : t(blockedWords.length === 1 ? "moderation.wordsOne" : "moderation.wordsMany", { count: blockedWords.length })}
-            </span>
-            <span className="blocked-words-rule">{t("moderation.matchRule")}</span>
+            <div className="blocked-words-status">
+              <span className={`blocked-words-count${blockedWords.length ? "" : " is-idle"}`}>
+                <span className={`status-dot${blockedWords.length ? "" : " is-idle"}`} aria-hidden="true" />
+                {blockedWords.length === 0 ? t("moderation.noWords") : t(blockedWords.length === 1 ? "moderation.wordsOne" : "moderation.wordsMany", { count: blockedWords.length })}
+              </span>
+              <span className="blocked-words-rule">{t("moderation.matchRule")}</span>
+            </div>
+            <button type="button" className="button button-primary button-small blocked-words-add-button" onClick={() => setWordDialogOpen(true)}>
+              <Plus size={14} aria-hidden="true" /> {t("moderation.addWord")}
+            </button>
           </div>
           {blockedWords.length === 0
             ? <div className="blocked-words-empty">
@@ -308,28 +316,14 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
               <strong>{t("moderation.emptyWordsTitle")}</strong>
               <span>{t("moderation.emptyWordsBefore")} <code>!badwords</code> {t("moderation.emptyWordsAfter")}</span>
             </div>
-            : <ul className="blocked-word-chips" aria-label={t(blockedWords.length === 1 ? "moderation.blockedOne" : "moderation.blockedMany", { count: blockedWords.length })}>
-              {blockedWords.map((word) => <li className="blocked-word-chip" key={word}>
+            : <ul className="blocked-word-list" aria-label={t(blockedWords.length === 1 ? "moderation.blockedOne" : "moderation.blockedMany", { count: blockedWords.length })}>
+              {blockedWords.map((word) => <li className="blocked-word-item" key={word}>
                 <code className="blocked-word-value" title={word}>{word}</code>
                 <button type="button" className="blocked-word-remove" onClick={() => removeBlockedWord(word)} aria-label={t("moderation.removeWordAria", { word })}>
-                  <X size={12} aria-hidden="true" />
+                  <X size={13} aria-hidden="true" />
                 </button>
               </li>)}
             </ul>}
-          <div className="blocked-word-add">
-            <input
-              type="text"
-              value={wordDraft}
-              maxLength={60}
-              placeholder={t("moderation.wordPlaceholder")}
-              aria-label={t("moderation.addWordAria")}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => setWordDraft(event.target.value)}
-              onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addBlockedWord(); } }}
-            />
-            <button type="button" className="button button-muted button-small" onClick={addBlockedWord} disabled={!wordDraft.trim()}>＋ {t("moderation.addWord")}</button>
-          </div>
           <div className="blocked-words-response">
           <span className="blocked-words-response-label">{t("moderation.responseWhen")}</span>
           <div className="form-grid">
@@ -396,6 +390,7 @@ export function ModerationView({ guildId, config, csrfToken }: { guildId: string
       </div></section>
       <SaveFooter state={state} />
     </form>
+    <BlockedWordDialog open={wordDialogOpen} words={blockedWords} onAdd={addBlockedWord} onClose={() => setWordDialogOpen(false)} />
   </>;
 }
 

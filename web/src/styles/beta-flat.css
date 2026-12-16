@@ -864,11 +864,6 @@ html[data-beta="on"] body :is(
   .profile-avatar,
   .panel-icon,
   .ticket-admin-row,
-  .blocked-word-chip,
-  .blocked-word-remove,
-  .blocked-words-empty,
-  .blocked-words-empty-icon,
-  .blocked-words-response,
   .level-reward-empty,
   .level-reward-remove,
   .profile-server-tag,
@@ -1583,6 +1578,66 @@ html[data-beta="on"] .leveling-excluded-empty {
   background: var(--beta-card-muted);
   border: 0;
   border-radius: var(--beta-field-radius);
+}
+
+/* Blocked words card */
+html[data-beta="on"] .blocked-words-rule {
+  color: var(--beta-dim) !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+}
+html[data-beta="on"] .blocked-words-add-button {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 999px !important;
+}
+html[data-beta="on"] .blocked-word-item {
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: var(--beta-field-radius) !important;
+}
+html[data-beta="on"] .blocked-word-item:hover {
+  background: var(--beta-card-raised) !important;
+}
+html[data-beta="on"] .blocked-word-remove {
+  width: 28px;
+  height: 28px;
+  color: var(--beta-dim) !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+}
+html[data-beta="on"] .blocked-word-remove:hover {
+  color: #ffb3aa !important;
+  background: rgba(232, 162, 162, .14) !important;
+}
+html[data-beta="on"] .blocked-words-empty {
+  color: var(--beta-dim) !important;
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: var(--beta-field-radius) !important;
+}
+html[data-beta="on"] .blocked-words-empty-icon {
+  color: var(--beta-accent) !important;
+  background: var(--beta-card-raised) !important;
+  border: 0 !important;
+  border-radius: var(--beta-field-radius) !important;
+}
+html[data-beta="on"] .blocked-words-empty code {
+  color: var(--beta-accent) !important;
+}
+html[data-beta="on"] .blocked-words-response {
+  color: var(--beta-ink) !important;
+  background: var(--beta-card-raised) !important;
+  border: 0 !important;
+  border-radius: var(--beta-field-radius) !important;
+  box-shadow: none !important;
+}
+html[data-beta="on"] .blocked-words-response-label {
+  color: var(--beta-muted) !important;
+}
+html[data-beta="on"] .blocked-words-response-label::before {
+  background: var(--beta-accent);
 }
 
 

@@ -198,39 +198,36 @@
 .dashboard-layout .level-reward-empty { display: grid; justify-items: center; gap: 5px; padding: 26px 20px; color: var(--dim); text-align: center; font-size: 11px; line-height: 1.6; background: rgba(255, 255, 255, .02); border: 1px dashed var(--line); border-radius: 12px; }
 .dashboard-layout .level-reward-empty strong { color: var(--ink); font-size: 12px; letter-spacing: -.02em; }
 .dashboard-layout .level-reward-note { color: var(--dim); font-size: 10px; line-height: 1.6; }
-/* Blocked words: a count header, removable glass chips, an inline add field and
-   a separate response block keep even a long list scannable. */
-.dashboard-layout .blocked-words-editor { gap: 12px; }
-.dashboard-layout .blocked-words-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; }
+/* Blocked words: a compact status bar, a removable word grid and a separate
+   response block keep even a long list clean and easy to scan. */
+.dashboard-layout .blocked-words-editor { display: grid; gap: 16px; }
+.dashboard-layout .blocked-words-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 14px; }
+.dashboard-layout .blocked-words-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; min-width: 0; }
 .dashboard-layout .blocked-words-count { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-size: 11px; font-weight: 650; }
+.dashboard-layout .blocked-words-count.is-idle { color: var(--dim); }
 .dashboard-layout .blocked-words-count .status-dot { width: 6px; height: 6px; }
 .dashboard-layout .blocked-words-count .status-dot.is-idle { background: var(--dim); }
-.dashboard-layout .blocked-words-rule { color: var(--dim); font: 9px "Space Mono", monospace; letter-spacing: .08em; text-transform: uppercase; }
-.dashboard-layout .blocked-word-chips { display: flex; flex-wrap: wrap; gap: 7px; max-height: 266px; overflow-y: auto; margin: 0; padding: 2px; list-style: none; }
-.dashboard-layout .blocked-word-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 4px 4px 4px 11px; background: rgba(255, 255, 255, .045); border: 1px solid var(--line); border-radius: 999px; transition: background .16s ease, border-color .16s ease; }
-.dashboard-layout .blocked-word-chip:hover { background: rgba(255, 255, 255, .075); border-color: rgba(213, 220, 229, .28); }
-.dashboard-layout .blocked-word-chip .blocked-word-value { min-width: 0; overflow: hidden; color: var(--ink); font: 11px "Space Mono", monospace; text-overflow: ellipsis; white-space: nowrap; }
-.dashboard-layout .blocked-word-remove { display: grid; place-items: center; width: 22px; height: 22px; flex: 0 0 auto; padding: 0; color: var(--dim); background: transparent; border: 0; border-radius: 50%; transition: background .16s ease, color .16s ease; }
+.dashboard-layout .blocked-words-rule { display: inline-flex; align-items: center; min-height: 24px; padding: 0 9px; color: var(--dim); background: var(--surface-muted); border: 1px solid var(--line-soft); border-radius: 999px; font: 9px "Space Mono", monospace; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.dashboard-layout .blocked-words-add-button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 15px; margin-top: 0; white-space: nowrap; }
+.dashboard-layout .blocked-words-add-button .lucide { width: 14px; height: 14px; }
+.dashboard-layout .blocked-word-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; max-height: 266px; margin: 0; padding: 2px; overflow-y: auto; overscroll-behavior: contain; list-style: none; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.dashboard-layout .blocked-word-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 40px; padding: 6px 7px 6px 12px; background: var(--surface-muted); border: 1px solid var(--line-soft); border-radius: 12px; transition: background .16s ease, border-color .16s ease; }
+.dashboard-layout .blocked-word-item:hover { background: var(--surface-raised); border-color: var(--line); }
+.dashboard-layout .blocked-word-item .blocked-word-value { min-width: 0; overflow: hidden; color: var(--ink); font: 11px "Space Mono", monospace; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-layout .blocked-word-remove { display: grid; place-items: center; width: 26px; height: 26px; flex: 0 0 auto; padding: 0; color: var(--dim); background: transparent; border: 0; border-radius: 50%; transition: background .16s ease, color .16s ease; }
 .dashboard-layout .blocked-word-remove:hover { color: #e8a2a2; background: rgba(232, 162, 162, .14); }
 .dashboard-layout .blocked-word-remove:focus-visible { outline: 2px solid rgba(213, 220, 229, .45); outline-offset: 1px; }
-.dashboard-layout .blocked-words-empty { display: grid; justify-items: center; gap: 5px; padding: 24px 20px; text-align: center; background: rgba(255, 255, 255, .02); border: 1px dashed var(--line); border-radius: 12px; font-size: 10px; line-height: 1.6; }
-.dashboard-layout .blocked-words-empty-icon { display: grid; place-items: center; width: 30px; height: 30px; margin-bottom: 3px; color: var(--accent-dark); background: var(--surface-muted); border: 1px solid var(--line); border-radius: 8px; }
-.dashboard-layout .blocked-words-empty-icon .icon { width: 15px; height: 15px; }
+.dashboard-layout .blocked-words-empty { display: grid; justify-items: center; gap: 6px; padding: 28px 20px; text-align: center; background: var(--surface-muted); border: 1px dashed var(--line); border-radius: 14px; font-size: 10.5px; line-height: 1.6; }
+.dashboard-layout .blocked-words-empty-icon { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 3px; color: var(--accent-dark); background: var(--surface-raised); border: 1px solid var(--line); border-radius: 10px; }
+.dashboard-layout .blocked-words-empty-icon .icon { width: 17px; height: 17px; }
 .dashboard-layout .blocked-words-empty strong { color: var(--ink); font-size: 12px; letter-spacing: -.02em; }
-.dashboard-layout .blocked-words-empty span:not(.blocked-words-empty-icon) { color: var(--dim); }
+.dashboard-layout .blocked-words-empty > span:not(.blocked-words-empty-icon) { max-width: 46ch; color: var(--dim); }
 .dashboard-layout .blocked-words-empty code { color: var(--accent-dark); }
-/* The input keeps a visible field: fill, border and focus ring. A borderless
-   input inside a styled bar read as a label, so people could not tell where to
-   type. */
-.dashboard-layout .blocked-word-add { display: flex; align-items: center; gap: 8px; }
-.dashboard-layout .blocked-word-add input { flex: 1 1 auto; min-width: 0; min-height: 42px; padding: 9px 12px; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; outline: 0; font-size: 12px; transition: background .18s ease, border-color .18s ease, box-shadow .18s ease; }
-.dashboard-layout .blocked-word-add input::placeholder { color: var(--dim); }
-.dashboard-layout .blocked-word-add input:hover { border-color: rgba(213, 220, 229, .28); }
-.dashboard-layout .blocked-word-add input:focus { background: rgba(255, 255, 255, .06); border-color: rgba(213, 220, 229, .45); box-shadow: 0 0 0 4px rgba(213, 220, 229, .1); }
-.dashboard-layout .blocked-word-add .button { width: auto; flex: 0 0 auto; min-height: 42px; margin-top: 0; }
-.dashboard-layout .blocked-word-add .button:disabled { cursor: not-allowed; opacity: .55; }
-.dashboard-layout .blocked-words-response { display: grid; gap: 10px; padding: 14px; background: rgba(255, 255, 255, .02); border: 1px solid var(--line-soft); border-radius: 12px; }
-.dashboard-layout .blocked-words-response-label { color: var(--dim); font: 9px "Space Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+.dashboard-layout .blocked-words-response { display: grid; gap: 12px; padding: 16px; background: var(--surface-muted); border: 1px solid var(--line-soft); border-radius: 14px; }
+.dashboard-layout .blocked-words-response-label { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font: 700 9px "Space Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+.dashboard-layout .blocked-words-response-label::before { content: ""; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
+.dashboard-layout .blocked-words-response .form-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.dashboard-layout .blocked-words-response .form-field { min-width: 0; }
 .dashboard-layout .blocked-words-response .setting-note { margin-top: 0; }
 .dashboard-layout .blocked-words-note { color: var(--dim); font-size: 10px; line-height: 1.65; }
 .dashboard-layout .color-picker { min-width: 0; }
@@ -512,9 +509,6 @@
   .dashboard-layout .guild-feature-settings > .settings-panel { padding: 18px; }
   .dashboard-layout .settings-category-editor .settings-option-row { align-items: stretch; }
   .dashboard-layout .settings-category-editor .settings-option-remove { flex: 0 0 auto; }
-  .dashboard-layout .blocked-word-add { flex-wrap: wrap; }
-  .dashboard-layout .blocked-word-add input { flex-basis: 100%; }
-  .dashboard-layout .blocked-word-add .button { width: 100%; }
   /* Rewards stack: full-width role picker, level and remove share the first row. */
   .dashboard-layout .level-reward-card { grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 12px; }
   .dashboard-layout .level-reward-field-level { grid-row: 1; grid-column: 1; }
@@ -1112,4 +1106,31 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .leveling-excluded-option, .leveling-excluded-clear, .leveling-excluded-check { transition: none; }
+}
+
+/* Add blocked word popup */
+.blocked-word-backdrop { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; overflow-y: auto; overscroll-behavior: contain; background: rgba(4, 5, 6, .72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.blocked-word-dialog { position: relative; display: grid; width: min(100%, 428px); max-height: calc(100vh - 40px); overflow-y: auto; margin: auto; padding: 24px; color: var(--ink); background: var(--surface-raised); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 30px 90px rgba(0, 0, 0, .58); }
+.blocked-word-dialog-head { display: grid; justify-items: center; gap: 6px; padding: 0 28px; text-align: center; }
+.blocked-word-dialog-media { display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 4px; color: var(--accent-dark); background: var(--surface-muted); border: 1px solid var(--line); border-radius: 11px; }
+.blocked-word-dialog-head h2 { margin: 0; font-size: 17px; line-height: 1.3; letter-spacing: -.02em; }
+.blocked-word-dialog-head p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.65; text-wrap: balance; }
+.blocked-word-dialog-close { position: absolute; top: 16px; right: 16px; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--muted); background: var(--surface-muted); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; transition: background .16s ease, color .16s ease; }
+.blocked-word-dialog-close:hover { color: var(--ink); background: var(--surface-raised); }
+.blocked-word-dialog-form { display: grid; gap: 16px; margin-top: 18px; }
+.blocked-word-dialog-field { gap: 6px; }
+.blocked-word-dialog-field input { background: var(--surface-muted); }
+.blocked-word-dialog-field small { min-height: 15px; color: var(--dim); font-size: 10px; line-height: 1.5; }
+.blocked-word-dialog-field .blocked-word-dialog-error { color: #e8a2a2; }
+.blocked-word-dialog-footer { display: flex; justify-content: flex-end; gap: 9px; margin: 2px -24px -24px; padding: 16px 24px; background: color-mix(in srgb, var(--ink) 3%, transparent); border-top: 1px solid var(--line-soft); border-radius: 0 0 18px 18px; }
+.blocked-word-dialog-footer .button { min-height: 40px; }
+.blocked-word-dialog-footer .button-muted { color: var(--muted); background: transparent; border-color: var(--line); }
+.blocked-word-dialog-footer .button-muted:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+@media (max-width: 640px) {
+  .blocked-word-dialog { padding: 22px 18px; }
+  .blocked-word-dialog-footer { flex-direction: column-reverse; margin: 2px -18px -22px; padding: 14px 18px; }
+  .blocked-word-dialog-footer .button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .blocked-word-dialog-close { transition: none; }
 }
