@@ -104,23 +104,23 @@ class DisconnectMemberView(discord.ui.View):
 def _interface_commands(lang: str) -> str:
     """The legend under the panel title.
 
-    Command names stay as written — they are literal commands — while the
-    description beside each one follows the guild's language.
+    Command names and descriptions both follow the guild's language. The names
+    are plain inline code, not links, so every locale renders the same panel.
     """
     rows = (
-        ("lock", "Lock", "interface_lock"),
-        ("unlock", "Unlock", "interface_unlock"),
-        ("hide", "Hide", "interface_hide"),
-        ("unhide", "Reveal", "interface_reveal"),
-        ("owner_icon", "Claim", "interface_claim"),
-        ("disconnect", "Disconnect", "interface_disconnect"),
-        ("question", "View", "interface_view"),
-        ("plus", "Increase", "interface_increase"),
-        ("minus", "Decrease", "interface_decrease"),
+        ("lock", "interface_command_lock", "interface_lock"),
+        ("unlock", "interface_command_unlock", "interface_unlock"),
+        ("hide", "interface_command_hide", "interface_hide"),
+        ("unhide", "interface_command_reveal", "interface_reveal"),
+        ("owner_icon", "interface_command_claim", "interface_claim"),
+        ("disconnect", "interface_command_disconnect", "interface_disconnect"),
+        ("question", "interface_command_view", "interface_view"),
+        ("plus", "interface_command_increase", "interface_increase"),
+        ("minus", "interface_command_decrease", "interface_decrease"),
     )
     return "\n".join(
-        f"{get_emoji(emoji)} — [`{label}`]({SUPPORT_URL}) {text(lang, key)}"
-        for emoji, label, key in rows
+        f"{get_emoji(emoji)} — `{text(lang, label_key)}` {text(lang, key)}"
+        for emoji, label_key, key in rows
     )
 
 

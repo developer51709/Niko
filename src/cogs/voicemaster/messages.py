@@ -7,9 +7,9 @@ a command context *or* an interaction, because both expose
 the panel's button callbacks therefore localize without a context object.
 Views that are built from an already-resolved language use ``text``.
 
-English is the fallback for a missing key or a language without a translation,
-and the command names themselves (``lock``, ``claim``, …) stay English because
-they are literal commands, not prose.
+English is the fallback for a missing key or a language without a translation.
+The control panel's command labels and descriptions both resolve through this
+table, so the whole panel follows the guild's language.
 """
 
 from __future__ import annotations

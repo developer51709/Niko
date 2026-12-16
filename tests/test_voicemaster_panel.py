@@ -323,9 +323,11 @@ class VoiceMasterLocalizationTests(unittest.TestCase):
 
         self.assertIn("den Sprachkanal", german)
         self.assertIn("el canal de voz", spanish)
-        # The command names stay literal so the legend still matches the buttons.
-        self.assertIn("`Lock`", german)
-        self.assertIn("`Lock`", spanish)
+        # The command labels follow the same language as the descriptions.
+        self.assertIn("`Sperren`", german)
+        self.assertIn("`Bloquear`", spanish)
+        self.assertNotIn("`Lock`", german)
+        self.assertNotIn("`Lock`", spanish)
 
     def test_panel_actions_reply_in_the_interaction_language(self):
         async def check():
@@ -532,6 +534,15 @@ class PanelPreviewCopyTests(unittest.TestCase):
         "interface_view",
         "interface_increase",
         "interface_decrease",
+        "interface_command_lock",
+        "interface_command_unlock",
+        "interface_command_hide",
+        "interface_command_reveal",
+        "interface_command_claim",
+        "interface_command_disconnect",
+        "interface_command_view",
+        "interface_command_increase",
+        "interface_command_decrease",
         "action_locked",
         "action_unlocked",
         "action_hidden",

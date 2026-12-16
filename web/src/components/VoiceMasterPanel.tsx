@@ -6,13 +6,11 @@ import { useBotEmojis } from "../data/botEmojis";
 import { useBotConfig } from "../hooks/useBotConfig";
 import { useLanguage, useStrings } from "../i18n";
 import {
-  PANEL_COMMANDS,
   PANEL_EMOJI,
   PANEL_LANGUAGES,
   PANEL_MEMBERS,
   PANEL_OWNER_ID,
   PANEL_STRINGS,
-  PANEL_SUPPORT_URL,
   type PanelAction,
   type PanelLanguage,
 } from "../data/voiceMasterPanel";
@@ -97,10 +95,9 @@ export function VoiceMasterPanel({ className }: { className?: string }) {
     return `<${value.animated ? "a" : ""}:${value.name}:${value.id}>`;
   };
 
-  // The cog's legend: emoji, an em dash, the command as a link, its description.
-  const supportUrl = config?.support_server_url || PANEL_SUPPORT_URL;
-  const legend = (Object.keys(PANEL_COMMANDS) as PanelAction[])
-    .map((action) => `${token(action)} — [\`${PANEL_COMMANDS[action]}\`](${supportUrl}) ${strings.legend[action]}`)
+  // The cog's legend: emoji, an em dash, the localized command as inline code, its description.
+  const legend = (Object.keys(strings.commands) as PanelAction[])
+    .map((action) => `${token(action)} — \`${strings.commands[action]}\` ${strings.legend[action]}`)
     .join("\n");
 
   const infoDetails = [
@@ -158,8 +155,8 @@ export function VoiceMasterPanel({ className }: { className?: string }) {
                         key={action}
                         type="button"
                         className="dc-button"
-                        title={`${PANEL_COMMANDS[action]} ${strings.legend[action]}`}
-                        aria-label={`${PANEL_COMMANDS[action]} ${strings.legend[action]}`}
+                        title={`${strings.commands[action]} ${strings.legend[action]}`}
+                        aria-label={`${strings.commands[action]} ${strings.legend[action]}`}
                         onClick={() => act(action)}
                       >
                         <DiscordEmoji name={art.name} id={art.id} animated={art.animated} interactive={false} className="dc-button-emoji" />

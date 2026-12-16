@@ -2,8 +2,8 @@
 //
 // These are copied from src/cogs/voicemaster/locales/*.json — the bot is the
 // source of truth — so the landing page can replay the panel and its ephemeral
-// replies exactly as members see them. Command names (Lock, Unlock, …) stay
-// English in every language because they are literal commands, not prose.
+// replies exactly as members see them. Command names (Lock, Unlock, …) follow
+// the same locale as the descriptions beside them.
 //
 // Every language the landing page offers has a replay, one for one with the
 // panel wording in the cog's locale files. Those files carry the panel's own
@@ -31,6 +31,8 @@ export type PanelAction =
 
 export type PanelStrings = {
   title: string;
+  /** The localized command names shown for each panel button. */
+  commands: Record<PanelAction, string>;
   /** The description that follows each command name in the legend. */
   legend: Record<PanelAction, string>;
   /** The ephemeral confirmation each action sends. */
@@ -62,19 +64,6 @@ export const PANEL_LANGUAGES: { value: PanelLanguage; label: string; code: strin
   { value: "hi", label: "हिन्दी", code: "HI" },
 ];
 
-/** The command names the panel writes next to each emoji. */
-export const PANEL_COMMANDS: Record<PanelAction, string> = {
-  lock: "Lock",
-  unlock: "Unlock",
-  hide: "Hide",
-  reveal: "Reveal",
-  claim: "Claim",
-  disconnect: "Disconnect",
-  view: "View",
-  increase: "Increase",
-  decrease: "Decrease",
-};
-
 /** The bot's emoji keys for each button, with the ids from src/config/emojis.py. */
 export const PANEL_EMOJI: Record<PanelAction | "tick" | "cross" | "unhide", { name: string; id: string }> = {
   lock: { name: "lock", id: "1564758089159282850" },
@@ -94,6 +83,17 @@ export const PANEL_EMOJI: Record<PanelAction | "tick" | "cross" | "unhide", { na
 export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
   en: {
     title: "VoiceMaster | Interface",
+    commands: {
+      lock: "Lock",
+      unlock: "Unlock",
+      hide: "Hide",
+      reveal: "Reveal",
+      claim: "Claim",
+      disconnect: "Disconnect",
+      view: "View",
+      increase: "Increase",
+      decrease: "Decrease",
+    },
     legend: {
       lock: "the voice channel",
       unlock: "the voice channel",
@@ -135,6 +135,17 @@ export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
   },
   de: {
     title: "VoiceMaster | Interface",
+    commands: {
+      lock: "Sperren",
+      unlock: "Entsperren",
+      hide: "Verstecken",
+      reveal: "Anzeigen",
+      claim: "Übernehmen",
+      disconnect: "Trennen",
+      view: "Ansehen",
+      increase: "Erhöhen",
+      decrease: "Verringern",
+    },
     legend: {
       lock: "den Sprachkanal",
       unlock: "den Sprachkanal",
@@ -176,6 +187,17 @@ export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
   },
   es: {
     title: "VoiceMaster | Interfaz",
+    commands: {
+      lock: "Bloquear",
+      unlock: "Desbloquear",
+      hide: "Ocultar",
+      reveal: "Mostrar",
+      claim: "Reclamar",
+      disconnect: "Desconectar",
+      view: "Ver",
+      increase: "Aumentar",
+      decrease: "Reducir",
+    },
     legend: {
       lock: "el canal de voz",
       unlock: "el canal de voz",
@@ -217,6 +239,17 @@ export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
   },
   fr: {
     title: "VoiceMaster | Interface",
+    commands: {
+      lock: "Verrouiller",
+      unlock: "Déverrouiller",
+      hide: "Masquer",
+      reveal: "Afficher",
+      claim: "Prendre",
+      disconnect: "Déconnecter",
+      view: "Voir",
+      increase: "Augmenter",
+      decrease: "Réduire",
+    },
     legend: {
       lock: "le salon vocal",
       unlock: "le salon vocal",
@@ -258,6 +291,17 @@ export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
   },
   ru: {
     title: "VoiceMaster | Интерфейс",
+    commands: {
+      lock: "Заблокировать",
+      unlock: "Разблокировать",
+      hide: "Скрыть",
+      reveal: "Показать",
+      claim: "Занять",
+      disconnect: "Отключить",
+      view: "Информация",
+      increase: "Увеличить",
+      decrease: "Уменьшить",
+    },
     legend: {
       lock: "голосовой канал",
       unlock: "голосовой канал",
@@ -299,6 +343,17 @@ export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
   },
   ja: {
     title: "VoiceMaster | インターフェース",
+    commands: {
+      lock: "ロック",
+      unlock: "ロック解除",
+      hide: "非表示",
+      reveal: "表示",
+      claim: "取得",
+      disconnect: "切断",
+      view: "情報",
+      increase: "増やす",
+      decrease: "減らす",
+    },
     legend: {
       lock: "ボイスチャンネル",
       unlock: "ボイスチャンネル",
@@ -340,6 +395,17 @@ export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
   },
   zh: {
     title: "VoiceMaster | 界面",
+    commands: {
+      lock: "锁定",
+      unlock: "解锁",
+      hide: "隐藏",
+      reveal: "显示",
+      claim: "认领",
+      disconnect: "断开连接",
+      view: "查看",
+      increase: "增加",
+      decrease: "减少",
+    },
     legend: {
       lock: "语音频道",
       unlock: "语音频道",
@@ -381,6 +447,17 @@ export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
   },
   hi: {
     title: "VoiceMaster | इंटरफ़ेस",
+    commands: {
+      lock: "लॉक करें",
+      unlock: "अनलॉक करें",
+      hide: "छिपाएँ",
+      reveal: "दिखाएँ",
+      claim: "अपनाएँ",
+      disconnect: "डिस्कनेक्ट करें",
+      view: "देखें",
+      increase: "बढ़ाएँ",
+      decrease: "घटाएँ",
+    },
     legend: {
       lock: "वॉइस चैनल",
       unlock: "वॉइस चैनल",
@@ -424,9 +501,6 @@ export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
 
 /** The owner of the demo channel and every mention the panel shows. */
 export const PANEL_OWNER_ID = "1052690741874401360";
-
-/** `SUPPORT_SERVER` in src/config/links.py: the site's own /discord route. */
-export const PANEL_SUPPORT_URL = "https://nikobot.cc/discord";
 
 /** Members Discord would list in the disconnect picker. */
 export const PANEL_MEMBERS = ["Soren", "Mika", "Rowan"];
