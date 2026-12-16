@@ -30,6 +30,7 @@ Usage: niko <command> [args]
 
   help                 Show this help
   start                Run the bot in the foreground (Ctrl+C stops it)
+  build                Build the website frontend into src/website/dist
   edit-env             Open the bot's .env file in $EDITOR
   env-regen            Rebuild .env from env.example, keeping current values
   update [--no-pull]   Pull the latest code and load it with no downtime
@@ -450,6 +451,37 @@ cmd_start() {
     cd "$NIKO_WORKDIR" || fail "cannot enter $NIKO_WORKDIR"
     echo "Running Niko in the foreground from $NIKO_WORKDIR (Ctrl+C stops it)." >&2
     exec "$NIKO_PYTHON" src/supervisor.py
+}
+
+cmd_build() {
+    local npm
+    case "${1:-}" in
+        "") ;;
+        help|-h|--help)
+            cat <<'EOF'
+Usage: niko build
+
+Builds the website frontend from web/ into src/website/dist. Run 'npm install'
+once first if node_modules is missing. The bot serves the new files directly.
+EOF
+            return 0
+            ;;
+        *) fail "unknown option: $1 (try: niko build --help)" ;;
+    esac
+
+    [ -f "$NIKO_WORKDIR/package.json" ] || fail "no package.json in $NIKO_WORKDIR"
+    npm="$(command -v npm 2>/dev/null || true)"
+    [ -n "$npm" ] || fail "npm is not installed; install Node.js 20 or newer"
+    if [ ! -d "$NIKO_WORKDIR/node_modules" ]; then
+        fail "frontend dependencies are missing; run 'npm install' in $NIKO_WORKDIR"
+    fi
+
+    cd "$NIKO_WORKDIR" || fail "cannot enter $NIKO_WORKDIR"
+    echo "Building the website frontend into src/website/dist ..."
+    "$npm" run build || fail "the website build failed"
+    [ -f "$NIKO_WORKDIR/src/website/dist/index.html" ] \
+        || fail "the build finished but src/website/dist/index.html is missing"
+    echo "Website frontend built: $NIKO_WORKDIR/src/website/dist"
 }
 
 cmd_edit_env() {
@@ -1063,6 +1095,7 @@ case "${1:-}" in
     help|-h|--help) usage ;;
     "") usage >&2; exit 1 ;;
     start) cmd_start ;;
+    build) shift; cmd_build "$@" ;;
     edit-env) cmd_edit_env ;;
     env-regen) shift; cmd_env_regen "$@" ;;
     update) shift; cmd_update "$@" ;;
