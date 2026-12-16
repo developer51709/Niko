@@ -139,66 +139,32 @@ html[data-beta="on"] .site-nav a.active {
   background: color-mix(in srgb, var(--beta-accent) 16%, var(--beta-canvas));
 }
 
-/* The beta pills are wider than the plain links, so the public header switches
-   to two rows sooner. Below that width the links stay on one scrollable line
-   instead of wrapping into a lopsided second row. */
+/* On mobile and tablet the public header uses the dashboard menu, with the
+   dashboard button kept beside it as the primary action. */
+.public-mobile-menu {
+  display: none;
+}
+
 @media (max-width: 1040px) {
-  html[data-beta="on"] .site-header:not(.dashboard-header) {
-    min-height: 70px;
-    padding: 12px 16px;
-    flex-wrap: wrap;
-    gap: 10px 16px;
-  }
-
   html[data-beta="on"] .site-header:not(.dashboard-header) .site-nav {
-    order: 3;
-    flex: 0 0 100%;
-    width: 100%;
-    margin: 0;
-    padding-top: 7px;
-    justify-content: flex-start;
-    flex-wrap: nowrap;
-    gap: 6px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  html[data-beta="on"] .site-header:not(.dashboard-header) .site-nav::-webkit-scrollbar {
     display: none;
   }
 
-  html[data-beta="on"] .site-header:not(.dashboard-header) .site-nav a {
-    flex: 0 0 auto;
-    padding: 8px 12px;
-    white-space: nowrap;
+  html[data-beta="on"] .site-header:not(.dashboard-header) .public-invite-link {
+    display: none;
   }
 
-  html[data-beta="on"] .site-header:not(.dashboard-header) .header-actions {
-    margin-left: auto;
-    gap: 6px;
+  html[data-beta="on"] .site-header:not(.dashboard-header) .dashboard-link {
+    color: var(--beta-on-primary) !important;
+    background: var(--beta-accent) !important;
   }
 
-  html[data-beta="on"] .site-header:not(.dashboard-header) .header-actions .button {
-    min-height: 36px;
-    padding: 7px 10px;
-  }
-}
-
-@media (max-width: 460px) {
-  html[data-beta="on"] .site-header:not(.dashboard-header) .site-nav {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    overflow: visible;
+  html[data-beta="on"] .site-header:not(.dashboard-header) .dashboard-link:hover {
+    background: color-mix(in srgb, var(--beta-accent) 86%, var(--beta-ink)) !important;
   }
 
-  html[data-beta="on"] .site-header:not(.dashboard-header) .site-nav a {
-    justify-content: center;
-    justify-self: center;
-    padding: 8px 10px;
+  html[data-beta="on"] .site-header:not(.dashboard-header) .public-mobile-menu {
+    display: block;
   }
 }
 

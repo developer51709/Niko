@@ -37,8 +37,8 @@ export function PublicHeader({ page, sidebarOpen = false, onSidebarToggle }: { p
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (menuRef.current?.contains(target)) return;
-      // The menu itself is portalled to <body>, so it lives outside this ref.
-      if (target instanceof Element && target.closest("#dashboard-navigation-menu")) return;
+      // The menus themselves are portalled to <body>, so they live outside this ref.
+      if (target instanceof Element && target.closest("#dashboard-navigation-menu, #public-navigation-menu")) return;
       setMenuOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -54,6 +54,18 @@ export function PublicHeader({ page, sidebarOpen = false, onSidebarToggle }: { p
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [menuOpen]);
+
+  // The public menu replaces the inline links only below the desktop breakpoint.
+  // Close it if the viewport grows past that point while it is open.
+  useEffect(() => {
+    if (isDashboard) return;
+    const desktop = window.matchMedia("(min-width: 1041px)");
+    const closeOnDesktop = () => {
+      if (desktop.matches) setMenuOpen(false);
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, [isDashboard]);
 
   const goTo = (path: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();

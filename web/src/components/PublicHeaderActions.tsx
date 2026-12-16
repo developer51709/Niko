@@ -152,9 +152,45 @@ export function PublicHeaderActions({
       >
         {t("header.dashboard")} <Icon name="arrow" />
       </a>
-      <a className="button button-small button-primary" href={inviteUrl || "#"} target="_blank" rel="noreferrer">
+      <a className="button button-small button-primary public-invite-link" href={inviteUrl || "#"} target="_blank" rel="noreferrer">
         {t("header.add")}
       </a>
+      {beta && (
+        <div className="dashboard-menu public-mobile-menu">
+          <button
+            ref={triggerRef}
+            className="button button-small button-muted dashboard-menu-trigger"
+            type="button"
+            aria-expanded={menuOpen}
+            aria-controls="public-navigation-menu"
+            onClick={onMenuToggle}
+          >
+            <MenuGlyph open={menuOpen} />
+            <span>{t("header.menu")}</span>
+          </button>
+          {visible && createPortal(
+            <nav
+              id="public-navigation-menu"
+              ref={popoverRef}
+              className={`dashboard-menu-popover${beta ? " is-beta" : ""}${closing ? " is-closing" : ""}`}
+              aria-label={t("header.mainNavigation")}
+              style={{
+                top: placement?.top ?? 0,
+                right: placement?.right ?? 0,
+                visibility: placement ? "visible" : "hidden",
+              }}
+            >
+              <span className="dashboard-menu-label">{t("header.navigate")}</span>
+              {publicLinks.map((link) => (
+                <a key={link.path} href={link.path} onClick={onNavigate(link.path)}>
+                  {t(link.key)}
+                </a>
+              ))}
+            </nav>,
+            document.body,
+          )}
+        </div>
+      )}
     </>
   );
 }
