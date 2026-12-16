@@ -1516,4 +1516,73 @@ html[data-beta="on"] .site-content .team-card-footer {
   color: var(--beta-dim) !important;
 }
 
+/* Leveling: excluded channel picker */
+html[data-beta="on"] .leveling-excluded-count {
+  color: var(--beta-accent) !important;
+  background: color-mix(in srgb, var(--beta-accent) 15%, var(--beta-card)) !important;
+  border: 0 !important;
+  border-radius: 999px !important;
+}
+html[data-beta="on"] .leveling-excluded-clear {
+  color: var(--beta-dim);
+  background: transparent !important;
+  border: 0 !important;
+}
+html[data-beta="on"] .leveling-excluded-clear:hover {
+  color: var(--beta-ink);
+  background: var(--beta-card-muted) !important;
+}
+html[data-beta="on"] body .leveling-excluded-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]) {
+  min-height: 44px;
+  padding: 0 12px 0 36px;
+  font-size: 11px;
+}
+html[data-beta="on"] body .leveling-excluded-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):hover {
+  background: var(--beta-card-raised) !important;
+}
+html[data-beta="on"] body .leveling-excluded-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):focus,
+html[data-beta="on"] body .leveling-excluded-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):focus-visible {
+  background: var(--beta-card-raised) !important;
+  box-shadow: inset 0 0 0 2px var(--beta-accent) !important;
+  outline: 0 !important;
+}
+html[data-beta="on"] .leveling-excluded-option {
+  background: var(--beta-card-muted) !important;
+  border: 0 !important;
+  border-radius: var(--beta-field-radius) !important;
+  box-shadow: none !important;
+}
+html[data-beta="on"] .leveling-excluded-option:hover {
+  background: var(--beta-card-raised) !important;
+}
+html[data-beta="on"] .leveling-excluded-option.is-selected,
+html[data-beta="on"] .leveling-excluded-option.is-selected:hover {
+  color: var(--beta-ink) !important;
+  background: color-mix(in srgb, var(--beta-accent) 16%, var(--beta-card)) !important;
+}
+html[data-beta="on"] .leveling-excluded-option.is-selected:hover {
+  background: color-mix(in srgb, var(--beta-accent) 22%, var(--beta-card)) !important;
+}
+html[data-beta="on"] .leveling-excluded-option > .channel-select-glyph {
+  color: var(--beta-dim);
+}
+html[data-beta="on"] .leveling-excluded-option.is-selected > .channel-select-glyph {
+  color: var(--beta-accent);
+}
+html[data-beta="on"] .leveling-excluded-check {
+  color: transparent;
+  background: var(--beta-card-raised);
+  border: 0;
+}
+html[data-beta="on"] .leveling-excluded-option.is-selected .leveling-excluded-check {
+  color: var(--beta-canvas);
+  background: var(--beta-accent);
+}
+html[data-beta="on"] .leveling-excluded-empty {
+  color: var(--beta-dim);
+  background: var(--beta-card-muted);
+  border: 0;
+  border-radius: var(--beta-field-radius);
+}
+
 

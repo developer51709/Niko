@@ -17,7 +17,7 @@ type Props = {
   id?: string;
 };
 
-function ChannelGlyph({ channel, empty }: { channel?: Channel; empty?: boolean }) {
+export function ChannelGlyph({ channel, empty }: { channel?: Channel; empty?: boolean }) {
   const style = { "--mask-icon": `url(/assets/discord-icons/from-discord/${channelIconName(channel)}.svg)` } as CSSProperties;
   return <span className={`mask-icon channel-select-glyph${empty ? " is-empty" : ""}`} style={style} aria-hidden="true" />;
 }
