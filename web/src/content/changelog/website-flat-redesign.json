@@ -1,0 +1,67 @@
+{
+  "slug": "website-flat-redesign",
+  "title": "The Website Has a New Look",
+  "date": "2026-12-16",
+  "tags": [
+    "website",
+    "dashboard",
+    "design",
+    "activity",
+    "commands"
+  ],
+  "summary": "The new flat interface is now live for everyone. Every public page, the dashboard, staff and developer tools, and the Discord Activity player share the same solid palette, rounded cards, pill buttons and typeface. The old glass backdrop, shader and beta switch are gone.",
+  "highlights": [
+    {
+      "title": "One Flat Look Everywhere",
+      "description": "Public pages, dashboard views, developer tools, staff panels and the Activity player now use the same design. Cards are solid and rounded. Buttons and filters are pills. Text uses Google Sans Flex across the whole site.",
+      "icon": "paint"
+    },
+    {
+      "title": "Your Palette on Every Page",
+      "description": "The saved site palette now paints every page for every visitor. Light and dark modes cover the canvas, cards, buttons, text and browser theme colour, and the saved palette loads before the first paint.",
+      "icon": "settings"
+    },
+    {
+      "title": "The Player Matches the Site",
+      "description": "The Discord Activity player was rebuilt in the new flat style. It uses the site palette and ships its own fonts, so it looks the same inside Discord as the public pages do in a browser.",
+      "icon": "message"
+    },
+    {
+      "title": "Quieter Dialogs and Menus",
+      "description": "Dialogs, confirmations and menus now share one flat card style and one opening and closing motion. Command details stay simple, and a selected command card stays visible behind its dialog.",
+      "icon": "utility"
+    }
+  ],
+  "changes": [
+    {
+      "category": "added",
+      "items": [
+        "New flat UI for every public page, dashboard screen, staff and developer tool, and the Discord Activity player",
+        "Shared flat confirmation and popup cards on the site palette",
+        "Self-hosted Google Sans Flex and Roboto Flex fonts in the Activity player"
+      ]
+    },
+    {
+      "category": "improved",
+      "items": [
+        "Solid cards, pill buttons, rounded fields and Google Sans Flex replace glass surfaces, shadows and gradients",
+        "The saved site palette now applies to every visitor in light and dark modes",
+        "Browser theme colour now follows the active site palette",
+        "Dialog, menu, command detail and confirmation animations now share one open and close motion",
+        "The Activity player now follows the site palette and typeface inside Discord"
+      ]
+    },
+    {
+      "category": "fixed",
+      "items": [
+        "The selected command card no longer disappears while its detail dialog is open",
+        "Danger confirmation icons now use the palette error colour instead of fixed red values",
+        "Popups no longer leave a dark scrim behind the command detail dialog",
+        "Removed leftover beta UI checks, old shader and particle files, and unused glass styles"
+      ]
+    }
+  ],
+  "commits": [
+    "8e893bb9 Rolled out the new flat UI to the public site and Activity app"
+  ]
+}
