@@ -28,6 +28,24 @@ def _command_package(record: dict, class_packages: dict[str, str]) -> str | None
     return class_packages.get(str(record.get("cog") or ""))
 
 
+def _app_command_module(command):
+    """The defining module of an app command, or of its first child.
+
+    A pure ``app_commands.Group`` has no callback of its own, so its record
+    would otherwise carry an empty module and fall out of the per-cog counts.
+    Its children are defined in the same cog package and name that package.
+    """
+    callback = getattr(command, "callback", None)
+    module = getattr(callback, "__module__", None)
+    if module:
+        return module
+    for child in getattr(command, "commands", ()) or ():
+        module = _app_command_module(child)
+        if module:
+            return module
+    return None
+
+
 def _sync_cog_command_counts(bot, public_records: list[dict]) -> None:
     """Set each cog row to the public command count it contributes.
 
@@ -268,7 +286,7 @@ def write_commands(bot):
                 usage += f" {marker}"
             return usage
 
-        def add_command(cmd, command_type, name, cog_name=None, context_type=None, subcommands=None):
+        def add_command(cmd, command_type, name, cog_name=None, context_type=None, subcommands=None, module=None):
             # Hidden commands are operator tooling (for example .dmpurge, which
             # only runs in DMs). They must never reach data/commands.json, which
             # is what the public commands page and the command counts read.
@@ -282,7 +300,7 @@ def write_commands(bot):
                 "category": CATEGORY_MAP.get(cog_name or "Utility", "utility"),
                 "type": command_type,
                 "cog": text_value(cog_name),
-                "module": text_value(getattr(callback, "__module__", None)),
+                "module": text_value(module or getattr(callback, "__module__", None)),
                 "aliases": command_aliases(cmd),
                 "parameters": parameters,
                 "permissions": command_permissions(cmd),
@@ -314,14 +332,14 @@ def write_commands(bot):
             name = f"{parent_name} {cmd.name}" if parent_name else cmd.name
             binding = getattr(cmd, "binding", None)
             cog_name = type(binding).__name__ if binding else "Utility"
-            callback = getattr(cmd, "callback", None)
-            if is_internal_cog(cog_name, getattr(callback, "__module__", None)):
+            module = _app_command_module(cmd)
+            if is_internal_cog(cog_name, module):
                 return
             if isinstance(cmd, app_commands.ContextMenu):
                 context_type = getattr(getattr(cmd, "type", None), "name", "message")
-                add_command(cmd, "context", name, cog_name, context_type)
+                add_command(cmd, "context", name, cog_name, context_type, module=module)
             elif name not in hybrid_names:
-                add_command(cmd, "slash", name, cog_name)
+                add_command(cmd, "slash", name, cog_name, module=module)
 
             if isinstance(cmd, app_commands.Group):
                 child_names = [getattr(sub, "name", "") for sub in cmd.commands if getattr(sub, "name", "")]

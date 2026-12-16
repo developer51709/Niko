@@ -69,6 +69,13 @@ def test_loader_counts_every_cog_and_nested_app_command():
     assert loader._count_commands(bot, "cogs.staff") == 0
 
 
+def test_group_record_gets_its_module_from_a_child():
+    child = SimpleNamespace(callback=_callback("cogs.demo.a"))
+    group = SimpleNamespace(commands=[child])
+
+    assert writers._app_command_module(group) == "cogs.demo.a"
+
+
 def test_registry_sync_makes_cog_rows_add_up_to_the_total():
     bot, _, _ = _demo_bot()
     bot.cog_status = [

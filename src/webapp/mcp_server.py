@@ -169,7 +169,7 @@ REPORT_STATUSES = (
 TOOLS: list[dict] = [
     {
         "name": "niko_status",
-        "description": "Current bot, gateway, cog, incident and deployment state, with the snapshot time and deployed build/source identity. Use this before debugging or deploying.",
+        "description": "Current bot, gateway, cog, incident and deployment state. Use this before debugging or deploying.",
         "inputSchema": _empty_schema(),
     },
     {
