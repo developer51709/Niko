@@ -26,8 +26,8 @@ html[data-beta="on"] {
   font-variation-settings: "ROND" 100;
 }
 
-/* The landing page's Discord command examples keep the public site typeface. */
-html[data-beta="on"] .home-example {
+/* The landing page's Discord example cards keep the public site typeface. */
+html[data-beta="on"] :is(.home-example, .vm-demo) {
   --font-sans: "Plus Jakarta Sans", sans-serif;
   font-family: "Plus Jakarta Sans", sans-serif;
   font-variation-settings: normal;

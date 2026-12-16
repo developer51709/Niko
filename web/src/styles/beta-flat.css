@@ -39,9 +39,9 @@ html[data-beta="on"] .site-content .docs-page {
   --shadow-soft: none;
 }
 
-/* The landing page's Discord command example cards stay on the public palette.
+/* The landing page's Discord example cards stay on the public palette.
    Everything around them still wears the beta surface tokens. */
-html[data-beta="on"] .home-example {
+html[data-beta="on"] :is(.home-example, .vm-demo) {
   --canvas: #050607;
   --surface: #111316;
   --surface-muted: #191b1f;
@@ -88,9 +88,9 @@ html[data-beta="on"] .dashboard-layout .dash-content {
 
 /* Hide every border and shadow on UI chrome. Border width stays so layout does
    not jump; only the content dividers below restore a hairline colour. */
-html[data-beta="on"] body *:not(.home-example):not(.home-example *),
-html[data-beta="on"] body *:not(.home-example):not(.home-example *)::before,
-html[data-beta="on"] body *:not(.home-example):not(.home-example *)::after {
+html[data-beta="on"] body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *),
+html[data-beta="on"] body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *)::before,
+html[data-beta="on"] body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *)::after {
   border-color: transparent !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
@@ -99,12 +99,12 @@ html[data-beta="on"] body *:not(.home-example):not(.home-example *)::after {
 
 /* Gradients are not used on any beta surface. Inline gradients that encode
    live data (role colours, chart rings) and uploaded images stay intact. */
-html[data-beta="on"] body *:not(.home-example):not(.home-example *):not([style*="gradient"]):not([style*="url("]):not(.discord-name-gradient):not(.discord-name-toon):not(.discord-name-pop):not(.discord-name-prism):not(.color-picker-canvas) {
+html[data-beta="on"] body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *):not([style*="gradient"]):not([style*="url("]):not(.discord-name-gradient):not(.discord-name-toon):not(.discord-name-pop):not(.discord-name-prism):not(.color-picker-canvas) {
   background-image: none !important;
 }
 
-html[data-beta="on"] body :not(.home-example):not(.home-example *):not(.color-picker-canvas):not(.discord-name-toon):not(.discord-name-pop)::before,
-html[data-beta="on"] body :not(.home-example):not(.home-example *):not(.color-picker-canvas)::after {
+html[data-beta="on"] body :not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *):not(.color-picker-canvas):not(.discord-name-toon):not(.discord-name-pop)::before,
+html[data-beta="on"] body :not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *):not(.color-picker-canvas)::after {
   background-image: none !important;
 }
 
@@ -298,7 +298,7 @@ html[data-beta="on"] body :is(
 html[data-beta="on"] body :is(
   .dashboard-menu-popover,
   .dash-select-list,
-  .select-menu-list,
+  .select-menu-list:not(.vm-demo *),
   .context-menu,
   .color-picker-panel,
   .toast,
@@ -376,7 +376,7 @@ html[data-beta="on"] body :is(
   .form-field select,
   .form-field textarea,
   .dash-select-trigger,
-  .select-menu-trigger,
+  .select-menu-trigger:not(.vm-demo *),
   .search-input-wrapper,
   .search-results-dropdown,
   .command-toolbar .search-field,
@@ -399,7 +399,7 @@ html[data-beta="on"] body :is(
 
 html[data-beta="on"] .color-picker-trigger:hover,
 html[data-beta="on"] .dash-select-trigger:hover,
-html[data-beta="on"] .select-menu-trigger:hover,
+html[data-beta="on"] .select-menu-trigger:not(.vm-demo *):hover,
 html[data-beta="on"] .command-toolbar .search-field:hover {
   background: var(--beta-card-raised) !important;
 }
@@ -417,8 +417,8 @@ html[data-beta="on"] .form-field textarea:focus {
   outline: 0 !important;
 }
 
-html[data-beta="on"] :is(input, select, textarea):not(.home-example *):focus-visible,
-html[data-beta="on"] :is(button, a, [tabindex]):not(.home-example *):focus-visible {
+html[data-beta="on"] :is(input, select, textarea):not(:is(.home-example, .vm-demo) *):focus-visible,
+html[data-beta="on"] :is(button, a, [tabindex]):not(:is(.home-example, .vm-demo) *):focus-visible {
   outline: 2px solid var(--beta-accent) !important;
   outline-offset: 2px !important;
 }
@@ -508,7 +508,7 @@ html[data-beta="on"] :is(
   .owner-area.is-selected,
   .appearance-schemes button.is-active,
   .appearance-preview-row span.is-active,
-  .select-menu-option.is-selected,
+  .select-menu-option.is-selected:not(.vm-demo *),
   .dash-select-option.is-selected
 ) {
   color: var(--beta-accent) !important;
@@ -542,7 +542,7 @@ html[data-beta="on"] .status-pill.wait {
   background: color-mix(in srgb, var(--beta-accent) 14%, var(--beta-card)) !important;
 }
 
-html[data-beta="on"] .select-menu-list,
+html[data-beta="on"] .select-menu-list:not(.vm-demo *),
 html[data-beta="on"] .dash-select-list {
   max-height: min(340px, calc(100dvh - 24px));
   overflow-x: hidden;
@@ -553,15 +553,15 @@ html[data-beta="on"] .dash-select-list {
   -webkit-overflow-scrolling: touch;
 }
 
-html[data-beta="on"] .select-menu-option,
+html[data-beta="on"] .select-menu-option:not(.vm-demo *),
 html[data-beta="on"] .dash-select-option,
 html[data-beta="on"] .dashboard-menu-popover a {
   border: 0 !important;
   border-radius: 10px;
 }
 
-html[data-beta="on"] .select-menu-option:hover,
-html[data-beta="on"] .select-menu-option.is-selected,
+html[data-beta="on"] .select-menu-option:not(.vm-demo *):hover,
+html[data-beta="on"] .select-menu-option.is-selected:not(.vm-demo *),
 html[data-beta="on"] .dash-select-option.is-highlighted,
 html[data-beta="on"] .dash-select-option.is-selected,
 html[data-beta="on"] .dashboard-menu-popover a:hover,
@@ -759,9 +759,9 @@ html[data-beta="on"] .home-cta-mark {
 }
 
 html[data-beta="on"] :is(
-  .discord-markdown .discord-md-mention-user:not(.home-example *),
-  .discord-markdown .discord-md-mention-role:not(.home-example *),
-  .discord-markdown .discord-md-mention-channel:not(.home-example *),
+  .discord-markdown .discord-md-mention-user:not(:is(.home-example, .vm-demo) *),
+  .discord-markdown .discord-md-mention-role:not(:is(.home-example, .vm-demo) *),
+  .discord-markdown .discord-md-mention-channel:not(:is(.home-example, .vm-demo) *),
   .discord-server-tag-invite.is-join,
   .discord-profile-full-link
 ) {
@@ -770,18 +770,18 @@ html[data-beta="on"] :is(
 }
 
 html[data-beta="on"] :is(
-  .discord-markdown .discord-md-timestamp:not(.home-example *),
-  .dc-reply-body .discord-md-timestamp:not(.home-example *),
-  .dc-server-tag:not(.home-example *)
+  .discord-markdown .discord-md-timestamp:not(:is(.home-example, .vm-demo) *),
+  .dc-reply-body .discord-md-timestamp:not(:is(.home-example, .vm-demo) *),
+  .dc-server-tag:not(:is(.home-example, .vm-demo) *)
 ) {
   background: var(--beta-card-muted) !important;
   border: 0 !important;
 }
 
-html[data-beta="on"] .discord-md-code:not(.home-example *),
-html[data-beta="on"] .discord-md-pre:not(.home-example *),
-html[data-beta="on"] .discord-md-block-quote:not(.home-example *),
-html[data-beta="on"] .discord-md-spoiler:not(.home-example *) {
+html[data-beta="on"] .discord-md-code:not(:is(.home-example, .vm-demo) *),
+html[data-beta="on"] .discord-md-pre:not(:is(.home-example, .vm-demo) *),
+html[data-beta="on"] .discord-md-block-quote:not(:is(.home-example, .vm-demo) *),
+html[data-beta="on"] .discord-md-spoiler:not(:is(.home-example, .vm-demo) *) {
   background: var(--beta-card-muted) !important;
   border: 0 !important;
 }
@@ -1096,7 +1096,7 @@ html[data-beta="on"] body :is(
   .owner-area.is-selected,
   .appearance-schemes button.is-active,
   .appearance-preview-row span.is-active,
-  .select-menu-option.is-selected,
+  .select-menu-option.is-selected:not(.vm-demo *),
   .dash-select-option.is-selected,
   .profile-image-choice-tabs button.active,
   .bot-analytics-range button.is-active,
@@ -1354,14 +1354,14 @@ html[data-beta="on"] .developer-docs-method.is-put {
   background: color-mix(in srgb, #e9c877 18%, var(--beta-card)) !important;
 }
 
-html[data-beta="on"] .discord-markdown .discord-md-mention:not(.home-example *),
-html[data-beta="on"] .discord-markdown .discord-md-mention-everyone:not(.home-example *),
-html[data-beta="on"] .discord-markdown .discord-md-mention-here:not(.home-example *) {
+html[data-beta="on"] .discord-markdown .discord-md-mention:not(:is(.home-example, .vm-demo) *),
+html[data-beta="on"] .discord-markdown .discord-md-mention-everyone:not(:is(.home-example, .vm-demo) *),
+html[data-beta="on"] .discord-markdown .discord-md-mention-here:not(:is(.home-example, .vm-demo) *) {
   background: color-mix(in srgb, #5865f2 30%, var(--beta-card)) !important;
   border: 0 !important;
 }
 
-html[data-beta="on"] .discord-md-block-code:not(.home-example *) {
+html[data-beta="on"] .discord-md-block-code:not(:is(.home-example, .vm-demo) *) {
   background: var(--beta-card-muted) !important;
   border: 0 !important;
   border-radius: var(--beta-tile-radius) !important;
@@ -1438,11 +1438,11 @@ html[data-beta="on"] .devdocs-steps > div > span {
 
 /* ── Public copy follows the beta palette in both modes ───────────────────── */
 
-html[data-beta="on"] .site-content :is(h1, h2, h3, h4, h5, h6):not(.home-example *) {
+html[data-beta="on"] .site-content :is(h1, h2, h3, h4, h5, h6):not(:is(.home-example, .vm-demo) *) {
   color: var(--beta-ink) !important;
 }
 
-html[data-beta="on"] .site-content :is(h1, h2, h3) em:not(.home-example *) {
+html[data-beta="on"] .site-content :is(h1, h2, h3) em:not(:is(.home-example, .vm-demo) *) {
   color: var(--beta-muted) !important;
 }
 
@@ -1494,7 +1494,7 @@ html[data-beta="on"] .site-content :is(
 html[data-beta="on"] .site-content :is(
   .shortcut-key,
   .docs-page .search-shortcut .shortcut-key,
-  .discord-md-code:not(.home-example *)
+  .discord-md-code:not(:is(.home-example, .vm-demo) *)
 ) {
   color: var(--beta-muted) !important;
   background: var(--beta-card-muted) !important;
@@ -1503,12 +1503,12 @@ html[data-beta="on"] .site-content :is(
 }
 
 html[data-beta="on"] .discord-markdown :is(
-  .discord-md-mention:not(.home-example *),
-  .discord-md-mention-user:not(.home-example *),
-  .discord-md-mention-role:not(.home-example *),
-  .discord-md-mention-channel:not(.home-example *),
-  .discord-md-mention-everyone:not(.home-example *),
-  .discord-md-mention-here:not(.home-example *)
+  .discord-md-mention:not(:is(.home-example, .vm-demo) *),
+  .discord-md-mention-user:not(:is(.home-example, .vm-demo) *),
+  .discord-md-mention-role:not(:is(.home-example, .vm-demo) *),
+  .discord-md-mention-channel:not(:is(.home-example, .vm-demo) *),
+  .discord-md-mention-everyone:not(:is(.home-example, .vm-demo) *),
+  .discord-md-mention-here:not(:is(.home-example, .vm-demo) *)
 ) {
   color: var(--beta-accent) !important;
 }
