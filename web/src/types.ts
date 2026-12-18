@@ -1892,6 +1892,46 @@ export type DeveloperApplicationReviewList = {
   events: DeveloperWebhookEvent[];
 };
 
+// ── Invite-only partner program ───────────────────────────────────────────────
+export type PartnerRecord = {
+  guild_id: string;
+  slug: string;
+  guild_name: string;
+  guild_icon_url: string | null;
+  partner_url: string;
+  status: "active" | "pending" | "revoked" | string;
+  active: boolean;
+  premium_discount_percent: number;
+  priority_support: boolean;
+  owner_id?: string | null;
+  owner_name?: string | null;
+  owner_avatar_url?: string | null;
+  ad_message?: string;
+  support_channel_id?: string | null;
+  support_message_id?: string | null;
+  published?: boolean;
+  notes?: string;
+  created_at?: string | null;
+  updated_at?: string | null;
+  revoked_at?: string | null;
+};
+
+export type PartnerMe = {
+  partner: boolean;
+  manager: boolean;
+  partners: PartnerRecord[];
+  discount_percent: number;
+  max_ad_length: number;
+};
+
+export type PartnerPublic = Pick<PartnerRecord, "guild_id" | "slug" | "guild_name" | "guild_icon_url" | "partner_url" | "active">;
+
+export type PartnerMutationResponse = {
+  partner: PartnerRecord;
+  published: boolean;
+  warning?: string;
+};
+
 export type DocPage = {
   slug: string;
   title: string;

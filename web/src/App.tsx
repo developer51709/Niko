@@ -31,6 +31,8 @@ import { TeamStaffApplicationPage } from "./pages/TeamStaffApplicationPage";
 import { DiscordRedirectPage, SupportPage } from "./pages/SupportPage";
 import { FlaggedMediaPage } from "./pages/FlaggedMediaPage";
 import { PartnershipPage } from "./pages/PartnershipPage";
+import { PartnerLandingPage } from "./pages/PartnerLandingPage";
+import { PartnerPortalPage } from "./pages/PartnerPortalPage";
 import { ContextMenuHost } from "./components/ContextMenu";
 import { ToastHost } from "./components/ToastHost";
 import { UpdatePrompt } from "./components/UpdatePrompt";
@@ -84,6 +86,11 @@ export function App() {
   }  else if (page === "docs") pageContent = <DocsPage />;
   else if (page === "developers") pageContent = <DeveloperDocsPage />;
   else if (page === "developer") pageContent = <DeveloperPortalPage />;
+  else if (page === "partner-portal") pageContent = <PartnerPortalPage />;
+  else if (page === "partner-landing") {
+    const slug = currentPath().split("/").filter(Boolean)[1] || "";
+    pageContent = <PartnerLandingPage slug={slug} />;
+  }
   else if (page === "staff") pageContent = <StaffDashboardPage />;
   else if (page === "staff-email") pageContent = <StaffEmailPage />;
   else if (page === "staff-email-reports") pageContent = <StaffEmailReportsPage />;

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createStaffGift, createStaffGuildInvite, getAuth, getDeveloperMe, getGuilds, getTeamRecruitmentSettings, getTeamRecruitmentSubmissions, getStaffBilling, getStaffDataRemovalRequests, getStaffMembers, getStaffBlacklist, getStaffBlacklistAppeals, getStaffErrorReports, getStaffMaintenance, setStaffErrorReportStatus, updateStaffErrorReportIncident, deleteStaffErrorReport, getStaffGuilds, getStaffMe, getStats, leaveStaffGuild, manageStaffMember, resetStaffGuildProfile, resolveStaffBillingPayment, reviewStaffDataRemoval, reviewTeamRecruitmentSubmission, reviewStaffBlacklistAppeal, revokeStaffGift, saveGlobalProfile, saveStaffProfile, sendStaffGuildNotice, setTeamRecruitmentOpeningStatus, setStaffGuildBlacklist, updateStaffBlacklist, updateStaffSubscription } from "../api";
+import { createStaffGift, createStaffGuildInvite, getAuth, getDeveloperMe, getPartnerMe, getGuilds, getTeamRecruitmentSettings, getTeamRecruitmentSubmissions, getStaffBilling, getStaffDataRemovalRequests, getStaffMembers, getStaffBlacklist, getStaffBlacklistAppeals, getStaffErrorReports, getStaffMaintenance, setStaffErrorReportStatus, updateStaffErrorReportIncident, deleteStaffErrorReport, getStaffGuilds, getStaffMe, getStats, leaveStaffGuild, manageStaffMember, resetStaffGuildProfile, resolveStaffBillingPayment, reviewStaffDataRemoval, reviewTeamRecruitmentSubmission, reviewStaffBlacklistAppeal, revokeStaffGift, saveGlobalProfile, saveStaffProfile, sendStaffGuildNotice, setTeamRecruitmentOpeningStatus, setStaffGuildBlacklist, updateStaffBlacklist, updateStaffSubscription } from "../api";
 import { DiscordMarkdown } from "../components/DiscordMarkdown";
 import { DiscordStatusAvatar } from "../components/DiscordStatusAvatar";
 import { Icon } from "../components/Icon";
@@ -148,6 +148,7 @@ export function StaffDashboardPage() {
   const [staff, setStaff] = useState<{ role: string; role_label: string; profile: StaffMember } | null>(null);
   // The staff shell needs this to offer the developer portal in the sidebar.
   const [developerAccess, setDeveloperAccess] = useState(false);
+  const [partnerAccess, setPartnerAccess] = useState(false);
   const [stats, setStats] = useState<BotStats | null>(null);
   const [guilds, setGuilds] = useState<Guild[]>([]);
   const [form, setForm] = useState({
@@ -243,10 +244,11 @@ export function StaffDashboardPage() {
         setAccessLoading(false);
         return;
       }
-      const [staffStatus, developerStatus] = await Promise.all([getStaffMe(), getDeveloperMe().catch(() => null)]);
+      const [staffStatus, developerStatus, partnerStatus] = await Promise.all([getStaffMe(), getDeveloperMe().catch(() => null), getPartnerMe().catch(() => null)]);
       if (!active) return;
       setStaff(staffStatus);
       setDeveloperAccess(Boolean(developerStatus?.access.enabled));
+      setPartnerAccess(Boolean(partnerStatus?.partner));
       setAccessLoading(false);
       const [botStats, availableGuilds] = await Promise.all([getStats(), getGuilds()]);
       if (!active) return;
@@ -1077,5 +1079,5 @@ export function StaffDashboardPage() {
     />
   </div>;
 
-  return <DashboardShell user={auth.user!} guilds={guilds} selectedGuild={null} view="overview" section="overview" userTab="overview" stats={stats} staffRole={staff.role} developerAccess={developerAccess} staffTabs={staffTabs} activeStaffTab={activeTab} onStaffTabChange={(tab) => setActiveTab(tab as StaffTab)} onHome={() => navigate(dashboardPath())} onServers={() => navigate(dashboardServersPath())} onGuildChange={() => undefined} onSectionChange={() => undefined} onUserTabChange={(tab) => navigate(dashboardUserPath(tab))} onRefresh={() => window.location.reload()} refreshing={false}>{content}</DashboardShell>;
+  return <DashboardShell user={auth.user!} guilds={guilds} selectedGuild={null} view="overview" section="overview" userTab="overview" stats={stats} staffRole={staff.role} developerAccess={developerAccess} partnerAccess={partnerAccess} staffTabs={staffTabs} activeStaffTab={activeTab} onStaffTabChange={(tab) => setActiveTab(tab as StaffTab)} onHome={() => navigate(dashboardPath())} onServers={() => navigate(dashboardServersPath())} onGuildChange={() => undefined} onSectionChange={() => undefined} onUserTabChange={(tab) => navigate(dashboardUserPath(tab))} onRefresh={() => window.location.reload()} refreshing={false}>{content}</DashboardShell>;
 }

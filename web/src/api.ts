@@ -67,6 +67,9 @@ import type {
   DeveloperKey,
   DeveloperMe,
   DeveloperUsageEntry,
+  PartnerMe,
+  PartnerMutationResponse,
+  PartnerPublic,
 } from "./types";
 
 export class ApiError extends Error {
@@ -463,4 +466,12 @@ export const deleteDeveloperApplication = (applicationId: string, csrfToken?: st
 export const updateDeveloperWebhook = (applicationId: string, body: { url: string; enabled: boolean; events: string[] }, csrfToken?: string) => api<{ ok: boolean; webhook: DeveloperApplication["webhook"] }>(`/api/developer/applications/${encodeURIComponent(applicationId)}/webhook`, { method: "PUT", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined, body: JSON.stringify(body) });
 export const testDeveloperWebhook = (applicationId: string, csrfToken?: string) => api<{ ok: boolean; status: number | null }>(`/api/developer/applications/${encodeURIComponent(applicationId)}/webhook/test`, { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined, body: JSON.stringify({}) });
 export const getDeveloperApplicationReview = () => api<DeveloperApplicationReviewList>("/api/developer/applications/review");
+
+// ── Invite-only partner program ──────────────────────────────────────────────
+export const getPartnerMe = () => api<PartnerMe>("/api/partners/me");
+export const getPublicPartner = (slug: string) => api<{ partner: PartnerPublic }>(`/api/partners/public/${encodeURIComponent(slug)}`);
+export const createPartner = (body: { guild_id: string; slug: string; owner_id?: string; notes?: string; ad_message?: string }, csrfToken?: string) => api<PartnerMutationResponse>("/api/partners", { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined, body: JSON.stringify(body) });
+export const updatePartner = (guildId: string, body: { status?: string; notes?: string; owner_id?: string; premium_discount_percent?: number }, csrfToken?: string) => api<PartnerMutationResponse>(`/api/partners/${encodeURIComponent(guildId)}`, { method: "PATCH", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined, body: JSON.stringify(body) });
+export const savePartnerAd = (guildId: string, adMessage: string, csrfToken?: string) => api<PartnerMutationResponse>(`/api/partners/me/${encodeURIComponent(guildId)}/ad`, { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined, body: JSON.stringify({ ad_message: adMessage }) });
+export const publishPartnerAd = (guildId: string, csrfToken?: string) => api<PartnerMutationResponse>(`/api/partners/me/${encodeURIComponent(guildId)}/publish`, { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined, body: JSON.stringify({}) });
 export const reviewDeveloperApplication = (applicationId: string, body: { status: "approved" | "denied"; scopes?: string[]; note?: string }, csrfToken?: string) => api<{ ok: boolean; application: DeveloperApplication }>(`/api/developer/applications/${encodeURIComponent(applicationId)}/review`, { method: "POST", headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined, body: JSON.stringify(body) });

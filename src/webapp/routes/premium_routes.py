@@ -22,6 +22,7 @@ from cogs.donations.oxapay import (
     resolve_network,
 )
 from utils import logging
+from utils import partners as partner_store
 import utils.premium as billing
 
 # Currencies offered by the white-label checkout. OxaPay settles the USD price
@@ -110,6 +111,8 @@ def _checkout_payload(result: dict, *, order_id: str, price: dict) -> dict:
         "list_label": billing.price_label(price["list_cents"]),
         "discount_cents": price["discount_cents"],
         "discount_percent": price["discount_percent"],
+        "partner_discount": price.get("partner_discount", False),
+        "partner_discount_percent": price.get("partner_discount_percent", 0),
         "months": price["months"],
         "pay_currency": str(data.get("pay_currency") or "").upper() or None,
         "network": data.get("network"),
@@ -138,6 +141,10 @@ def api_premium_plans():
         # both checkout pages render prices the server will actually charge.
         "terms": billing.terms_payload(),
         "discount": billing.sale_view(),
+        "partner_discount": {
+            "percent": partner_store.PARTNER_DISCOUNT_PERCENT,
+            "label": "Partner discount",
+        },
         "renewal_notice_days": billing.PREMIUM_REMINDER_DAYS,
         "currencies": list(CRYPTO_CURRENCIES),
         # The chains each currency can be paid on, so the page can let the
@@ -232,12 +239,17 @@ def api_premium_guilds():
             if guild is None:
                 continue
             sub = await billing.get_subscription(bot.cxn, guild.id)
+            partner_discount = await partner_store.discount_for_guild(bot.cxn, guild.id)
             rows.append({
                 "id": str(guild.id),
                 "name": guild.name,
                 "icon_url": str(guild.icon.url) if getattr(guild, "icon", None) else None,
                 "member_count": int(getattr(guild, "member_count", 0) or 0),
                 "premium": billing.subscription_view(sub),
+                "partner": {
+                    "active": partner_discount > 0,
+                    "discount_percent": partner_discount,
+                },
             })
         rows.sort(key=lambda item: (not (item["premium"] or {}).get("active"), item["name"].casefold()))
         return rows
@@ -274,7 +286,8 @@ async def _create_checkout(
         description = f"Niko Premium gift - {billing.price_label(price['amount_cents'])}"
     else:
         first_term = await billing.get_subscription(bot.cxn, guild_id) is None
-        price = billing.quote(months, first_term=first_term)
+        partner_percent = await partner_store.discount_for_guild(bot.cxn, guild_id)
+        price = billing.quote(months, first_term=first_term, partner_percent=partner_percent)
         # OxaPay rejects order ids over 50 characters, so the id is built to fit
         # rather than assembled by hand (the old form was 69 for a purchase).
         order_id = build_order_id("premium", kind, guild_id)
@@ -607,6 +620,7 @@ def api_premium_guild(guild_id):
     try:
         bot = _billing_bot()
         row = run_on_bot_loop(billing.get_subscription(bot.cxn, int(guild_id)))
+        partner_percent = run_on_bot_loop(partner_store.discount_for_guild(bot.cxn, int(guild_id)))
     except Exception:
         return jsonify({"error": "Premium status is temporarily unavailable."}), 503
     return jsonify({
@@ -615,6 +629,7 @@ def api_premium_guild(guild_id):
         "price_cents": billing.PREMIUM_PRICE_CENTS,
         "price_label": billing.price_label(),
         "payment_configured": payment_configured(),
+        "partner": {"active": partner_percent > 0, "discount_percent": partner_percent},
     })
 
 

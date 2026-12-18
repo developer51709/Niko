@@ -376,10 +376,12 @@ const PAGE_METADATA: PageMetadata[] = [
   { path: "/levels", title: "Server Leaderboard — Niko", description: "Live leveling standings for one Discord server, ranked by level and XP.", section: "Server leaderboard" },
   { path: "/support", title: "Support — Niko", description: "Find answers, browse Niko documentation, and connect with the community for help.", section: "Niko support", landing: true },
   { path: "/discord", title: "Niko support server", description: "Join the official Niko Discord support server for help, community updates, and feedback.", section: "Join the community", landing: true },
-  // The partnership ad. Partners paste this one link; Discord renders the card
-  // from the backend (``webapp/social.py``), so only its Open Graph fallback and
-  // the page copy live here.
-  { path: "/discord/partnership", title: "Niko partnerships", description: "Share one link and Discord renders the Niko partnership ad: what members get, what partners get, and how to apply.", section: "Partnership ad" },
+  // Invite-only partnership program info (the old global ad link).
+  { path: "/discord/partnership", title: "Niko partnerships — invite only", description: "Niko server partnerships are invite-only: priority support, 25% off Premium, a support-server ad, and a custom partner link for every approved server.", section: "Partnership program" },
+  // Base copy for a partner's own landing page, /partner/<slug> and
+  // partner.nikobot.cc/<slug>. The backend overrides the title and description
+  // with the partner's server name when the slug is active.
+  { path: "/partner", title: "Official Niko partner", description: "An official Niko partner community. Add Niko to your Discord server for moderation, tickets, leveling, music, games and more.", section: "Official partner" },
   { path: "/docs", title: "Documentation — Niko", description: "Guides, command references, and practical tips for getting the most out of Niko.", section: "Documentation center" },
   { path: "/developers", title: "Developer documentation — Niko API v1", description: "The Niko API v1 reference: access requests, scoped API keys, endpoints, errors, and developer policies.", section: "Developer documentation" },
   { path: "/developers/quickstart", title: "Quickstart — Niko API v1", description: "Request developer access, accept the guidelines, create a scoped key, and make your first Niko API request.", section: "Developer documentation" },

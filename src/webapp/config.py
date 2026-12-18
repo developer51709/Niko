@@ -90,6 +90,9 @@ SUBDOMAIN_SECTIONS = {
     # same subtree, so `/claim/<token>` is the short form of
     # `/gift/claim/<token>`.
     "gift": "/gift",
+    # Partner landing links live at the root of `partner.`:
+    # `/slug` is the short form of `/partner/<slug>`.
+    "partner": "/partner",
 }
 
 #: Sections that are a single page, so their host has nothing else to show.

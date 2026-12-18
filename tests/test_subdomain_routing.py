@@ -381,6 +381,7 @@ def test_every_section_is_known_by_the_origin_that_serves_it(subdomains, monkeyp
         "/dashboard": "https://dash.nikobot.cc",
         "/status": "https://status.nikobot.cc",
         "/gift": "https://gift.nikobot.cc",
+        "/partner": "https://partner.nikobot.cc",
     }
 
 
@@ -399,6 +400,7 @@ def test_a_port_on_the_site_survives_the_section_origin(subdomains, monkeypatch)
         "/dashboard": "http://dash.localhost:5000",
         "/status": "http://status.localhost:5000",
         "/gift": "http://gift.localhost:5000",
+        "/partner": "http://partner.localhost:5000",
     }
 
 
@@ -409,7 +411,7 @@ def test_the_apex_shell_says_where_each_section_lives(subdomains, monkeypatch):
 
     # The apex keeps its own paths, but its links to a section have to reach the
     # section host, or they would land on the long form.
-    assert '"sections": {"/dashboard": "https://dash.nikobot.cc", "/status": "https://status.nikobot.cc", "/gift": "https://gift.nikobot.cc"}' in body
+    assert '"sections": {"/dashboard": "https://dash.nikobot.cc", "/status": "https://status.nikobot.cc", "/gift": "https://gift.nikobot.cc", "/partner": "https://partner.nikobot.cc"}' in body
 
 
 def test_the_status_host_serves_the_status_page_from_its_root(subdomains, monkeypatch):

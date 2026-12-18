@@ -1044,15 +1044,16 @@ class SupportServerStructureTests(unittest.TestCase):
                 for component in ad_components
                 if isinstance(component, discord.ui.TextDisplay)
             )
-            self.assertIn("https://nikobot.cc/discord/partnership", partnership_ad_text)
-            self.assertIn("What the card shows", partnership_ad_text)
+            self.assertIn("partner.nikobot.cc", partnership_ad_text)
+            self.assertIn("Priority support", partnership_ad_text)
+            self.assertIn("invite-only", partnership_ad_text)
             ad_buttons = [
                 component for component in ad_components
                 if isinstance(component, discord.ui.Button)
             ]
             self.assertEqual(
                 [button.label for button in ad_buttons],
-                ["Open the ad", "Partnership info"],
+                ["Partnership info", "Support server"],
             )
             self.assertEqual(
                 [button.url for button in ad_buttons],
@@ -1070,6 +1071,213 @@ class SupportServerStructureTests(unittest.TestCase):
                 for document in panel_documents
             ))
             self.assertTrue(any(isinstance(call.args[0], SupportGuidePanel) for call in bot.add_view.call_args_list))
+
+        asyncio.run(check())
+
+    def test_send_support_panels_edits_existing_and_resends_only_broken_or_missing(self):
+        async def check():
+            import cogs.tickets.views as ticket_views
+            import cogs.voicemaster.cog as voice_cog_module
+            import utils.tickets.utils as ticket_utils
+
+            class FakeForumChannel(discord.ForumChannel):
+                pass
+
+            ticket_cfg = SimpleNamespace(panel_channel_id=None, panel_message_id=None)
+            class FakeTicketPanelView:
+                def __init__(self, guild_id, cfg):
+                    self.guild_id = guild_id
+                    self.cfg = cfg
+            class FakeVoiceMasterInterface:
+                def __init__(self, lang="en"):
+                    self.lang = lang
+            keys = (
+                "status", "rules", "staff_rules", "staff_announcements",
+                "partnership_ad", "partnership_info", "welcome", "roles",
+                "tickets", "support_guide", "voice_panel", "help", "announcements",
+            )
+            channels = {key: index for index, key in enumerate(keys, 100)}
+            stores = DocumentStores()
+            pool = SimpleNamespace(
+                fetchrow=AsyncMock(return_value=None),
+                execute=AsyncMock(),
+                documents=stores.documents,
+            )
+            onboarding_cfg = SimpleNamespace(
+                role_menus=support_role_menus({key: index for index, key in enumerate(ROLE_SPECS, 500)})
+            )
+
+            # Seed every persistent panel except support_guide, which is missing
+            # and has to be posted again. staff_rules and partnership_info are
+            # seeded but their messages refuse edits.
+            seeded_keys = (
+                "status", "rules", "staff_rules", "partnership_ad",
+                "partnership_info", "tickets", "voice_panel",
+            )
+            old_ids = {key: 5000 + channels[key] for key in seeded_keys}
+            for key in seeded_keys:
+                await stores.documents("support_server_panels").write({
+                    "guild_id": 44,
+                    "panel_key": key,
+                    "channel_id": channels[key],
+                    "message_id": old_ids[key],
+                    "updated_at": "2020-01-01 00:00:00",
+                })
+            old_status_id = old_ids["status"]
+            old_rules_id = old_ids["rules"]
+            await stores.documents("persistent_status_panels").write({
+                "guild_id": 44,
+                "channel_id": channels["status"],
+                "message_id": old_status_id,
+                "created_at": "2020-01-01 00:00:00",
+            })
+            await stores.documents("persistent_rules_panels").write({
+                "guild_id": 44,
+                "channel_id": channels["rules"],
+                "message_id": old_rules_id,
+                "created_at": "2020-01-01 00:00:00",
+            })
+            await stores.documents("support_server_panels").write({
+                "guild_id": 44,
+                "panel_key": "forum-guidelines",
+                "channel_id": channels["help"],
+                "message_id": 7788,
+                "updated_at": "2020-01-01 00:00:00",
+            })
+
+            edit_calls = {key: AsyncMock() for key in seeded_keys}
+            delete_calls = {key: AsyncMock() for key in seeded_keys}
+            send_calls = {key: AsyncMock() for key in keys}
+            sent_views = {}
+
+            class FakeChannel:
+                def __init__(self, key):
+                    self.key = key
+                    self.id = channels[key]
+
+                async def send(self, *, view=None):
+                    sent_views[self.key] = view
+                    await send_calls[self.key](view=view)
+                    return SimpleNamespace(id=9000 + self.id, channel=self)
+
+                def get_partial_message(self, message_id):
+                    if self.key not in old_ids or message_id != old_ids[self.key]:
+                        raise discord.NotFound(SimpleNamespace(status=404, reason="Not Found"), "Unknown Message")
+                    edit = edit_calls[self.key]
+                    if self.key == "staff_rules":
+                        edit.side_effect = discord.NotFound(SimpleNamespace(status=404, reason="Not Found"), "Unknown Message")
+                    elif self.key == "partnership_info":
+                        edit.side_effect = RuntimeError("Cannot edit this message")
+                    else:
+                        edit.return_value = SimpleNamespace(id=message_id, channel=self)
+                    return SimpleNamespace(edit=edit, delete=delete_calls[self.key])
+
+            channel_objects = {key: FakeChannel(key) for key in keys}
+            forum = object.__new__(FakeForumChannel)
+            forum.id = channels["help"]
+            forum.create_thread = AsyncMock(return_value=SimpleNamespace(
+                message=SimpleNamespace(pin=AsyncMock()),
+                thread=SimpleNamespace(id=8888, edit=AsyncMock()),
+            ))
+            channel_objects["help"] = forum
+            starter_edit = AsyncMock()
+            guidelines_thread = SimpleNamespace(
+                id=7788,
+                edit=AsyncMock(),
+                delete=AsyncMock(),
+                fetch_message=AsyncMock(return_value=SimpleNamespace(edit=starter_edit)),
+            )
+
+            class FakeGuild:
+                id = 44
+
+                def get_channel(self, channel_id):
+                    return next(
+                        (channel for channel in channel_objects.values() if channel.id == channel_id),
+                        None,
+                    )
+
+                def get_thread(self, thread_id):
+                    return guidelines_thread if thread_id == 7788 else None
+
+            class FakeRoleMenuView:
+                def __init__(self, guild_id, menu_id, cfg=None):
+                    self.guild_id = guild_id
+                    self.menu_id = menu_id
+            onboarding_updates = []
+            async def get_onboarding(_guild_id):
+                return onboarding_cfg
+            async def update_onboarding(_guild_id, cfg):
+                onboarding_updates.append(cfg)
+                return True
+            panel_config_updates = []
+            async def update_ticket(guild_id, cfg):
+                panel_config_updates.append((guild_id, cfg.panel_channel_id, cfg.panel_message_id))
+                return True
+            bot = SimpleNamespace(
+                cxn=pool,
+                user=SimpleNamespace(id=4242),
+                add_view=Mock(),
+            )
+            with patch.object(ticket_views, "TicketPanelView", FakeTicketPanelView), \
+                 patch.object(voice_cog_module, "VoiceMasterInterface", FakeVoiceMasterInterface), \
+                 patch.object(ticket_utils, "get_ticket_config", return_value=ticket_cfg), \
+                 patch.object(ticket_utils, "async_update_ticket_config", new=update_ticket), \
+                 patch.object(staff_module, "_collect_status", new=AsyncMock(return_value={})), \
+                 patch.object(staff_module, "_build_status_panel", return_value=object()), \
+                 patch.object(staff_module, "_build_rules_panel", return_value=object()), \
+                 patch.object(staff_module, "_staff_rules_panel", return_value=object()), \
+                 patch("utils.onboarding.utils.get_config", new=get_onboarding), \
+                 patch("utils.onboarding.utils.update_config", new=update_onboarding), \
+                 patch("cogs.onboarding.views.RoleMenuView", new=FakeRoleMenuView), \
+                 patch.object(staff_module, "_support_api_pause", new=AsyncMock()):
+                await _send_support_panels(bot, FakeGuild(), {"staff": 0}, channels)
+
+            # Panels whose edits worked are edited in place: no delete, no send,
+            # and the stored message ids stay the same.
+            for key in ("status", "rules", "partnership_ad", "tickets", "voice_panel"):
+                with self.subTest(panel=key):
+                    edit_calls[key].assert_awaited_once()
+                    delete_calls[key].assert_not_awaited()
+                    send_calls[key].assert_not_awaited()
+            self.assertEqual(ticket_cfg.panel_channel_id, channels["tickets"])
+            self.assertEqual(ticket_cfg.panel_message_id, old_ids["tickets"])
+            self.assertEqual(panel_config_updates, [(44, channels["tickets"], old_ids["tickets"])])
+            self.assertEqual(
+                [doc["message_id"] for doc in stores.stored("persistent_status_panels")],
+                [old_status_id],
+            )
+            self.assertEqual(
+                [doc["message_id"] for doc in stores.stored("persistent_rules_panels")],
+                [old_rules_id],
+            )
+
+            # A panel whose message was deleted or could not be edited, and a
+            # panel with no stored record, are resent in the configured channel.
+            for key in ("staff_rules", "partnership_info"):
+                with self.subTest(panel=key):
+                    edit_calls[key].assert_awaited_once()
+                    delete_calls[key].assert_awaited_once()
+                    send_calls[key].assert_awaited_once()
+                    record = next(
+                        doc for doc in stores.stored("support_server_panels")
+                        if doc["panel_key"] == key
+                    )
+                    self.assertEqual(record["message_id"], 9000 + channels[key])
+            send_calls["support_guide"].assert_awaited_once()
+            record = next(
+                doc for doc in stores.stored("support_server_panels")
+                if doc["panel_key"] == "support_guide"
+            )
+            self.assertEqual(record["message_id"], 9000 + channels["support_guide"])
+
+            # The forum guidelines post is edited instead of being recreated.
+            guidelines_thread.edit.assert_awaited()
+            guidelines_thread.fetch_message.assert_awaited_once_with(7788)
+            starter_edit.assert_awaited_once()
+            self.assertEqual(starter_edit.call_args.kwargs["content"].splitlines()[0], "# Posting in community-help")
+            forum.create_thread.assert_not_awaited()
+            guidelines_thread.delete.assert_not_awaited()
 
         asyncio.run(check())
 

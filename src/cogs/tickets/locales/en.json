@@ -53,6 +53,7 @@
     "btn_transfer": "Transfer",
     "deleting_panel": "🗑️ Deleting this ticket…",
     "header_details": "### {icon} Ticket Details\n**Category:** {category}\n**Opener:** {opener}\n**Channel:** {channel}\n**Opened:** {opened}\n**Status:** {status}\n**Claimed by:** {claim}",
+    "partner_priority": "Priority partner: {server}",
     "no_users_added": "⚠️ Everyone you picked already had access to this ticket.",
     "no_users_removed": "⚠️ Nobody you picked had access to this ticket.",
     "not_support_target": "⚠️ {user} isn't a support member — transfer cancelled.",

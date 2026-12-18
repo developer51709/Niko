@@ -23,6 +23,7 @@ from .routes import (  # noqa: E402,F401
     booster_routes,
     donation_routes,
     premium_routes,
+    partner_routes,
     privacy_routes,
     discord_text_routes,
     transcript_routes,

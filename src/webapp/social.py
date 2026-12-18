@@ -76,6 +76,9 @@ _TEAM_APPLY_PAGE = "/team/apply"
 # One role's own application form, /team/apply/<opening id>.
 _TEAM_APPLICATION_PAGE = re.compile(r"^/team/apply/([^/]+)$")
 
+# A partner's public landing page, /partner/<slug>.
+_PARTNER_PAGE = re.compile(r"^/partner/([a-z0-9-]+)$")
+
 # Discord caps the payload at 3,000 bytes and an unreadably long list helps
 # nobody, so the preview names a handful of roles and leaves the rest to the page.
 _APPLICATION_LIST_LIMIT = 6
@@ -324,12 +327,11 @@ def _partnership_og_image() -> str | None:
 
 
 def _partnership_embed_context() -> dict:
-    """The partnership ad, in full.
+    """Invite-only partnership program info rendered as a Components V2 card.
 
-    This is the copy partners paste into their own servers: one link that
-    Discord renders as a Components V2 layout, so it can carry separators, a
-    gallery and buttons — and so it reads as a recommendation from that server's
-    own partnership channel rather than as a bot or webhook posting.
+    The global ad link is no longer the partner ad: approved partners receive
+    their own slug and landing link (``partner.nikobot.cc/<slug>``) and write
+    their ad copy in the partner portal.
     """
     description = (
         "Niko keeps the busywork off your staff: AutoMod that explains itself, "
@@ -339,30 +341,55 @@ def _partnership_embed_context() -> dict:
     return {
         "kind": social_preview.PARTNERSHIP_KIND,
         "template": social_preview.PARTNERSHIP_PATH,
-        "title": "Partner with Niko — Niko partnerships",
+        "title": "Niko server partnerships — invite only",
         "description": description,
         "name": "Partner with Niko",
-        "section": "A friendly bot for communities that care",
+        "section": "An invite-only program for communities that care",
         "thumbnail": _bot_avatar_url(),
         "image": _partnership_og_image(),
         "sections": [
-            ("What your members get", [
-                "**Moderation that stays calm** — warnings, timeouts and AutoMod answers, explained in plain language",
-                "**Reasons to stay** — leveling, an economy, games, music and a weekly lottery",
-                "**Help without a queue** — private tickets, a public help forum and an AI assistant",
-            ]),
             ("What partners get", [
-                "A permanent listing with your own description in our partners channel",
-                "A shout-out for your community from the partnerships team",
-                "A direct line to us when something needs a human",
+                "**Priority support** — your tickets are marked as partner priority for the Niko team",
+                "**25% off Niko Premium** on every term, applied at checkout",
+                "**An ad in our support server** that you write and update from your partner portal",
+                "**A custom landing link** at partner.nikobot.cc/<your-slug> that names your server as an official partner",
             ]),
-            ("What we look for", [
-                "An active, well-moderated community with a clear purpose",
-                "Advertisements people opt into — no mass DMs, no invite bait",
-                "Nothing built around scams, hate, or NSFW content",
+            ("What partners do", [
+                "Post your custom Niko ad somewhere visible in your server",
+                "Encourage your members to add Niko and use it",
+                "Keep your ad accurate and tell us if your server changes",
+            ]),
+            ("Invite only", [
+                "Partnerships are not open to applications: the Niko team invites every partner directly",
+                "Invited owners get access to the hidden partner portal to choose their ad message and manage their link",
             ]),
         ],
         "media": _partnership_og_image(),
+    }
+
+
+def _partner_embed_context(slug: str) -> dict | None:
+    """A partner landing page preview, naming the server as an official partner."""
+    partner = runtime.public_partner(slug)
+    if not partner:
+        return {"template": "/partner"}
+    name = str(partner.get("guild_name") or "Partner server")
+    return {
+        "kind": "partner",
+        "template": "/partner",
+        "title": f"{name} — Official Niko partner",
+        "description": (
+            f"{name} is an official partner of Niko. Add Niko to your Discord server "
+            "for moderation, tickets, leveling, music, games and more."
+        ),
+        "name": f"Official Niko partner: {name}",
+        "section": "Official partner",
+        "thumbnail": str(partner.get("guild_icon_url") or _bot_avatar_url()),
+        "accent": None,
+        "lines": [
+            f"**{name}** is an official Niko partner.",
+            f"-# {partner.get('partner_url')}",
+        ],
     }
 
 
@@ -382,6 +409,10 @@ def _social_context(route: str) -> dict | None:
     if key == social_preview.PARTNERSHIP_PATH:
         # The ad is the same for everybody, so it needs no subject lookup.
         context = _partnership_embed_context()
+    elif key == "/partner":
+        context = {"template": "/partner"}
+    elif (match := _PARTNER_PAGE.match(key)):
+        context = _partner_embed_context(match.group(1))
     elif key == _TEAM_APPLY_PAGE:
         context = _team_apply_embed_context()
     elif (match := _TEAM_APPLICATION_PAGE.match(key)):

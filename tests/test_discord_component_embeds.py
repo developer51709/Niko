@@ -555,7 +555,7 @@ def test_the_partnership_link_renders_the_ad_card_partners_paste():
         component["content"] for component in container["components"]
         if component["type"] == social_preview.TEXT_DISPLAY
     )
-    for needle in ("What your members get", "What partners get", "What we look for"):
+    for needle in ("What partners get", "What partners do", "Invite only"):
         assert needle in text, needle
 
     buttons = container["components"][-1]["components"]

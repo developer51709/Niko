@@ -14,6 +14,7 @@
   "price.perMonth": "per server / month",
   "price.forTerm": "for {months} months",
   "price.was": "Standard price {amount}.",
+  "price.partner": "Official partner discount: {percent}% off every term.",
   "term.label": "Subscription length",
   "term.aria": "Subscription length",
   "term.one": "{count} month",

@@ -76,6 +76,7 @@ type PlanGuild = {
   icon_url: string | null;
   member_count: number;
   premium: { active: boolean; expires_at?: string | null } | null;
+  partner?: { active: boolean; discount_percent: number };
 };
 
 type DonationMeta = {
@@ -180,7 +181,12 @@ export function BillingPage() {
   // honour on a renewal.
   const saleApplies = Boolean(plan?.discount) && selectedTarget !== null && selectedTarget.premium === null;
   const listCents = selectedTerm?.price_cents ?? plan?.price_cents ?? 0;
-  const discountPercent = saleApplies ? plan?.discount?.percent ?? 0 : 0;
+  const salePercent = saleApplies ? plan?.discount?.percent ?? 0 : 0;
+  const partnerPercent = selectedTarget?.partner?.active ? selectedTarget.partner.discount_percent : 0;
+  // A partner discount applies to every term; a sale only to a first term.
+  // They never stack — the better discount is the one the server charges.
+  const discountPercent = Math.max(salePercent, partnerPercent);
+  const partnerApplies = partnerPercent > 0 && partnerPercent >= salePercent;
   const totalCents = listCents - Math.floor((listCents * discountPercent) / 100);
   // The term the page quotes is the term it sends: if the plan payload ever
   // stops offering the chosen month, both the price and the checkout follow
@@ -364,6 +370,9 @@ export function BillingPage() {
           )}
           {!isDonation && discountPercent > 0 && (
             <p className="billing-hint">{t("price.was", { amount: formatUsd(listCents) })}</p>
+          )}
+          {!isDonation && partnerApplies && (
+            <p className="billing-hint">{t("price.partner", { percent: partnerPercent })}</p>
           )}
 
           {loading && <div className="billing-loading"><span className="loading-ring" /><p>{t("loading")}</p></div>}

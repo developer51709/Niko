@@ -154,7 +154,13 @@ def discord_invite_redirect():
 
 @app.route("/discord/partnership")
 def partnership_page():
-    """The partnership ad: the page a partner pastes into their own server."""
+    """Invite-only partnership program info (the old global ad link)."""
+    return serve_spa_shell()
+
+@app.route("/partner")
+@app.route("/partner/<path:slug>")
+def partner_page(slug=None):
+    """Public partner landing page (``/partner/<slug>`` on the apex)."""
     return serve_spa_shell()
 
 @app.route("/status")

@@ -681,6 +681,29 @@ async def _create_tables(bot):
     """)
 
     await bot.cxn.execute("""
+        CREATE TABLE IF NOT EXISTS partners (
+            guild_id                  INTEGER PRIMARY KEY,
+            slug                      TEXT NOT NULL UNIQUE,
+            guild_name                TEXT NOT NULL,
+            guild_icon_url            TEXT,
+            owner_id                  INTEGER,
+            owner_name                TEXT,
+            owner_avatar_url          TEXT,
+            status                    TEXT NOT NULL DEFAULT 'active',
+            ad_message                TEXT NOT NULL DEFAULT '',
+            support_channel_id        INTEGER,
+            support_message_id        INTEGER,
+            premium_discount_percent  INTEGER NOT NULL DEFAULT 25,
+            priority_support          INTEGER NOT NULL DEFAULT 1,
+            notes                     TEXT,
+            created_by                INTEGER,
+            created_at                TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at                TEXT NOT NULL DEFAULT (datetime('now')),
+            revoked_at                TEXT
+        )
+    """)
+
+    await bot.cxn.execute("""
         CREATE TABLE IF NOT EXISTS premium_payments (
             order_id       TEXT PRIMARY KEY,
             track_id       TEXT UNIQUE,

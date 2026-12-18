@@ -130,7 +130,7 @@ export const LLMS_OPTIONAL_LINKS: LlmsLink[] = [
   { title: "Global economy leaderboard", url: "https://nikobot.cc/leaderboard", summary: "Niko's global economy standings, ranked by net worth." },
   { title: "Server leaderboard", url: "https://nikobot.cc/levels", summary: "Live leveling standings for a single Discord server." },
   { title: "Support", url: "https://nikobot.cc/support", summary: "Answers, documentation and the community help routes." },
-  { title: "Partnerships", url: "https://nikobot.cc/discord/partnership", summary: "What partner servers and their members get, and how to apply." },
+  { title: "Partnerships", url: "https://nikobot.cc/discord/partnership", summary: "Invite-only partner benefits: priority support, 25% off Premium, a support-server ad, and a custom partner landing link." },
   { title: "Privacy policy", url: "https://nikobot.cc/privacy.md", summary: "What Niko stores and how it is used." },
   { title: "Terms of service", url: "https://nikobot.cc/terms.md", summary: "The terms that apply when a server uses Niko." },
   { title: "Data removal", url: "https://nikobot.cc/data-removal.md", summary: "Request deletion of account data or a server, and the policy that protects moderation records." },

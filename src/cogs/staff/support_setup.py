@@ -8,6 +8,7 @@ through here, so a rebuild and a refresh can never drift apart.
 
 import asyncio
 from datetime import datetime, timezone
+from types import SimpleNamespace
 
 import discord
 
@@ -209,33 +210,84 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
                     pass
             await store.delete({"guild_id": int(guild.id), "panel_key": key})
 
+    async def delete_message(channel_obj, message_id):
+        """Delete an old panel message, ignoring one that is already gone."""
+        if channel_obj is None or not message_id:
+            return
+        partial = None
+        try:
+            partial = channel_obj.get_partial_message(int(message_id))
+        except Exception:
+            return
+        try:
+            await partial.delete()
+        except Exception:
+            # A panel that is already deleted is the normal reason a resend is
+            # needed; other delete failures must not stop the new post.
+            pass
+
     async def post(key, view, *, unique_table=None, channel_key=None):
         channel_key = _panel_channel_key(key, channel_key)
         channel = guild.get_channel(int(channels[channel_key]))
         if channel is None:
             raise RuntimeError(f"Configured channel `{channel_key}` disappeared before panel post.")
-        old = await pool.documents("support_server_panels").read_one(
+        panel_store = pool.documents("support_server_panels")
+        old = await panel_store.read_one(
             {"guild_id": int(guild.id), "panel_key": key}
         )
-        if old:
+        unique_store = pool.documents(unique_table) if unique_table else None
+        unique_key = {"channel_id": int(channel.id), "guild_id": int(guild.id)}
+        old_unique = await unique_store.read_one(unique_key) if unique_store else None
+
+        # Edit the existing message in place when it is still in this channel.
+        # A deleted message, a removed channel or a message this bot cannot edit
+        # falls through to the old delete-and-resend path below.
+        candidate_id = None
+        if old and int(old.get("channel_id") or 0) == int(channel.id) and old.get("message_id"):
+            candidate_id = int(old["message_id"])
+        elif old_unique and old_unique.get("message_id"):
+            candidate_id = int(old_unique["message_id"])
+
+        edited = False
+        edited_message = None
+        if candidate_id:
             try:
-                await channel.get_partial_message(int(old["message_id"])).delete()
-            except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                pass
+                partial = channel.get_partial_message(int(candidate_id))
+                edited_message = await partial.edit(view=view)
+                edited = True
+            except Exception:
+                edited = False
+
+        if candidate_id and edited:
+            message_id = int(getattr(edited_message, "id", None) or candidate_id)
+            message = edited_message if getattr(edited_message, "id", None) is not None else SimpleNamespace(id=message_id, channel=channel)
+            await _save_support_panel_record(pool, guild.id, key, channel.id, message_id)
+            if unique_store is not None and (
+                old_unique is None or int(old_unique.get("message_id") or 0) != message_id
+            ):
+                await unique_store.write({
+                    **unique_key,
+                    "message_id": message_id,
+                    "created_at": (old_unique or {}).get("created_at") or datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
+                })
+            return message
+
+        # Resend only a panel that is missing or could not be edited. Remove the
+        # stale copy first when it is reachable so the channel keeps one panel.
+        if old:
+            old_channel = guild.get_channel(int(old.get("channel_id") or 0))
+            if old_channel is None and int(old.get("channel_id") or 0) == int(channel.id):
+                old_channel = channel
+            await delete_message(old_channel, old.get("message_id"))
+        if old_unique and int(old_unique.get("message_id") or 0) != int((old or {}).get("message_id") or 0):
+            await delete_message(channel, old_unique.get("message_id"))
+
         message = await channel.send(view=view)
         await _save_support_panel_record(pool, guild.id, key, channel.id, message.id)
-        if unique_table:
-            store = pool.documents(unique_table)
-            key = {"channel_id": int(channel.id), "guild_id": int(guild.id)}
-            old_unique = await store.read_one(key)
-            if old_unique:
-                try:
-                    await channel.get_partial_message(int(old_unique["message_id"])).delete()
-                except (discord.NotFound, discord.Forbidden, discord.HTTPException):
-                    pass
-            await store.delete(key)
-            await store.write({
-                **key,
+        if unique_store is not None:
+            await unique_store.delete(unique_key)
+            await unique_store.write({
+                **unique_key,
                 "message_id": int(message.id),
                 "created_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"),
             })
@@ -278,34 +330,36 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
     await post("rules", _build_rules_panel(bot), unique_table="persistent_rules_panels")
     await post("staff_rules", _staff_rules_panel(), channel_key="staff_rules")
     website_url = f"{WEBSITE.rstrip('/')}/discord"
-    # The partnership ad is the website link, not a bot message: partners paste
-    # one URL into their own partnership channel and Discord renders it as the
-    # Components V2 card (``webapp/social.py``), which reads as a recommendation
-    # from that server instead of an advert posted by a bot or webhook.
+    # The partnership info page explains the invite-only program; approved
+    # partners get their own custom link and edit their support-server ad in
+    # the hidden partner portal.
     ad_url = f"{WEBSITE.rstrip('/')}/discord/partnership"
     partnership_ad = discord.ui.LayoutView().add_item(discord.ui.Container(
         discord.ui.TextDisplay(content=(
             "# Niko × your community\n"
-            "-# The partnership ad, ready to paste"
+            "-# Official partner ads"
         )),
         discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
         discord.ui.TextDisplay(content=(
-            "Share this link wherever promotions are welcome — no bot, no webhook, nothing to configure. "
-            "Discord turns it into a card with our pitch, the partner terms and working buttons.\n\n"
-            f"**{ad_url}**\n\n"
-            "**What the card shows**\n"
-            "- What Niko does for members, in plain language\n"
-            "- What partner servers get, and what we look for\n"
-            "- Buttons to add Niko or join the support server"
+            "Approved partners get an ad right here in our support server. "
+            "Their server owner writes the message in the partner portal, and it always includes "
+            "their own custom link on `partner.nikobot.cc`.\n\n"
+            "**What partners get**\n"
+            "- Priority support in tickets opened by the partner server or its owner\n"
+            "- 25% off Niko Premium on every term\n"
+            "- A custom partner landing page that names their server as an official partner\n\n"
+            "**What partners do**\n"
+            "- Post their custom Niko ad somewhere visible in their server\n"
+            "- Encourage their members to add Niko and use it\n\n"
+            "Partnerships are invite-only. The Niko team invites every partner directly."
         )),
         discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
         discord.ui.TextDisplay(content=(
-            "-# One post per partnership, only where ads belong — and tell us where you shared it "
-            "so the team can keep the listing details current."
+            "-# Approved partner owners can edit their ad from the hidden Partner portal in their dashboard."
         )),
         discord.ui.ActionRow(
-            discord.ui.Button(label="Open the ad", style=discord.ButtonStyle.link, url=ad_url),
-            discord.ui.Button(label="Partnership info", style=discord.ButtonStyle.link, url=website_url),
+            discord.ui.Button(label="Partnership info", style=discord.ButtonStyle.link, url=ad_url),
+            discord.ui.Button(label="Support server", style=discord.ButtonStyle.link, url=website_url),
         ),
         accent_colour=0xC8A882,
     ))
@@ -313,21 +367,20 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
     partnership_info = discord.ui.LayoutView().add_item(discord.ui.Container(
         discord.ui.TextDisplay(content=(
             "# Niko server partnerships\n"
-            "We partner with welcoming Discord communities that share a genuine interest in helping people discover and get more from Niko. The Partnerships team reviews listings and helps keep recommendations useful, safe, and relevant.\n\n"
-            "## Who can apply?\n"
-            "Your server should be active, well-moderated, and have a clear purpose. We do not list servers built around scams, harassment, hate, illegal activity, or misleading promotions. Partnership is a mutual recommendation—not a paid placement or an endorsement of every post made by a partner community.\n\n"
-            "## What to include\n"
-            "Contact a **Partnership Manager** or **Partnerships & Promotions Lead** with:\n"
-            "- A permanent invite link and a short description of your community.\n"
-            "- The audience you serve and why your members may be interested in Niko.\n"
-            "- What kind of collaboration or listing you have in mind.\n"
-            f"- Where you plan to share our ad: {website_url}/partnership\n\n"
-            "## Listing guidelines\n"
-            "Keep advertisements accurate, respectful, and relevant. Use only links you own or are authorized to share; do not post referral bait, mass-DM members, or repeatedly bump an ad. Tell the team if your invite, server focus, or moderation standards change.\n\n"
-            "## Sharing our ad\n"
-            f"The ad is a single link — `{ad_url}` — rather than a bot message, so it works in any server and always shows the current card. Post it once per partnership, keep it inside channels that allow promotions, and let us know where it went.\n\n"
-            "## Review and questions\n"
-            "Partnerships are reviewed by the Niko team and are not guaranteed. A listing may be declined or removed if it becomes inactive or no longer meets these standards. Please contact the Partnership team privately if you have questions or need to update a listing."
+            "Niko partnerships are an invite-only program for welcoming Discord communities that want to help their members get more from Niko. The Niko team invites each partner directly — there is no open application form.\n\n"
+            "## Partner benefits\n"
+            "- **Priority support:** tickets opened in a partner server, or by its owner, are marked for priority support.\n"
+            "- **Discounted Premium:** active partners get 25% off Niko Premium on every term. If a sale is also running, the better discount applies (they do not stack).\n"
+            "- **Support-server ad:** your ad is posted in our partners channel. You choose the message in the partner portal; it must include your custom partner link.\n"
+            "- **Custom landing page:** every approved partner gets a permanent link like `https://partner.nikobot.cc/your-slug` that advertises Niko and names your server as an official partner.\n\n"
+            "## What partners agree to\n"
+            "- Post the custom Niko ad somewhere visible in your server, using the link and message from your partner portal.\n"
+            "- Encourage your members to add Niko and use it.\n"
+            "- Keep your ad accurate and tell the team if your invite, server focus, or moderation standards change.\n\n"
+            "## Partner portal\n"
+            "Partners are invited by a **Partnership Manager** or the **Partnerships & Promotions Lead**. Once approved, the server owner gets a hidden **Partner portal** page in their dashboard to choose their ad message, copy their custom link, and republish their ad.\n\n"
+            "## Guidelines\n"
+            "Keep advertisements accurate, respectful, and relevant. Do not post mass DMs, invite bait, or ads for scams, hate, or NSFW content. The Niko team may revoke a partnership if a server becomes inactive or no longer meets these standards."
         )),
         accent_colour=0xC8A882,
     ))
@@ -353,47 +406,68 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
     forum = guild.get_channel(int(channels["help"]))
     if not isinstance(forum, discord.ForumChannel):
         raise RuntimeError("The configured public help channel is not a forum.")
+    guideline_content = (
+        "# Posting in community-help\n\n"
+        "Use this forum for Niko questions that other community members can help answer. A little context makes it much easier for someone to reproduce the issue and point you in the right direction.\n\n"
+        "## Before you post\n"
+        "- Search the forum for a similar question and check the documentation or command guide.\n"
+        "- Choose the closest topic tag, such as **Bug**, **Setup**, or **Feature request**.\n"
+        "- Keep one question or issue per post, with a clear, specific title.\n\n"
+        "## Help us understand\n"
+        "Include what you were trying to do, the steps you took, what you expected, and what happened instead. For bugs, add the command or feature involved, the relevant error text, and screenshots when useful. Mention your platform or client if it may matter. Be patient—volunteers may not be online right away.\n\n"
+        "## Keep everyone safe\n"
+        "Be respectful and assume good intent. Never post passwords, authentication tokens, payment details, private messages, or other sensitive personal information. Redact private data from screenshots. Move account-specific, moderation, or otherwise sensitive cases to a private support ticket.\n\n"
+        "## Follow up\n"
+        "Reply in your original post with useful updates, and mark the topic **Solved** when you find an answer. Please do not bump repeatedly, advertise, or share content that violates the server rules."
+    )
     old_guidelines = await pool.documents("support_server_panels").read_one(
         {"guild_id": int(guild.id), "panel_key": "forum-guidelines"}
     )
+    old_thread = None
     if old_guidelines:
         old_thread = guild.get_thread(int(old_guidelines["message_id"]))
         if old_thread is None:
-            # Archived posts are not in the thread cache, and a repost on every
-            # refresh would leave a pile of stale guidelines posts behind.
+            # Archived posts are not in the thread cache.
             try:
                 old_thread = await bot.fetch_channel(int(old_guidelines["message_id"]))
             except (discord.NotFound, discord.Forbidden, discord.HTTPException):
                 old_thread = None
-        if old_thread:
+    guidelines_edited = False
+    if old_thread is not None:
+        try:
+            # A locked/archived guidelines post has to be reopened to edit it.
+            await old_thread.edit(
+                archived=False, locked=False,
+                reason="Refresh support forum guidelines",
+            )
+            await _support_api_pause()
+            starter = await old_thread.fetch_message(old_thread.id)
+            await starter.edit(content=guideline_content)
+            await _support_api_pause()
+            await _pin_forum_post(old_thread)
+            await _save_support_panel_record(
+                pool, guild.id, "forum-guidelines", forum.id, old_thread.id,
+            )
+            guidelines_edited = True
+        except Exception:
+            guidelines_edited = False
+    if not guidelines_edited:
+        if old_thread is not None:
             try:
                 await old_thread.delete(reason="Refresh support forum guidelines")
                 await _support_api_pause()
             except discord.HTTPException:
                 pass
-    guideline_post = await forum.create_thread(
-        name="Post guidelines",
-        content=(
-            "# Posting in community-help\n\n"
-            "Use this forum for Niko questions that other community members can help answer. A little context makes it much easier for someone to reproduce the issue and point you in the right direction.\n\n"
-            "## Before you post\n"
-            "- Search the forum for a similar question and check the documentation or command guide.\n"
-            "- Choose the closest topic tag, such as **Bug**, **Setup**, or **Feature request**.\n"
-            "- Keep one question or issue per post, with a clear, specific title.\n\n"
-            "## Help us understand\n"
-            "Include what you were trying to do, the steps you took, what you expected, and what happened instead. For bugs, add the command or feature involved, the relevant error text, and screenshots when useful. Mention your platform or client if it may matter. Be patient—volunteers may not be online right away.\n\n"
-            "## Keep everyone safe\n"
-            "Be respectful and assume good intent. Never post passwords, authentication tokens, payment details, private messages, or other sensitive personal information. Redact private data from screenshots. Move account-specific, moderation, or otherwise sensitive cases to a private support ticket.\n\n"
-            "## Follow up\n"
-            "Reply in your original post with useful updates, and mark the topic **Solved** when you find an answer. Please do not bump repeatedly, advertise, or share content that violates the server rules."
-        ),
-        reason="Publish community-help post guidelines",
-    )
-    await _support_api_pause()
-    await _pin_forum_post(guideline_post.thread)
-    await _save_support_panel_record(
-        pool, guild.id, "forum-guidelines", forum.id, guideline_post.thread.id,
-    )
+        guideline_post = await forum.create_thread(
+            name="Post guidelines",
+            content=guideline_content,
+            reason="Publish community-help post guidelines",
+        )
+        await _support_api_pause()
+        await _pin_forum_post(guideline_post.thread)
+        await _save_support_panel_record(
+            pool, guild.id, "forum-guidelines", forum.id, guideline_post.thread.id,
+        )
 
     bot.add_view(SupportGuidePanel(channels))
     bot.add_view(VoiceMasterInterface(), message_id=voice_message.id)

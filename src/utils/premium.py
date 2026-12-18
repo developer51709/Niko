@@ -260,18 +260,33 @@ def sale_view(now: datetime | None = None) -> dict | None:
     }
 
 
-def quote(months: int, *, first_term: bool = True, now: datetime | None = None) -> dict:
+def quote(
+    months: int,
+    *,
+    first_term: bool = True,
+    now: datetime | None = None,
+    partner_percent: int = 0,
+) -> dict:
     """Price one term. The browser may choose a term, never an amount.
 
     A sale applies to a server's first term only, so a campaign cannot turn
-    into a permanent discount on renewals.
+    into a permanent discount on renewals. Active partners get their own
+    discount on every term; when a sale is also running, the better of the two
+    applies once (discounts do not stack).
     """
     months = int(months)
     list_cents = term_price_cents(months)
     sale = active_sale(now) if first_term else None
-    percent = int(sale["percent"]) if sale else 0
+    sale_percent = int(sale["percent"]) if sale else 0
+    try:
+        partner_percent = max(0, min(90, int(partner_percent or 0)))
+    except (TypeError, ValueError):
+        partner_percent = 0
+    use_partner = partner_percent > 0 and partner_percent >= sale_percent
+    percent = partner_percent if use_partner else sale_percent
     discount_cents = list_cents * percent // 100
     amount_cents = list_cents - discount_cents
+    label = "Partner discount" if use_partner else (sale["label"] if sale else None)
     return {
         "months": months,
         "list_cents": list_cents,
@@ -279,8 +294,10 @@ def quote(months: int, *, first_term: bool = True, now: datetime | None = None) 
         "discount_cents": discount_cents,
         "discount_percent": percent,
         "per_month_cents": amount_cents // months,
-        "sale_label": sale["label"] if sale else None,
+        "sale_label": label,
         "sale_ends_at": to_iso(sale["ends_at"]) if sale and sale.get("ends_at") else None,
+        "partner_discount": use_partner,
+        "partner_discount_percent": partner_percent if use_partner else 0,
     }
 
 

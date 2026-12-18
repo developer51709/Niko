@@ -278,6 +278,45 @@ def public_support_invite() -> str | None:
     return url.strip() if isinstance(url, str) and url.strip() else None
 
 
+def public_partner(slug: str) -> dict | None:
+    """Public landing details for an active partner slug, from whichever child owns the DB."""
+    clean = str(slug or "").strip().lower()
+    if not clean:
+        return None
+    bot = _discord_bot
+    if bot is not None and getattr(bot, "cxn", None) is not None:
+        from utils import partners
+
+        coroutine = partners.get_partner_by_slug(bot.cxn, clean)
+        try:
+            row = run_on_bot_loop(coroutine, timeout=2)
+        except Exception:
+            coroutine.close()
+            return None
+        return partners.partner_view(row, public=True)
+    if (os.environ.get("NIKO_SUPERVISED") or "").strip() != "1":
+        return None
+    try:
+        import requests
+        from urllib.parse import quote
+        from web_bridge import BotRoute
+
+        port = BotRoute().port()
+        if not port:
+            return None
+        response = requests.get(
+            f"http://127.0.0.1:{port}/api/partners/public/{quote(clean, safe='')}",
+            timeout=2.0,
+        )
+        if response.status_code != 200:
+            return None
+        payload = response.json()
+    except Exception:
+        return None
+    partner = payload.get("partner") if isinstance(payload, dict) else None
+    return partner if isinstance(partner, dict) else None
+
+
 def bot_guild_ids() -> set:
     """Return the set of guild IDs the bot is currently in.
 

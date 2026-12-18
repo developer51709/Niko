@@ -179,6 +179,7 @@ PRIMARY_KEYS: dict = {
     "premium_subscriptions": "guild_id",
     "premium_payments": "order_id",
     "premium_gifts": "gift_id",
+    "partners": "guild_id",
     "transcripts": "transcript_id",
     "ticket_config": "guild_id",
     "sticky_messages": "channel_id",

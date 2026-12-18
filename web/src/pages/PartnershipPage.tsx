@@ -1,12 +1,8 @@
-import { useState } from "react";
 import { Footer } from "../components/Footer";
 import { Icon } from "../components/Icon";
 import { PublicHeader } from "../components/PublicHeader";
 import { useBotConfig } from "../hooks/useBotConfig";
 import { useStrings } from "../i18n";
-
-/** The link partners paste: one URL that Discord renders as the ad card. */
-const AD_PATH = "/discord/partnership";
 
 // Icon names stay here; the copy they sit beside lives in the catalogue.
 const memberBenefits = [
@@ -21,19 +17,6 @@ const partnerExpectations = ["terms.expect.1", "terms.expect.2", "terms.expect.3
 export function PartnershipPage() {
   const config = useBotConfig();
   const { t } = useStrings("partnership");
-  const [copied, setCopied] = useState(false);
-  const adLink = `${window.location.origin}${AD_PATH}`;
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(adLink);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // A browser without clipboard access still shows the link below the
-      // button, so nothing is lost by leaving the label alone.
-    }
-  };
 
   return (
     <>
@@ -45,14 +28,10 @@ export function PartnershipPage() {
             <h1>{t("hero.titleA")}<br /><em>{t("hero.titleEm")}</em></h1>
             <p>{t("hero.body")}</p>
             <div className="partner-actions">
-              <button type="button" className="button button-primary" onClick={() => void copyLink()}>
-                {t(copied ? "hero.copied" : "hero.copy")} <Icon name="arrow" />
-              </button>
-              <a className="button button-muted" href="/discord">{t("hero.support")}</a>
-            </div>
-            <div className="partner-link-field">
-              <span>{adLink}</span>
-              <a href={AD_PATH}>{t("link.open")} <Icon name="external" /></a>
+              <a className="button button-primary" href={config?.invite_url || "#"} target="_blank" rel="noreferrer">
+                {t("hero.copy")} <Icon name="external" />
+              </a>
+              <a className="button button-muted" href="/discord">{t("hero.support")} <Icon name="arrow" /></a>
             </div>
             <p className="partner-note">{t("hero.note")}</p>
           </div>

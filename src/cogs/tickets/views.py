@@ -269,6 +269,8 @@ def build_ticket_header_view(
     channel: discord.TextChannel,
     claimed_by: Optional[int] = None,
     status: str = "open",
+    priority_partner: bool = False,
+    partner_name: Optional[str] = None,
 ) -> discord.ui.LayoutView:
     """The pinned card shown at the top of every ticket.
 
@@ -301,6 +303,12 @@ def build_ticket_header_view(
         status=_ticket_status_text(ctx_or_int, status),
         claim=claim_ref,
     )
+    if priority_partner:
+        details += "\n" + msg(
+            ctx_or_int,
+            "partner_priority",
+            server=partner_name or "Partner server",
+        )
 
     accent = discord.Color.red() if status == "closed" else discord.Color.green()
     container = discord.ui.Container(
@@ -341,6 +349,8 @@ async def refresh_ticket_header(
                 channel=channel,
                 claimed_by=ticket.get("claimed_by"),
                 status=ticket.get("status", "open"),
+                priority_partner=bool(ticket.get("priority_partner")),
+                partner_name=ticket.get("partner_name"),
             )
         )
     except Exception:
@@ -354,6 +364,17 @@ async def refresh_ticket_header(
 async def create_ticket(interaction: discord.Interaction, category: str):
     guild = interaction.guild
     user = interaction.user
+
+    partner = None
+    pool = getattr(getattr(interaction, "client", None), "cxn", None)
+    if pool is not None:
+        try:
+            from utils import partners as partner_store
+
+            partner = await partner_store.partner_for_ticket(pool, guild.id, user.id)
+        except Exception:
+            partner = None
+    partner_name = (partner or {}).get("guild_name")
 
     cfg = get_ticket_config(guild.id)
 
@@ -388,6 +409,9 @@ async def create_ticket(interaction: discord.Interaction, category: str):
         "opener_id": user.id,
         "claimed_by": None,
         "status": "open",
+        "priority_partner": bool(partner),
+        "partner_guild_id": str(partner["guild_id"]) if partner else None,
+        "partner_name": partner_name,
     }
     header_view = build_ticket_header_view(
         interaction,
@@ -396,6 +420,8 @@ async def create_ticket(interaction: discord.Interaction, category: str):
         channel=channel,
         claimed_by=None,
         status="open",
+        priority_partner=bool(partner),
+        partner_name=partner_name,
     )
     msg_obj = await channel.send(view=header_view)
     entry["message_id"] = msg_obj.id
@@ -470,8 +496,14 @@ def build_staff_panel_view(
     children.extend([
         discord.ui.TextDisplay(content=title),
         discord.ui.TextDisplay(content=status_line),
-        discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
     ])
+    if ticket.get("priority_partner"):
+        children.append(discord.ui.TextDisplay(content=msg(
+            ctx_or_int,
+            "partner_priority",
+            server=ticket.get("partner_name") or "Partner server",
+        )))
+    children.append(discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small))
 
     claim_button = (
         _TicketTransferButton(label=msg(ctx_or_int, "btn_transfer"))

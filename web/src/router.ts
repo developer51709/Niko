@@ -1,4 +1,4 @@
-export type Page = "home" | "commands" | "docs" | "docs-detail" | "developers" | "status" | "leaderboard" | "guild-leaderboard" | "dashboard" | "developer" | "staff" | "staff-email" | "staff-email-reports" | "email-report" | "appeal" | "application" | "team-application" | "team" | "team-member" | "support" | "discord" | "partnership" | "privacy" | "terms" | "data-removal" | "community" | "donate" | "billing" | "gift" | "gift-claim" | "transcript" | "changelog" | "changelog-detail" | "flagged-media" | "not-found" | "render-lab";
+export type Page = "home" | "commands" | "docs" | "docs-detail" | "developers" | "status" | "leaderboard" | "guild-leaderboard" | "dashboard" | "developer" | "partner-landing" | "partner-portal" | "staff" | "staff-email" | "staff-email-reports" | "email-report" | "appeal" | "application" | "team-application" | "team" | "team-member" | "support" | "discord" | "partnership" | "privacy" | "terms" | "data-removal" | "community" | "donate" | "billing" | "gift" | "gift-claim" | "transcript" | "changelog" | "changelog-detail" | "flagged-media" | "not-found" | "render-lab";
 
 // Unlisted scratch route for eyeballing Discord text and profile popup
 // rendering. It is deliberately not linked, documented, or prerendered.
@@ -170,6 +170,8 @@ export function pageFromPath(pathname = currentPath()): Page {
   if (path.startsWith("/docs/")) return "docs-detail";
   if (path === "/developers" || path.startsWith("/developers/")) return "developers";
   if (path === "/dashboard/developer" || path.startsWith("/dashboard/developer/")) return "developer";
+  // Hidden partner portal for invited partner owners and partnership staff.
+  if (path === "/dashboard/partner" || path.startsWith("/dashboard/partner/")) return "partner-portal";
   if (path === "/dashboard/staff") return "staff";
   // The hidden staff mailbox sits beside the workspace, never under its hash
   // tabs, so it is its own page.
@@ -187,6 +189,8 @@ export function pageFromPath(pathname = currentPath()): Page {
   // names which content filter fired; the page reads it itself.
   if (path === "/help/flagged-media") return "flagged-media";
   if (path === "/discord/partnership") return "partnership";
+  if (path.startsWith("/partner/") && path.split("/").filter(Boolean).length === 2) return "partner-landing";
+  if (path === "/partner") return "partnership";
   if (path === "/discord") return "discord";
   if (path.startsWith("/team/")) return "team-member";
   if (path === "/privacy") return "privacy";
@@ -265,6 +269,17 @@ export function developerApplicationPath(id: string, page: DeveloperApplicationP
 
 export function dashboardServersPath() {
   return "/dashboard/servers";
+}
+
+/** The hidden partner portal page. Never linked in public navigation. */
+export function partnerPortalPath() {
+  return "/dashboard/partner";
+}
+
+/** The partner landing slug from the current path, or empty. */
+export function partnerSlugFromPath(pathname = currentPath()) {
+  const parts = normalizedPath(pathname).split("/").filter(Boolean);
+  return parts[0] === "partner" && parts[1] ? parts[1] : "";
 }
 
 /** The bot owner's queue for reports filed from the footer of a sent mail. */

@@ -58,6 +58,8 @@ type Props = {
   onStaffTabChange?: (id: string) => void;
   /** Hidden for everyone until the owner grants developer access. */
   developerAccess?: boolean;
+  /** Hidden partner portal: shown only to invited partner owners and partnership staff. */
+  partnerAccess?: boolean;
   developerTabs?: ShellTab[];
   activeDeveloperTab?: string;
   onDeveloperTabChange?: (id: string) => void;
@@ -84,6 +86,7 @@ export function DashboardShell({
   activeStaffTab,
   onStaffTabChange,
   developerAccess = false,
+  partnerAccess = false,
   developerTabs = [],
   activeDeveloperTab,
   onDeveloperTabChange,
@@ -102,6 +105,7 @@ export function DashboardShell({
     ? "email"
     : path === "/dashboard/staff" ? "workspace" : null;
   const developerPage = path === "/dashboard/developer" || path.startsWith("/dashboard/developer/");
+  const partnerPage = path === "/dashboard/partner" || path.startsWith("/dashboard/partner/");
 
   useEffect(() => {
     if (!sidebarOpen) {
@@ -174,8 +178,8 @@ export function DashboardShell({
       {personalSections.map(([id, label, icon]) => (
         <button
           key={id}
-          className={view === "overview" && !staffPage && !developerPage && userTab === id ? "active" : ""}
-          aria-current={view === "overview" && !staffPage && !developerPage && userTab === id ? "page" : undefined}
+          className={view === "overview" && !staffPage && !developerPage && !partnerPage && userTab === id ? "active" : ""}
+          aria-current={view === "overview" && !staffPage && !developerPage && !partnerPage && userTab === id ? "page" : undefined}
           onClick={() => { onUserTabChange(id); setSidebarOpen(false); }}
         >
           <Icon name={icon} /><span>{t(label)}</span>
@@ -224,7 +228,7 @@ export function DashboardShell({
 
   const primaryNav = (mobile = false) => (
     <nav className={mobile ? "dash-nav dash-primary-nav dash-nav-mobile" : "dash-nav dash-primary-nav"} aria-label={t("shell.dashboard")}>
-      <button className={view === "overview" && !staffPage && !developerPage ? "active" : ""} aria-current={view === "overview" && !staffPage && !developerPage ? "page" : undefined} onClick={() => { onHome(); setSidebarOpen(false); }}>
+      <button className={view === "overview" && !staffPage && !developerPage && !partnerPage ? "active" : ""} aria-current={view === "overview" && !staffPage && !developerPage && !partnerPage ? "page" : undefined} onClick={() => { onHome(); setSidebarOpen(false); }}>
         <Icon name="grid" /><span>{t("shell.myOverview")}</span>
       </button>
       <button className={view === "servers" ? "active" : ""} aria-current={view === "servers" ? "page" : undefined} onClick={() => { onServers(); setSidebarOpen(false); }}>
@@ -235,6 +239,11 @@ export function DashboardShell({
         aria-current={developerPage ? "page" : undefined}
         onClick={() => { navigate("/dashboard/developer"); setSidebarOpen(false); }}
       ><Icon name="terminal" /><span>{t("shell.developerPortal")}</span></button>}
+      {partnerAccess && <button
+        className={partnerPage ? "active" : ""}
+        aria-current={partnerPage ? "page" : undefined}
+        onClick={() => { navigate("/dashboard/partner"); setSidebarOpen(false); }}
+      ><Icon name="users" /><span>{t("shell.partnerPortal")}</span></button>}
       {staffRole && <button
         className={staffPage === "workspace" ? "active" : ""}
         aria-current={staffPage === "workspace" ? "page" : undefined}
@@ -296,7 +305,7 @@ export function DashboardShell({
           {primaryNav()}
           {/* The personal tabs are not this page's navigation, so a staff or
               developer page shows its own group instead of them. */}
-          {view === "overview" && !staffPage && !developerPage && (
+          {view === "overview" && !staffPage && !developerPage && !partnerPage && (
             <>
               <div className="side-label side-label-settings">{t("shell.personal")}</div>
               <div className="side-guild">
@@ -341,7 +350,7 @@ export function DashboardShell({
           <div className="dash-contextbar">{topActions()}</div>
           <div className="mobile-primary-bar">{primaryNav(true)}</div>
           {view === "guild" && <div className="mobile-section-bar">{sectionNav(true)}</div>}
-          {view === "overview" && !staffPage && !developerPage && <div className="mobile-section-bar">{personalNav(true)}</div>}
+          {view === "overview" && !staffPage && !developerPage && !partnerPage && <div className="mobile-section-bar">{personalNav(true)}</div>}
           {developerPage && developerTabs.length > 0 && <div className="mobile-section-bar">{developerNav(true)}</div>}
           {staffPage === "workspace" && staffTabs.length > 0 && <div className="mobile-section-bar">{staffNav(true)}</div>}
           <main className="dash-main">{children}</main>
