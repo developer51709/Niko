@@ -2450,8 +2450,8 @@ button.transcript-author-button:hover { text-decoration: underline; }
 .devdocs-content h3 { margin: 28px 0 9px; color: var(--ink); font-size: 14px; letter-spacing: -.02em; scroll-margin-top: 88px; }
 .devdocs-content h2:first-child { margin-top: 0; }
 .devdocs-content p { margin: 0 0 14px; }
-.devdocs-content a { color: #b9d8c9 !important; text-decoration: underline; text-decoration-color: rgba(139, 213, 177, .28); text-underline-offset: 3px; }
-.devdocs-content a:hover { color: #e0f2e8 !important; }
+.devdocs-content a:not(.button) { color: #b9d8c9 !important; text-decoration: underline; text-decoration-color: rgba(139, 213, 177, .28); text-underline-offset: 3px; }
+.devdocs-content a:not(.button):hover { color: #e0f2e8 !important; }
 .devdocs-content strong { color: var(--ink); font-weight: 650; }
 .devdocs-content code { overflow-wrap: anywhere; }
 .devdocs-content ul, .devdocs-content ol { display: grid; gap: 7px; margin: 0 0 18px; padding-left: 20px; }

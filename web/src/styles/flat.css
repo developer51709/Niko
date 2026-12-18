@@ -1355,7 +1355,7 @@ html:root .devdocs-shell .devdocs-article .devdocs-pager-link {
   border: 0 !important;
 }
 
-html:root .devdocs-content a {
+html:root .devdocs-content a:not(.button) {
   color: var(--theme-accent) !important;
   text-decoration-color: var(--theme-line) !important;
 }
