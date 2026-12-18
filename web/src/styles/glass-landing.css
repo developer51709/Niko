@@ -133,8 +133,7 @@
 .site-content .docs-page .search-results-dropdown,
 .site-content .docs-page .section-header,
 .site-content .docs-page .doc-card,
-.site-content .docs-page .docs-footer-note,
-.site-content .docs-page .mobile-nav-panel {
+.site-content .docs-page .docs-footer-note {
   background: rgba(9, 10, 12, .78);
   border-color: rgba(226, 234, 246, .2);
   border-radius: 16px;

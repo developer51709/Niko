@@ -607,10 +607,6 @@
   gap: 8px;
 }
 
-.docs-mobile-nav {
-  display: none;
-}
-
 /* Article pages */
 .docs-detail-page {
   max-width: 900px;
@@ -1030,106 +1026,6 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .docs-mobile-nav {
-    display: block;
-    position: fixed;
-    right: 16px;
-    bottom: 18px;
-    z-index: 45;
-  }
-
-  .mobile-menu-toggle {
-    width: 46px;
-    height: 46px;
-    display: grid;
-    place-items: center;
-    color: #fffaf5;
-    background: var(--accent);
-    border: 1px solid var(--accent-dark);
-    border-radius: 50%;
-    box-shadow: 0 8px 20px rgba(37, 39, 38, .2);
-  }
-
-  .mobile-nav-panel {
-    position: fixed;
-    right: 16px;
-    bottom: 76px;
-    width: min(300px, calc(100vw - 32px));
-    max-height: min(66vh, 520px);
-    overflow: hidden;
-    background: var(--surface-raised);
-    border: 1px solid var(--docs-card-line-strong);
-    border-radius: 5px;
-    box-shadow: var(--shadow);
-  }
-
-  .mobile-nav-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 13px 14px;
-    background: var(--surface-muted);
-    border-bottom: 1px solid var(--line);
-  }
-
-  .mobile-nav-header h3 {
-    margin: 0;
-    color: var(--ink);
-    font-size: 13px;
-  }
-
-  .close-menu-btn {
-    display: grid;
-    place-items: center;
-    padding: 4px;
-    color: var(--accent-dark);
-    background: transparent;
-    border: 0;
-  }
-
-  .mobile-nav-sections {
-    max-height: calc(min(66vh, 520px) - 52px);
-    overflow-y: auto;
-    padding: 6px;
-  }
-
-  .mobile-nav-item {
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    width: 100%;
-    padding: 10px 9px;
-    color: var(--muted);
-    text-align: left;
-    background: transparent;
-    border: 1px solid transparent;
-    border-radius: 4px;
-    font-size: 11px;
-  }
-
-  .mobile-nav-item:hover,
-  .mobile-nav-item.active {
-    color: var(--accent-dark);
-    background: var(--docs-accent-soft);
-    border-color: var(--filter-border);
-  }
-
-  .mobile-section-label {
-    flex: 1;
-  }
-
-  .mobile-section-count {
-    padding: 2px 5px;
-    color: var(--dim);
-    background: var(--surface-muted);
-    border-radius: 3px;
-    font: 9px "Space Mono", monospace;
-  }
-
-  .mobile-nav-item.active .mobile-section-count {
-    color: #fffaf5;
-    background: var(--accent);
-  }
 }
 
 @media (max-width: 640px) {

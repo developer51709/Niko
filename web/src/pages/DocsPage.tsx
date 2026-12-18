@@ -16,7 +16,6 @@ export { DocsSlugPage } from "./DocsSlugPage";
 
 export function DocsPage() {
   const { t } = useStrings("docs");
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [selectedSection, setSelectedSection] = useState<string>("");
   const [showResults, setShowResults] = useState(false);
 
@@ -56,7 +55,6 @@ export function DocsPage() {
   const handleCategoryChange = (category: DocCategory | "") => {
     setSelectedSection(category);
     setCategory(category);
-    setMobileMenuOpen(false);
   };
 
   const handleSearchBlur = () => {
@@ -169,52 +167,6 @@ export function DocsPage() {
               </div>
             )}
           </div>
-        </div>
-
-        {/* Mobile Navigation */}
-        <div className="docs-mobile-nav">
-          <button
-            className="mobile-menu-toggle"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label={t("menu.toggle")}
-            aria-expanded={mobileMenuOpen}
-          >
-            <Icon name={mobileMenuOpen ? "close" : "menu"} size={20} />
-          </button>
-          {mobileMenuOpen && (
-            <div className="mobile-nav-panel">
-              <div className="mobile-nav-header">
-                <h3>{t("menu.title")}</h3>
-                <button
-                  className="close-menu-btn"
-                  onClick={() => setMobileMenuOpen(false)}
-                  aria-label={t("menu.close")}
-                >
-                  <Icon name="close" size={15} />
-                </button>
-              </div>
-              <div className="mobile-nav-sections">
-                {DOC_SECTIONS.map((section) => (
-                  <button
-                    key={section.id}
-                    className={`mobile-nav-item ${selectedSection === section.id ? "active" : ""}`}
-                    onClick={() => {
-                      handleCategoryChange(section.id as DocCategory);
-                    }}
-                  >
-                    <Icon
-                      name={
-                        section.icon as "icon_home" | "icon_settings" | "icon_economy" | "icon_leveling" | "icon_moderation" | "icon_automod" | "icon_heart" | "icon_utility" | "icon_bot" | "icon_ai" | "icon_lightbulb"
-                      }
-                      size={18}
-                    />
-                    <span className="mobile-section-label">{section.label}</span>
-                    <span className="mobile-section-count">{section.count}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Category Filters */}

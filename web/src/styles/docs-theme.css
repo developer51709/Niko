@@ -460,51 +460,13 @@
 .site-content .docs-page .docs-footer-note p { font-size: 11.5px; }
 .site-content .docs-page .docs-footer-note a { color: #d5d9df; }
 
-/* ---- Mobile navigation ----------------------------------------------- */
+/* ---- Mobile category strip ------------------------------------------- */
 @media (max-width: 900px) {
   /* The sticky strip would slide under the two-row phone header, so it scrolls
-     with the page and the floating menu handles jumping between sections. */
+     with the page while the category bar handles jumping between sections. */
   .site-content .docs-page .docs-category-filters { position: static; margin-top: 14px; padding: 10px 0; }
   .site-content .docs-page .docs-section,
   .site-content .docs-page .results-category { scroll-margin-top: 96px; }
-
-  .site-content .docs-page .mobile-menu-toggle {
-    width: 48px;
-    height: 48px;
-    color: #f4f5f7;
-    background: rgba(10, 11, 13, .9);
-    border: 1px solid rgba(226, 234, 246, .2);
-    border-radius: 15px;
-    box-shadow: 0 14px 34px rgba(0, 0, 0, .46), inset 0 1px 0 rgba(255, 255, 255, .1);
-    backdrop-filter: blur(18px) saturate(140%);
-    -webkit-backdrop-filter: blur(18px) saturate(140%);
-  }
-  .site-content .docs-page .mobile-nav-panel { border-radius: 16px; }
-  .site-content .docs-page .mobile-nav-header { background: rgba(255, 255, 255, .04); border-color: rgba(226, 234, 246, .12); }
-  .site-content .docs-page .mobile-nav-header h3 { font-size: 13px; letter-spacing: -.02em; }
-  .site-content .docs-page .close-menu-btn { color: #b4bac3; padding: 6px; border-radius: 8px; }
-  .site-content .docs-page .close-menu-btn:hover { color: #f4f5f7; background: rgba(255, 255, 255, .09); }
-  .site-content .docs-page .mobile-nav-item {
-    gap: 10px;
-    padding: 10px 11px;
-    border-radius: 9px;
-    font-size: 11.5px;
-  }
-  .site-content .docs-page .mobile-nav-item .icon { opacity: .75; }
-  .site-content .docs-page .mobile-nav-item:hover,
-  .site-content .docs-page .mobile-nav-item.active {
-    color: #f4f5f7;
-    background: rgba(255, 255, 255, .09);
-    border-color: rgba(213, 220, 229, .2);
-  }
-  .site-content .docs-page .mobile-section-count {
-    padding: 2px 7px;
-    color: #9aa3b0;
-    background: rgba(255, 255, 255, .07);
-    border-radius: 999px;
-    font: 700 9px "Space Mono", monospace;
-  }
-  .site-content .docs-page .mobile-nav-item.active .mobile-section-count { color: #14171c; background: #dfe4ec; }
 }
 
 @media (max-width: 720px) {

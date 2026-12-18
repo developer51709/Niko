@@ -816,7 +816,6 @@ html:root .discord-md-spoiler:not(:is(.home-example, .vm-demo) *) {
 html:root body :is(
   .section-icon,
   .section-count,
-  .mobile-section-count,
   .doc-category,
   .doc-category-badge,
   .doc-tag,
@@ -827,11 +826,6 @@ html:root body :is(
   background: var(--beta-card-muted) !important;
   border: 0 !important;
   box-shadow: none !important;
-}
-
-html:root .mobile-nav-item.active .mobile-section-count {
-  color: var(--beta-on-primary) !important;
-  background: var(--beta-accent) !important;
 }
 
 /* ── Remaining staff, docs, dialog and developer surfaces ─────────────────── */
@@ -1024,9 +1018,6 @@ html:root body :is(
   .honeypot-record-status,
   .docs-page .docs-empty,
   .docs-page .docs-empty-icon,
-  .docs-page .mobile-menu-toggle,
-  .docs-page .close-menu-btn,
-  .docs-page .mobile-nav-item,
   .docs-detail-page .back-button,
   .docs-detail-page .doc-order-badge,
   .docs-detail-page .doc-code-block,
@@ -1168,8 +1159,7 @@ html:root body :is(
   .owner-devtools-tool.is-active,
   .owner-devtools-actions button[aria-pressed="true"],
   .updates-area.is-selected,
-  .broadcast-chip.is-on,
-  .mobile-nav-item.active
+  .broadcast-chip.is-on
 ) {
   color: var(--beta-accent) !important;
   background: color-mix(in srgb, var(--beta-accent) 18%, var(--beta-card)) !important;
@@ -1201,11 +1191,6 @@ html:root :is(
 ) {
   color: color-mix(in srgb, var(--beta-error) 55%, var(--beta-ink)) !important;
   background: var(--beta-error-container) !important;
-}
-
-html:root .mobile-nav-item.active .mobile-section-count {
-  color: var(--beta-on-primary) !important;
-  background: var(--beta-accent) !important;
 }
 
 html:root body :is(.data-removal-success, .updates-badge),
