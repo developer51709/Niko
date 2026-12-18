@@ -1237,6 +1237,8 @@ html:root .devdocs-shell {
   --accent: var(--theme-accent);
   --accent-dark: var(--theme-accent);
   --sage: var(--theme-sage);
+  --devdocs-inline-code: color-mix(in srgb, var(--theme-ink) 16%, var(--theme-card-raised));
+  --devdocs-code-surface: color-mix(in srgb, var(--theme-card-raised) 80%, var(--theme-card-muted));
   background: var(--theme-canvas) !important;
   color: var(--theme-ink);
 }
@@ -1294,10 +1296,63 @@ html:root .devdocs-card-icon {
   background: color-mix(in srgb, var(--theme-accent) 16%, var(--theme-card)) !important;
 }
 
-html:root .devdocs-content pre code {
+html:root .devdocs-content pre code,
+html:root .devdocs-content .discord-md-block-code code {
+  padding: 0 !important;
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
+}
+
+html:root .devdocs-shell .devdocs-article .devdocs-content .discord-md-codeblock {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  overflow: visible !important;
+}
+
+html:root .devdocs-shell .devdocs-article .devdocs-content :not(pre) > code {
+  padding: 1px 6px !important;
+  background: var(--devdocs-inline-code) !important;
+  border: 0 !important;
+}
+
+html:root .devdocs-shell .devdocs-article .devdocs-content .discord-md-block-code {
+  background: var(--devdocs-code-surface) !important;
+  border: 0 !important;
+}
+
+html:root .devdocs-shell .devdocs-article .devdocs-content :is(
+  .devdocs-card,
+  .devdocs-not-found,
+  .devdocs-steps,
+  .devdocs-callout:not(.is-warning),
+  .devdocs-use-grid > div,
+  .devdocs-endpoint-head,
+  .devdocs-next-grid a,
+  .developer-docs-facts,
+  .developer-docs-bases,
+  .developer-docs-table-wrap,
+  .developer-docs-cta
+) {
+  background: var(--theme-card-raised) !important;
+  border: 0 !important;
+}
+
+html:root .devdocs-shell .devdocs-article .devdocs-content :is(
+  .developer-docs-facts,
+  .developer-docs-bases
+) > div {
+  background: var(--theme-card-raised) !important;
+}
+
+html:root .devdocs-shell .devdocs-article .devdocs-content .devdocs-card:hover {
+  background: color-mix(in srgb, var(--theme-ink) 6%, var(--theme-card-raised)) !important;
+}
+
+html:root .devdocs-shell .devdocs-article .devdocs-pager-link {
+  background: var(--theme-card-raised) !important;
+  border: 0 !important;
 }
 
 html:root .devdocs-content a {

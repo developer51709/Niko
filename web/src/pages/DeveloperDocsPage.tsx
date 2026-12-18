@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DeveloperDocsLink } from "../components/DeveloperDocsLink";
 import { Icon } from "../components/Icon";
 import { currentPath } from "../router";
@@ -39,6 +39,8 @@ function docSlug(pathname: string) {
 export function DeveloperDocsPage() {
   const [pathname, setPathname] = useState(currentPath);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const syncPath = () => setPathname(currentPath());
@@ -69,32 +71,94 @@ export function DeveloperDocsPage() {
     }
   }, [pathname, page.slug, page.title]);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const mobileQuery = window.matchMedia("(max-width: 900px)");
+    if (!mobileQuery.matches) {
+      setMobileOpen(false);
+      return;
+    }
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    const previousBodyPadding = document.body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+    if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`;
+    const focusFrame = window.requestAnimationFrame(() => closeButtonRef.current?.focus());
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobileOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const sidebar = sidebarRef.current;
+      if (!sidebar) return;
+      const focusable = Array.from(sidebar.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')).filter((element) => element.getClientRects().length > 0);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey) {
+        if (active === first || !sidebar.contains(active)) {
+          event.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !sidebar.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    const onViewportChange = () => {
+      if (!mobileQuery.matches) setMobileOpen(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    mobileQuery.addEventListener("change", onViewportChange);
+    return () => {
+      window.cancelAnimationFrame(focusFrame);
+      document.removeEventListener("keydown", onKeyDown);
+      mobileQuery.removeEventListener("change", onViewportChange);
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      document.body.style.paddingRight = previousBodyPadding;
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus();
+    };
+  }, [mobileOpen]);
+
   return (
     <div className="devdocs-shell">
       <header className="devdocs-topbar">
-        <div className="devdocs-topbar-leading">
-          <button
-            className="devdocs-menu-button"
-            type="button"
-            aria-label={mobileOpen ? "Close developer docs navigation" : "Open developer docs navigation"}
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen((open) => !open)}
-          >
-            <Icon name={mobileOpen ? "close" : "menu"} />
-          </button>
-          <DeveloperDocsLink to="/" className="devdocs-brand">
-            <span className="devdocs-brand-mark">n</span>
-            <span className="devdocs-brand-name"><strong>Niko</strong><small>Developers</small></span>
-          </DeveloperDocsLink>
-          <span className="devdocs-topbar-divider" />
-          <span className="devdocs-topbar-product">API documentation</span>
-        </div>
-        <div className="devdocs-topbar-actions">
-          <span className="devdocs-version-chip"><span className="status-dot" />v1 stable</span>
-          <DeveloperDocsLink to="/docs" className="devdocs-topbar-link">Product docs</DeveloperDocsLink>
-          <DeveloperDocsLink to="/dashboard/developer" className="devdocs-portal-button">
-            Developer portal <Icon name="external" size={13} />
-          </DeveloperDocsLink>
+        <div className="devdocs-topbar-inner">
+          <div className="devdocs-topbar-leading">
+            <button
+              className="devdocs-menu-button"
+              type="button"
+              aria-label={mobileOpen ? "Close developer docs navigation" : "Open developer docs navigation"}
+              aria-expanded={mobileOpen}
+              aria-controls="devdocs-sidebar"
+              onClick={() => setMobileOpen((open) => !open)}
+            >
+              <Icon name={mobileOpen ? "close" : "menu"} />
+            </button>
+            <DeveloperDocsLink to="/" className="devdocs-brand">
+              <span className="devdocs-brand-mark">n</span>
+              <span className="devdocs-brand-name"><strong>Niko</strong><small>Developers</small></span>
+            </DeveloperDocsLink>
+            <span className="devdocs-topbar-divider" />
+            <span className="devdocs-topbar-product">API documentation</span>
+          </div>
+          <div className="devdocs-topbar-actions">
+            <span className="devdocs-version-chip"><span className="status-dot" />v1 stable</span>
+            <DeveloperDocsLink to="/docs" className="devdocs-topbar-link">Product docs</DeveloperDocsLink>
+            <DeveloperDocsLink to="/dashboard/developer" className="devdocs-portal-button">
+              Developer portal <Icon name="external" size={13} />
+            </DeveloperDocsLink>
+          </div>
         </div>
       </header>
 
@@ -107,10 +171,17 @@ export function DeveloperDocsPage() {
           tabIndex={mobileOpen ? 0 : -1}
           onClick={() => setMobileOpen(false)}
         />
-        <aside className={`devdocs-sidebar${mobileOpen ? " is-open" : ""}`} aria-label="Developer documentation">
+        <aside
+          ref={sidebarRef}
+          id="devdocs-sidebar"
+          className={`devdocs-sidebar${mobileOpen ? " is-open" : ""}`}
+          aria-label="Developer documentation"
+          role={mobileOpen ? "dialog" : undefined}
+          aria-modal={mobileOpen ? true : undefined}
+        >
           <div className="devdocs-sidebar-head-mobile">
             <span>Developer docs</span>
-            <button type="button" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><Icon name="close" /></button>
+            <button ref={closeButtonRef} type="button" onClick={() => setMobileOpen(false)} aria-label="Close navigation"><Icon name="close" /></button>
           </div>
           <nav className="devdocs-nav">
             {DEVELOPER_DOCS_NAV.map((group) => (

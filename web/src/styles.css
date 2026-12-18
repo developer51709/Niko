@@ -2350,7 +2350,8 @@ button.transcript-author-button:hover { text-decoration: underline; }
 
 .devdocs-shell { position: relative; min-height: 100vh; color: var(--ink); background: #070809; }
 .devdocs-shell a { color: inherit; }
-.devdocs-topbar { position: sticky; z-index: 90; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 62px; padding: 0 26px; background: rgba(7, 8, 9, .9); border-bottom: 1px solid var(--line); backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); }
+.devdocs-topbar { position: sticky; z-index: 90; top: 0; height: 62px; padding: 0; background: rgba(7, 8, 9, .9); border-bottom: 1px solid var(--line); backdrop-filter: blur(20px) saturate(140%); -webkit-backdrop-filter: blur(20px) saturate(140%); }
+.devdocs-topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 24px; width: min(1440px, 100%); height: 100%; margin: 0 auto; padding: 0 26px; }
 .devdocs-topbar-leading, .devdocs-topbar-actions { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .devdocs-topbar-leading { gap: 14px; }
 .devdocs-menu-button { display: none; width: 34px; height: 34px; place-items: center; padding: 0; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 7px; cursor: pointer; }
@@ -2414,7 +2415,7 @@ button.transcript-author-button:hover { text-decoration: underline; }
 }
 
 @media (max-width: 900px) {
-  .devdocs-topbar { padding: 0 16px; }
+  .devdocs-topbar-inner { padding: 0 16px; }
   .devdocs-topbar-product, .devdocs-topbar-divider { display: none; }
   .devdocs-menu-button { display: grid; }
   .devdocs-frame { display: block; }
@@ -2429,7 +2430,8 @@ button.transcript-author-button:hover { text-decoration: underline; }
 }
 
 @media (max-width: 640px) {
-  .devdocs-topbar { height: 56px; gap: 10px; }
+  .devdocs-topbar { height: 56px; }
+  .devdocs-topbar-inner { gap: 10px; }
   .devdocs-topbar-actions { gap: 7px; }
   .devdocs-version-chip, .devdocs-topbar-link { display: none; }
   .devdocs-brand-name small { display: none; }
@@ -2516,6 +2518,8 @@ button.transcript-author-button:hover { text-decoration: underline; }
 
 @media (max-width: 760px) {
   .devdocs-cards { grid-template-columns: minmax(0, 1fr); }
+  .devdocs-content .developer-docs-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
+  .devdocs-content .developer-docs-table { min-width: 620px; }
   .devdocs-use-grid, .devdocs-use-grid.two { grid-template-columns: minmax(0, 1fr); }
   .devdocs-pager { grid-template-columns: minmax(0, 1fr); }
   .devdocs-pager-link.is-next { text-align: left; }
