@@ -12,7 +12,9 @@ import { AuthScreen, DiscordSignIn } from "../components/AuthScreen";
 import { ConfirmDialog } from "../components/dashboard/ConfirmDialog";
 import { DashboardShell } from "../components/dashboard/DashboardShell";
 import { Field } from "../components/dashboard/FormField";
+import { SectionTitle } from "../components/dashboard/SectionTitle";
 import { SettingCard, SettingCards } from "../components/dashboard/SettingCards";
+import { DeveloperPage } from "../components/developer/DeveloperLayout";
 import { Icon } from "../components/Icon";
 import { useStrings } from "../i18n";
 import {
@@ -20,6 +22,7 @@ import {
   dashboardServersPath,
   dashboardUserPath,
   navigate,
+  siteHref,
 } from "../router";
 import type { AuthStatus, PartnerMe, PartnerRecord } from "../types";
 
@@ -39,6 +42,7 @@ function PartnerAdCard({
   const [message, setMessage] = useState(partner.ad_message || "");
   const [busy, setBusy] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [feedbackWarning, setFeedbackWarning] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
@@ -48,6 +52,7 @@ function PartnerAdCard({
   }, [partner.ad_message]);
 
   const copyLink = async () => {
+    setError("");
     try {
       await navigator.clipboard.writeText(partner.partner_url);
       setCopied(true);
@@ -62,10 +67,12 @@ function PartnerAdCard({
     setBusy("save");
     setError("");
     setFeedback("");
+    setFeedbackWarning(false);
     try {
       const result = await savePartnerAd(partner.guild_id, message, csrfToken);
       setMessage(result.partner.ad_message || message);
       setFeedback(result.warning || (result.published ? "Ad saved and updated in the support server." : "Ad saved."));
+      setFeedbackWarning(Boolean(result.warning));
       await onChanged();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The ad could not be saved.");
@@ -79,9 +86,11 @@ function PartnerAdCard({
     setBusy("publish");
     setError("");
     setFeedback("");
+    setFeedbackWarning(false);
     try {
       const result = await publishPartnerAd(partner.guild_id, csrfToken);
       setFeedback(result.warning || "Ad published in the support server.");
+      setFeedbackWarning(Boolean(result.warning));
       await onChanged();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The ad could not be published.");
@@ -95,6 +104,7 @@ function PartnerAdCard({
     setBusy("status");
     setError("");
     setFeedback("");
+    setFeedbackWarning(false);
     try {
       const result = await updatePartner(partner.guild_id, { status }, csrfToken);
       setConfirmRevoke(false);
@@ -102,6 +112,7 @@ function PartnerAdCard({
         result.warning ||
           (status === "active" ? "Partnership restored." : "Partnership revoked and ad removed."),
       );
+      setFeedbackWarning(Boolean(result.warning));
       await onChanged();
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "The partnership could not be updated.");
@@ -111,9 +122,10 @@ function PartnerAdCard({
   };
 
   const hasLink = message.includes(partner.partner_url);
+  const canSave = Boolean(message.trim()) && hasLink;
 
   return (
-    <article className={`partner-portal-card${partner.active ? "" : " is-revoked"}`}>
+    <article className={`partner-portal-card${partner.active ? "" : " is-inactive"}`}>
       <header className="partner-portal-card-head">
         <div className="partner-portal-guild">
           {partner.guild_icon_url ? (
@@ -134,17 +146,21 @@ function PartnerAdCard({
 
       <div className="partner-portal-link">
         <div>
-          <span className="panel-kicker">Your official partner link</span>
+          <span className="panel-kicker">
+            {manager ? "Partner link" : partner.active ? "Your official partner link" : "Partner link · inactive"}
+          </span>
           <code>{partner.partner_url}</code>
         </div>
-        <div className="partner-portal-link-actions">
-          <button type="button" className="button button-muted button-small" onClick={() => void copyLink()}>
-            {copied ? "Copied" : "Copy link"}
-          </button>
-          <a className="button button-muted button-small" href={partner.partner_url} target="_blank" rel="noreferrer">
-            Open page <Icon name="external" />
-          </a>
-        </div>
+        {partner.active && (
+          <div className="partner-portal-link-actions">
+            <button type="button" className="button button-muted button-small" onClick={() => void copyLink()}>
+              {copied ? "Copied" : "Copy link"}
+            </button>
+            <a className="button button-muted button-small" href={partner.partner_url} target="_blank" rel="noreferrer">
+              Open page <Icon name="external" />
+            </a>
+          </div>
+        )}
       </div>
 
       {partner.active ? (
@@ -157,8 +173,9 @@ function PartnerAdCard({
               value={message}
               onChange={(event) => setMessage(event.target.value)}
               placeholder={`Write the ad your server wants to show. Include ${partner.partner_url}`}
+              aria-invalid={!hasLink}
             />
-            <span className="partner-portal-count">
+            <span className={`partner-portal-count${hasLink ? "" : " is-missing"}`}>
               {message.length} / {maxLength} · {hasLink ? "Includes your partner link" : `Must include ${partner.partner_url}`}
             </span>
           </label>
@@ -166,7 +183,7 @@ function PartnerAdCard({
             <button
               type="button"
               className="button button-primary button-small"
-              disabled={Boolean(busy) || !message.trim()}
+              disabled={Boolean(busy) || !canSave}
               onClick={() => void save()}
             >
               {busy === "save" ? "Saving…" : "Save ad"}
@@ -186,12 +203,18 @@ function PartnerAdCard({
         </>
       ) : (
         <p className="partner-portal-revoked-note">
-          This partnership is revoked. The ad is hidden and partner benefits are paused.
+          {partner.status === "revoked"
+            ? "This partnership is revoked. The ad is hidden, the partner link is paused, and partner benefits are off."
+            : "This partnership is not active yet. The ad and partner link stay paused until it is activated."}
         </p>
       )}
 
-      {feedback && <p className="form-hint" role="status">{feedback}</p>}
-      {error && <p className="billing-error" role="alert">{error}</p>}
+      {feedback && (
+        <p className={feedbackWarning ? "notice warning" : "form-hint partner-portal-feedback"} role="status">
+          {feedback}
+        </p>
+      )}
+      {error && <p className="form-error" role="alert">{error}</p>}
 
       {manager && (
         <div className="partner-portal-manager-row">
@@ -269,23 +292,30 @@ export function PartnerPortalPage() {
   }, []);
 
   const invite = async () => {
-    if (!auth?.csrf_token || inviteBusy) return;
+    if (!auth?.csrf_token || inviteBusy || !me) return;
     setInviteError("");
     setInviteFeedback("");
-    if (!/^\d{1,22}$/.test(guildId.trim())) {
+    const cleanGuild = guildId.trim();
+    const cleanSlug = slug.trim().toLowerCase();
+    const cleanOwner = ownerId.trim();
+    if (!/^\d{1,22}$/.test(cleanGuild)) {
       setInviteError("Enter the partner server ID.");
       return;
     }
-    if (ownerId.trim() && !/^\d{1,22}$/.test(ownerId.trim())) {
+    if (cleanSlug.length < 2 || cleanSlug.length > 32 || !/^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/.test(cleanSlug)) {
+      setInviteError("Use 2-32 lowercase letters, numbers, or hyphens, with no hyphen at either end.");
+      return;
+    }
+    if (cleanOwner && !/^\d{1,22}$/.test(cleanOwner)) {
       setInviteError("Owner ID must be a number.");
       return;
     }
     setInviteBusy(true);
     try {
       const result = await createPartner({
-        guild_id: guildId.trim(),
-        slug: slug.trim(),
-        owner_id: ownerId.trim() || undefined,
+        guild_id: cleanGuild,
+        slug: cleanSlug,
+        owner_id: cleanOwner || undefined,
         notes: notes.trim() || undefined,
       }, auth.csrf_token);
       setInviteFeedback(
@@ -328,19 +358,7 @@ export function PartnerPortalPage() {
   );
 
   if (loading) return <div className="dashboard-state"><div className="loading-ring" /><p>Opening the partner portal…</p></div>;
-  if (!auth) return <div className="dashboard-state"><div className="loading-ring" /><p>{t("auth.connecting")}</p></div>;
-  if (!auth.authenticated) {
-    return (
-      <AuthScreen
-        eyebrow="Partner portal"
-        title={<>Our partners <em>do more.</em></>}
-        description="Sign in with Discord to open your partner portal."
-        back={{ label: t("auth.back"), onClick: () => navigate("/") }}
-      >
-        <DiscordSignIn next={currentPath()} available={auth.oauth_available} />
-      </AuthScreen>
-    );
-  }
+  if (!auth && !error) return <div className="dashboard-state"><div className="loading-ring" /><p>{t("auth.connecting")}</p></div>;
   if (error) {
     return (
       <AuthScreen
@@ -356,6 +374,19 @@ export function PartnerPortalPage() {
       </AuthScreen>
     );
   }
+  if (!auth) return <div className="dashboard-state"><div className="loading-ring" /><p>{t("auth.connecting")}</p></div>;
+  if (!auth.authenticated) {
+    return (
+      <AuthScreen
+        eyebrow="Partner portal"
+        title={<>Our partners <em>do more.</em></>}
+        description="Sign in with Discord to open your partner portal."
+        back={{ label: t("auth.back"), onClick: () => navigate("/") }}
+      >
+        <DiscordSignIn next={currentPath()} available={auth.oauth_available} />
+      </AuthScreen>
+    );
+  }
   if (!me?.partner) {
     return (
       <AuthScreen
@@ -365,7 +396,7 @@ export function PartnerPortalPage() {
         description="This page is only for owners of official Niko partner servers and the partnerships team. Partnerships are invite-only, so there is no application form."
         back={{ label: t("auth.back"), onClick: () => navigate("/") }}
       >
-        <a className="button button-primary full-width" href="/discord">
+        <a className="button button-primary full-width" href={siteHref("/discord")}>
           Visit the support server <Icon name="arrow" />
         </a>
       </AuthScreen>
@@ -374,40 +405,58 @@ export function PartnerPortalPage() {
 
   const csrf = auth.csrf_token || "";
   const maxLength = me.max_ad_length || 1500;
+  const partnerOrigin = (me.partner_origin || "https://partner.nikobot.cc").replace(/\/+$/, "");
+  const adLive = me.partners.some((partner) => partner.active && partner.published);
+  const adReady = me.partners.some((partner) => partner.active);
+  const adTag = me.partners.length === 0
+    ? "Included"
+    : adLive ? "Live" : adReady ? "Ready to publish" : "Paused";
+  const slugPreview = slug.trim().toLowerCase() || "your-slug";
 
   return shell(
-    <div className="partner-portal-page">
-      <header className="partner-portal-heading">
-        <span className="panel-kicker">Invite-only partner program</span>
-        <h1>Partner portal</h1>
-        <p>
-          Choose the ad that appears in Niko's support server, copy your official partner link,
-          and manage the benefits your server gets as an invited partner.
-        </p>
-      </header>
-
+    <DeveloperPage
+      eyebrow="Invite-only partner program"
+      title="Partner portal"
+      text="Choose the ad that appears in Niko's support server, copy your official partner link, and manage the benefits your server gets as an invited partner."
+      actions={
+        <a className="button button-muted" href={siteHref("/discord")} target="_blank" rel="noreferrer">
+          Support server <Icon name="external" />
+        </a>
+      }
+    >
       <SettingCards className="partner-portal-benefits">
         <SettingCard
           title="Priority support"
-          hint="Tickets opened in your server, or by your server owner, are marked for priority support in the staff panel."
+          hint="Tickets opened in your server, or by your server owner, are marked for partner priority for the Niko team."
           action={<span className="partner-portal-benefit-tag">Included</span>}
         />
         <SettingCard
           title={`${me.discount_percent}% off Niko Premium`}
-          hint="Applied automatically at checkout on every term. If a sale is running, the better discount applies and discounts do not stack."
+          hint="Applied automatically at checkout on every term. If a sale is running, the better discount applies; discounts do not stack."
           action={<span className="partner-portal-benefit-tag">Included</span>}
         />
         <SettingCard
           title="Support-server ad"
-          hint={`Your ad is posted in the partners channel at https://nikobot.cc/discord. Keep ${me.partners[0]?.partner_url || "your partner link"} in the message.`}
-          action={<span className="partner-portal-benefit-tag">Live</span>}
+          hint="Your ad appears in the partners channel of the Niko support server. You write the message here; it must include your partner link."
+          action={<span className="partner-portal-benefit-tag">{adTag}</span>}
         />
       </SettingCards>
 
-      <section className="partner-portal-section">
-        <h2>{me.manager ? "Partners" : "Your server"}</h2>
+      <section className="dash-panel settings-panel">
+        <SectionTitle
+          label={me.manager ? "Partnerships team" : "Your server"}
+          title={me.manager
+            ? `${me.partners.length} partner${me.partners.length === 1 ? "" : "s"}`
+            : "Your partnership"}
+          detail={me.manager
+            ? "Approve or pause partner servers. Revoking removes the support-server ad and pauses the link and benefits."
+            : "Edit your support-server ad, copy your partner link, and check that your ad is posted."}
+          icon="users"
+        />
         {me.partners.length === 0 ? (
-          <p className="empty-state">No partners have been approved yet.</p>
+          <p className="empty-state">
+            {me.manager ? "No partners have been approved yet." : "No partner records are linked to this account."}
+          </p>
         ) : (
           <div className="partner-portal-list">
             {me.partners.map((partner) => (
@@ -425,40 +474,44 @@ export function PartnerPortalPage() {
       </section>
 
       {me.manager && (
-        <section className="partner-portal-section partner-portal-invite">
-          <h2>Invite a partner</h2>
-          <p className="form-hint">
-            Approve a server by issuing a permanent slug and official link. Niko must already be in the server.
-          </p>
-          <div className="partner-portal-invite-grid">
-            <Field label="Server ID">
-              <input value={guildId} onChange={(event) => setGuildId(event.target.value)} inputMode="numeric" placeholder="Discord server ID" />
-            </Field>
-            <Field label="Partner slug">
-              <input value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase())} placeholder="for example cozy-hub" maxLength={32} />
-            </Field>
-            <Field label="Owner ID (optional)">
-              <input value={ownerId} onChange={(event) => setOwnerId(event.target.value)} inputMode="numeric" placeholder="Defaults to the server owner" />
-            </Field>
-            <Field label="Internal notes (optional)">
-              <input value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Who invited them, context…" />
-            </Field>
+        <section className="dash-panel settings-panel">
+          <SectionTitle
+            label="Partnerships team"
+            title="Invite a partner"
+            detail="Approve a server by issuing a permanent slug and official link. Niko must already be in the server."
+            icon="plus"
+          />
+          <div className="partner-portal-invite-form">
+            <div className="form-grid">
+              <Field label="Server ID" hint="The Discord server ID. Niko must already be in the server.">
+                <input value={guildId} onChange={(event) => setGuildId(event.target.value)} inputMode="numeric" placeholder="Discord server ID" />
+              </Field>
+              <Field label="Partner slug" hint="2-32 lowercase letters, numbers, or hyphens, with no hyphen at either end.">
+                <input value={slug} onChange={(event) => setSlug(event.target.value.toLowerCase())} placeholder="for example cozy-hub" maxLength={32} />
+              </Field>
+              <Field label="Owner ID (optional)" hint="Leave blank to use the server owner.">
+                <input value={ownerId} onChange={(event) => setOwnerId(event.target.value)} inputMode="numeric" placeholder="Defaults to the server owner" />
+              </Field>
+              <Field label="Internal notes (optional)">
+                <input value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Who invited them, context…" />
+              </Field>
+            </div>
+            <p className="form-hint">
+              Link preview: <code>{partnerOrigin}/{slugPreview}</code>
+            </p>
+            {inviteFeedback && <p className="form-hint" role="status">{inviteFeedback}</p>}
+            {inviteError && <p className="form-error" role="alert">{inviteError}</p>}
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={inviteBusy || !guildId.trim() || !slug.trim()}
+              onClick={() => void invite()}
+            >
+              {inviteBusy ? "Approving…" : "Approve partner"}
+            </button>
           </div>
-          <p className="form-hint">
-            Link preview: <code>https://partner.nikobot.cc/{slug.trim().toLowerCase() || "your-slug"}</code>
-          </p>
-          {inviteFeedback && <p className="form-hint" role="status">{inviteFeedback}</p>}
-          {inviteError && <p className="billing-error" role="alert">{inviteError}</p>}
-          <button
-            type="button"
-            className="button button-primary"
-            disabled={inviteBusy || !guildId.trim() || !slug.trim()}
-            onClick={() => void invite()}
-          >
-            {inviteBusy ? "Approving…" : "Approve partner"}
-          </button>
         </section>
       )}
-    </div>
+    </DeveloperPage>
   );
 }

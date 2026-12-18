@@ -88,7 +88,7 @@ _APPLICATION_LIST_LIMIT = 6
 # crowd the roles a reader can actually apply to out of the capped list.
 _APPLICATION_READ_LIMIT = 20
 
-# The partnership ad's own art, relative to the built site. The card is written
+# The partnership info page's own art, relative to the built site. The card is written
 # by the website build (``web/vite.config.ts``); the icon ships with every build.
 PARTNERSHIP_OG_CARD = "og/discord/partnership.png"
 PARTNERSHIP_ICON = "icons/niko-512.png"
@@ -361,7 +361,7 @@ def _partnership_embed_context() -> dict:
             ]),
             ("Invite only", [
                 "Partnerships are not open to applications: the Niko team invites every partner directly",
-                "Invited owners get access to the hidden partner portal to choose their ad message and manage their link",
+                "Invited owners get a private Partner portal in their dashboard to choose their ad message and manage their link",
             ]),
         ],
         "media": _partnership_og_image(),

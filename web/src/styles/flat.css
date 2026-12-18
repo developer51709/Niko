@@ -282,6 +282,7 @@ html:root body :is(
   .guild-leaderboard-unknown,
   .owner-card,
   .billing-card,
+  .partner-card,
   .partner-cta,
   .team-apply-opening-card,
   .public-opening-card,
@@ -349,7 +350,6 @@ html:root body :is(
   .billing-preset,
   .billing-target,
   .billing-asset,
-  .partner-card,
   .partner-tile-icon,
   .team-application-cta,
   .team-recruitment-answers > div,
@@ -406,7 +406,6 @@ html:root body :is(
   .billing-amount,
   .billing-amount input,
   .billing-target input,
-  .partner-link-field,
   .staff-guild-search
 ) {
   color: var(--theme-ink) !important;

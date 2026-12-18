@@ -35,11 +35,9 @@ what ``context`` carries in:
 * ``kind="application"`` — one role's application form. Describes that role and
   says whether it is accepting applications right now, so a closed role does
   not read as if it were still hiring.
-* ``kind="partnership"`` — the partnership ad partners paste into their own
-  servers. It is a full Components V2 layout of its own (headline, sections
-  behind separators, a gallery, and its own button row), because the ad used to
-  be a bot-posted message and a link is both easier to share and completely in
-  our control.
+* ``kind="partnership"`` — the invite-only partnership program info page (the
+  old global ad link). It is a full Components V2 layout of its own: headline,
+  sections behind separators, a gallery, and its own button row.
 
 A context is only ever built from data the page itself already publishes.
 
@@ -65,9 +63,8 @@ COMMANDS_PATH = "/commands"
 # The support button points at the website's /discord page, which resolves the
 # current invite from the live bot instead of a raw discord.gg link.
 SUPPORT_PATH = "/discord"
-# The partnership ad: one link partners paste into their own servers, which
-# Discord renders as the Components V2 layout built by ``_partnership_components``
-# instead of a bot-posted message.
+# The invite-only partnership program info page (the old global ad link). Its
+# link preview is the Components V2 layout built by ``_partnership_components``.
 PARTNERSHIP_PATH = "/discord/partnership"
 PARTNERSHIP_KIND = "partnership"
 
@@ -215,25 +212,24 @@ def _clip(text: str, limit: int = 120) -> str:
 
 
 def _partnership_buttons(invite_url: str) -> dict:
-    """The ad's closing row: install Niko, or talk partnerships."""
+    """The info page's closing row: install Niko, read the program, or join."""
     return {
         "type": ACTION_ROW,
         "components": [
             {"type": BUTTON, "style": 5, "url": invite_url, "label": "Add Niko"},
-            {"type": BUTTON, "style": 5, "url": f"{SITE_URL}{PARTNERSHIP_PATH}", "label": "Partner with us"},
+            {"type": BUTTON, "style": 5, "url": f"{SITE_URL}{PARTNERSHIP_PATH}", "label": "Partnership info"},
             {"type": BUTTON, "style": 5, "url": f"{SITE_URL}{SUPPORT_PATH}", "label": "Join the server"},
         ],
     }
 
 
 def _partnership_components(context: dict, invite_url: str, detail: int = 2) -> list:
-    """The partnership ad, built from the page's own copy.
+    """The partnership program info page, built from the page's own copy.
 
-    This is the one page type that does not get the standard Niko card: the
-    whole point is to hand a partner something they can paste, so it leads with a
+    This page type does not get the standard Niko card: it leads with a
     headline and a pitch, then states what each side gets behind separators, and
     closes with the gallery and the links. ``detail`` is how much of that still
-    fits Discord's byte budget: 2 is the whole ad, 1 drops the gallery, and 0
+    fits Discord's byte budget: 2 is the whole card, 1 drops the gallery, and 0
     keeps only the opening section and the buttons.
     """
     lead = [f"# {context['name']}"]
@@ -242,8 +238,8 @@ def _partnership_components(context: dict, invite_url: str, detail: int = 2) -> 
     if context.get("description"):
         lead.append(context["description"])
     components = [_section(_clip("\n".join(lead), 700), context.get("thumbnail"))]
-    # An ad is only as good as its links, and a payload Discord rejects loses
-    # them, so each section is clipped to a length the whole ad can afford.
+    # A page is only as good as its links, and a payload Discord rejects loses
+    # them, so each section is clipped to a length the whole card can afford.
     sections = [
         (_clip(str(heading)), [_clip(str(line), 240) for line in lines])
         for heading, lines in context.get("sections", ()) if heading or lines
@@ -334,8 +330,8 @@ def component_embed_script(
         (f"{page['description'][:160]}…" if page["description"] else "", None),
         ("", None),
     )
-    # The partnership ad carries its own copy, so trimming the description does
-    # not make it smaller; it is shortened by dropping detail instead.
+    # The partnership card carries its own copy, so trimming the description
+    # does not make it smaller; it is shortened by dropping detail instead.
     details = (2, 1, 0) if context and context.get("kind") == PARTNERSHIP_KIND else (None,)
     for description, attempt_stats in attempts:
         for detail in details:

@@ -507,27 +507,26 @@ def test_subject_contexts_are_cached_per_route(monkeypatch):
     assert social._social_context("/commands") is None
 
 
-# ── The partnership ad ────────────────────────────────────────────────────────
+# ── The invite-only partnership program info page ─────────────────────────────
 
 
 def partnership_page() -> dict:
-    """The manifest entry the build writes for the ad page."""
+    """The manifest entry the build writes for the partnership info page."""
     return {
-        "title": "Niko partnerships",
-        "description": "Share one link and Discord renders the Niko partnership ad.",
-        "section": "Partnership ad",
+        "title": "Niko partnerships — invite only",
+        "description": "Niko server partnerships are invite-only: priority support, 25% off Premium, a support-server ad, and a custom partner link for every approved server.",
+        "section": "Partnership program",
         "landing": False,
         "image": f"{social_preview.SITE_URL}/og/discord/partnership.png",
     }
 
 
-def test_the_partnership_link_renders_the_ad_card_partners_paste():
-    """The ad is a shared link, so it gets a page type and a layout of its own.
+def test_the_partnership_link_renders_the_program_info_card():
+    """The old global partnership link now explains the invite-only program.
 
-    Partners post one URL into their own partnership channel and Discord renders
-    the pitch, the terms, a gallery and link buttons from it. A component embed
-    is the only way to get all of that without a bot or webhook posting the ad,
-    which is what made it read as automated in the first place.
+    The page gets its own Components V2 preview with the benefits, partner
+    expectations, and the invite-only rule. Approved partners receive their own
+    custom landing link instead of sharing one global ad link.
     """
     context = social._partnership_embed_context()
     assert context["kind"] == social_preview.PARTNERSHIP_KIND
@@ -559,7 +558,7 @@ def test_the_partnership_link_renders_the_ad_card_partners_paste():
         assert needle in text, needle
 
     buttons = container["components"][-1]["components"]
-    assert [button["label"] for button in buttons] == ["Add Niko", "Partner with us", "Join the server"]
+    assert [button["label"] for button in buttons] == ["Add Niko", "Partnership info", "Join the server"]
     assert [button["style"] for button in buttons] == [5, 5, 5]
     assert buttons[1]["url"] == f"{social_preview.SITE_URL}{social_preview.PARTNERSHIP_PATH}"
     assert buttons[2]["url"] == f"{social_preview.SITE_URL}{social_preview.SUPPORT_PATH}"

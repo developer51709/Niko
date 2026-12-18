@@ -369,6 +369,7 @@ def test_partner_portal_api_is_invite_only_and_owner_scoped(monkeypatch):
     assert status == 200
     assert body["partner"] is True
     assert body["manager"] is False
+    assert body["partner_origin"] == "https://partner.nikobot.cc"
     assert body["partners"][0]["partner_url"] == "https://partner.nikobot.cc/cozy-hub"
 
     with partner_routes.app.test_request_context(json={"ad_message": "Missing link"}):

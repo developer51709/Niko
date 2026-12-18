@@ -1,6 +1,7 @@
-/* The partnership ad page: one link partners paste, shown next to the card
-   Discord renders for it. Same surfaces and type scale as the rest of the
-   public site, with the sage accent reserved for the card's own furniture. */
+/* Invite-only partner program page, official partner landing page, and the
+   partner portal in the dashboard. Public pages use the same dark translucent
+   panes and type scale as the rest of the site; portal pieces use the same
+   heading, panels, form fields, and pills as the dashboard. */
 
 .partner-page { max-width: 1060px; }
 
@@ -9,51 +10,41 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 420px);
   align-items: start;
   gap: 54px;
-  padding: 10px 0 58px;
-  border-bottom: 1px solid var(--line);
+  padding: 46px 0 56px;
+  border-bottom: 1px solid rgba(226, 234, 246, .15);
 }
 
 .partner-hero h1 {
   margin: 17px 0 18px;
   font-size: clamp(40px, 5.4vw, 62px);
-  line-height: 1.02;
-  letter-spacing: -.075em;
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -.045em;
 }
 
-.partner-hero h1 em { color: var(--sage); font-style: italic; }
-.partner-hero-copy > p { max-width: 540px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.85; }
+.partner-hero h1 em { color: var(--sage); font-style: normal; }
+.partner-hero-copy > p { max-width: 540px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
 
 .partner-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.partner-actions .button, .partner-cta-actions .button { min-height: 43px; border-radius: 12px; }
+.partner-actions .button-muted, .partner-cta-actions .button-muted { color: #f4f5f7; background: rgba(255, 255, 255, .06); border-color: rgba(226, 234, 246, .18); }
+.partner-actions .button-muted:hover, .partner-cta-actions .button-muted:hover { background: rgba(255, 255, 255, .1); border-color: rgba(226, 234, 246, .3); }
+.partner-actions .button-primary, .partner-cta-actions .button-primary { color: #17191d; }
+.partner-note { margin: 13px 0 0; color: var(--dim); font-size: 11px; line-height: 1.6; }
 
-.partner-link-field {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-top: 16px;
-  padding: 11px 14px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  font: 11px "Space Mono", monospace;
+/* ── Partner page preview card ─────────────────────────────────────────────── */
+
+.partner-card {
+  position: relative;
+  padding: 22px 22px 16px;
+  background: rgba(9, 10, 12, .78);
+  border: 1px solid rgba(226, 234, 246, .2);
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .08);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
 }
-.partner-link-field span { overflow: hidden; color: var(--accent-dark); text-overflow: ellipsis; white-space: nowrap; }
-.partner-link-field a { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; color: var(--dim); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; }
-.partner-link-field a:hover { color: var(--sage); }
-.partner-link-field .icon { width: 12px; height: 12px; }
-.partner-note { margin: 11px 0 0; color: var(--dim); font-size: 11px; }
-
-/* ── The card, as the link renders in Discord ─────────────────────────────── */
-
-.partner-card { position: relative; padding-top: 6px; }
-.partner-card-inner {
-  padding: 20px 20px 18px;
-  background: #17191c;
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--sage);
-  border-radius: 8px;
-  box-shadow: var(--shadow);
-}
+.partner-card-inner { display: block; }
 .partner-card-head { display: flex; align-items: center; gap: 11px; }
 .partner-card-mark {
   width: 34px; height: 34px;
@@ -64,56 +55,74 @@
   border-radius: 50%;
   font-size: 17px; font-weight: 800;
 }
+.partner-guild-icon { width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
 .partner-card-head strong { display: block; font-size: 15px; letter-spacing: -.03em; }
-.partner-card-head small { display: block; color: var(--dim); font-size: 11px; }
-.partner-card-lead { margin: 13px 0 16px; color: var(--muted); font-size: 11.5px; line-height: 1.65; }
+.partner-card-head small { display: block; margin-top: 2px; color: var(--dim); font: 10px "Space Mono", monospace; }
+.partner-card-lead { margin: 14px 0 17px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .partner-card-section { padding: 2px 0 4px; }
-.partner-card-heading { margin: 0 0 7px; color: var(--sage); font-size: 12px; font-weight: 700; letter-spacing: -.02em; }
-.partner-card-section ul { display: grid; gap: 5px; padding: 0; margin: 0; list-style: none; }
-.partner-card-section li { color: var(--muted); font-size: 11px; line-height: 1.55; }
+.partner-card-heading { margin: 0 0 8px; color: var(--accent-dark); font: 700 10px "Space Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+.partner-card-section ul { display: grid; gap: 6px; padding: 0; margin: 0; list-style: none; }
+.partner-card-section li { color: var(--muted); font-size: 11.5px; line-height: 1.6; }
 .partner-card-section b { color: var(--ink); font-weight: 700; }
-.partner-card-rule { height: 1px; margin: 12px 0; background: var(--line); }
-.partner-card-gallery { display: grid; grid-template-columns: 1.6fr 1fr; gap: 6px; margin-top: 13px; }
-.partner-card-gallery span { display: block; height: 62px; background: linear-gradient(135deg, #1d2124, #131518); border: 1px solid var(--line-soft); border-radius: 5px; }
-.partner-card-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.partner-card-buttons span { padding: 6px 11px; color: var(--accent-dark); background: var(--surface-muted); border: 1px solid var(--line); border-radius: 4px; font-size: 10px; font-weight: 700; }
+.partner-card-rule { height: 1px; margin: 14px 0; background: rgba(226, 234, 246, .12); }
+.partner-card-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.partner-card-buttons span { padding: 6px 10px; color: var(--accent-dark); background: rgba(255, 255, 255, .07); border: 1px solid rgba(226, 234, 246, .16); border-radius: 9px; font-size: 10px; font-weight: 700; }
 .partner-card-caption { display: block; margin-top: 11px; color: var(--dim); font: 10px "Space Mono", monospace; text-align: right; }
 
 /* ── Sections ─────────────────────────────────────────────────────────────── */
 
 .partner-section { padding: 60px 0 0; }
 .partner-section-heading { max-width: 620px; }
-.partner-section-heading h2 { margin: 11px 0 12px; font-size: clamp(26px, 3.6vw, 38px); line-height: 1.08; letter-spacing: -.065em; }
-.partner-section-heading p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
+.partner-section-heading h2 { margin: 11px 0 12px; font-size: clamp(28px, 3.4vw, 36px); line-height: 1.12; letter-spacing: -.04em; }
+.partner-section-heading p { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.8; }
 
-.partner-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 30px; }
-.partner-tile { padding: 22px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; }
-.partner-tile-icon { width: 34px; height: 34px; display: grid; place-items: center; margin-bottom: 18px; color: var(--sage); background: var(--surface-muted); border-radius: 6px; }
+.partner-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 30px; }
+.partner-tile {
+  padding: 22px 20px;
+  background: rgba(9, 10, 12, .72);
+  border: 1px solid rgba(226, 234, 246, .18);
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .08);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+.partner-tile-icon { width: 34px; height: 34px; display: grid; place-items: center; margin-bottom: 18px; color: var(--sage); background: rgba(255, 255, 255, .08); border-radius: 10px; }
 .partner-tile-icon .icon { width: 16px; height: 16px; }
-.partner-tile h3 { margin: 0 0 8px; font-size: 14px; letter-spacing: -.03em; }
-.partner-tile p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.partner-tile h3 { margin: 0 0 8px; font-size: 15px; letter-spacing: -.02em; }
+.partner-tile p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
 
-.partner-terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.partner-terms-card { padding: 26px 24px; background: var(--callout); border: 1px solid var(--line); border-radius: 8px; }
-.partner-terms-card h2 { margin: 10px 0 16px; font-size: 21px; line-height: 1.15; letter-spacing: -.05em; }
-.partner-terms-card ul { display: grid; gap: 9px; padding: 0; margin: 0; list-style: none; }
+.partner-terms { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.partner-terms-card {
+  padding: 26px 24px;
+  background: rgba(9, 10, 12, .72);
+  border: 1px solid rgba(226, 234, 246, .18);
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .08);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
+}
+.partner-terms-card h2 { margin: 10px 0 16px; font-size: 21px; line-height: 1.15; letter-spacing: -.04em; }
+.partner-terms-card ul { display: grid; gap: 10px; padding: 0; margin: 0; list-style: none; }
 .partner-terms-card li { position: relative; padding-left: 19px; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
-.partner-terms-card li::before { content: ""; position: absolute; top: 8px; left: 0; width: 7px; height: 7px; background: var(--sage); border-radius: 50%; opacity: .8; }
+.partner-terms-card li::before { content: ""; position: absolute; top: 8px; left: 0; width: 7px; height: 7px; background: var(--sage); border-radius: 50%; opacity: .85; }
 
 .partner-cta {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 32px;
-  padding: 34px 36px;
+  gap: 30px 48px;
+  padding: 30px 32px;
   margin-top: 60px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  background: rgba(9, 10, 12, .72);
+  border: 1px solid rgba(226, 234, 246, .18);
+  border-radius: 16px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255, 255, 255, .09);
+  backdrop-filter: blur(22px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(145%);
 }
-.partner-cta h2 { margin: 12px 0 12px; font-size: clamp(24px, 3.4vw, 34px); line-height: 1.1; letter-spacing: -.06em; }
-.partner-cta p { max-width: 470px; margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.8; }
-.partner-cta-actions { display: flex; flex: 0 0 auto; flex-direction: column; gap: 9px; }
+.partner-cta h2 { margin: 12px 0 12px; font-size: clamp(24px, 3vw, 32px); line-height: 1.14; letter-spacing: -.045em; }
+.partner-cta p { max-width: 470px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+.partner-cta-actions { display: grid; flex: 0 0 auto; gap: 8px; min-width: 194px; }
 .partner-cta-actions .button { white-space: nowrap; }
 
 @media (max-width: 980px) {
@@ -129,8 +138,6 @@
   .partner-hero { padding-top: 0; padding-bottom: 40px; }
   .partner-actions { flex-direction: column; align-items: stretch; }
   .partner-actions .button { width: 100%; }
-  .partner-card-gallery { grid-template-columns: 1fr; }
-  .partner-card-gallery span { height: 48px; }
   .partner-section { padding-top: 40px; }
   .partner-cta { padding: 24px; margin-top: 40px; }
 }
@@ -143,45 +150,48 @@
   gap: 12px;
   padding: 50px 0;
 }
-.partner-landing-state h1 { margin: 0; font-size: clamp(30px, 4vw, 44px); letter-spacing: -.06em; }
+.partner-landing-state h1 { margin: 0; font-size: clamp(30px, 4vw, 44px); letter-spacing: -.045em; }
 .partner-landing-state p { max-width: 520px; margin: 0; color: var(--muted); font-size: 14px; line-height: 1.8; }
-.partner-guild-icon { width: 38px; height: 38px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
 .partner-landing-hero .partner-actions .button { text-decoration: none; }
 
-/* ── Hidden partner portal ───────────────────────────────────────────────── */
+/* ── Partner portal (dashboard) ───────────────────────────────────────────── */
 
-.partner-portal-page { display: grid; gap: 26px; }
-.partner-portal-heading h1 { margin: 8px 0 10px; font-size: clamp(28px, 4vw, 40px); letter-spacing: -.06em; }
-.partner-portal-heading p { max-width: 650px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.8; }
-.partner-portal-benefit-tag { padding: 4px 9px; color: var(--sage); background: rgba(139, 213, 177, .1); border: 1px solid rgba(139, 213, 177, .28); border-radius: 999px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
-.partner-portal-section { display: grid; gap: 14px; }
-.partner-portal-section h2 { margin: 0; font-size: 19px; letter-spacing: -.04em; }
-.partner-portal-list { display: grid; gap: 16px; }
-.partner-portal-card { display: grid; gap: 14px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
-.partner-portal-card.is-revoked { opacity: .78; }
-.partner-portal-card-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.partner-portal-guild { display: flex; align-items: center; gap: 11px; }
-.partner-portal-guild img, .partner-portal-guild > span { width: 38px; height: 38px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; background: var(--surface-muted); border: 1px solid var(--line); object-fit: cover; font-weight: 700; }
-.partner-portal-guild h3 { margin: 0; font-size: 15px; letter-spacing: -.03em; }
-.partner-portal-guild small { color: var(--dim); font-size: 11px; }
-.partner-portal-status { padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
-.partner-portal-status.is-active { color: var(--sage); border-color: rgba(139, 213, 177, .3); }
-.partner-portal-status.is-revoked { color: #f08a8a; border-color: rgba(240, 138, 138, .3); }
-.partner-portal-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: var(--callout); border: 1px solid var(--line-soft); border-radius: 7px; }
-.partner-portal-link code { display: block; margin-top: 4px; color: var(--accent-dark); font: 11px "Space Mono", monospace; word-break: break-all; }
+.partner-portal-benefit-tag { flex: 0 0 auto; padding: 3px 8px; color: #b5e3ca; background: rgba(139, 213, 177, .09); border: 1px solid rgba(139, 213, 177, .2); border-radius: 999px; font: 700 8px "Space Mono", monospace; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
+.partner-portal-list { display: grid; gap: 10px; }
+.partner-portal-card { display: grid; gap: 14px; min-width: 0; padding: 16px; background: var(--surface-raised); border: 1px solid var(--line-soft); border-radius: 11px; }
+.partner-portal-card.is-inactive { opacity: .72; }
+.partner-portal-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.partner-portal-guild { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.partner-portal-guild img, .partner-portal-guild > span { width: 38px; height: 38px; display: grid; place-items: center; flex: 0 0 auto; border-radius: 50%; background: var(--surface-muted); border: 1px solid var(--line); object-fit: cover; font: 12px "Space Mono", monospace; }
+.partner-portal-guild > div { display: grid; gap: 3px; min-width: 0; }
+.partner-portal-guild h3 { margin: 0; font-size: 12px; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.partner-portal-guild small { color: var(--dim); font: 8.5px "Space Mono", monospace; overflow-wrap: anywhere; }
+.partner-portal-status { flex: 0 0 auto; padding: 3px 7px; color: #f3c891; background: rgba(242, 178, 92, .08); border: 1px solid rgba(242, 178, 92, .18); border-radius: 999px; font: 8px "Space Mono", monospace; letter-spacing: .07em; text-transform: uppercase; }
+.partner-portal-status.is-active { color: #b5e3ca; background: rgba(139, 213, 177, .09); border-color: rgba(139, 213, 177, .18); }
+.partner-portal-status.is-revoked { color: #ffb4a8; background: rgba(244, 135, 113, .1); border-color: rgba(244, 135, 113, .2); }
+.partner-portal-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; background: var(--surface-muted); border: 1px solid var(--line-soft); border-radius: 10px; }
+.partner-portal-link > div:first-child { min-width: 0; }
+.partner-portal-link code { display: block; margin-top: 4px; color: var(--accent-dark); font: 10px "Space Mono", monospace; overflow-wrap: anywhere; }
 .partner-portal-link-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; }
 .partner-portal-link-actions .button { text-decoration: none; }
-.partner-portal-ad-field textarea { width: 100%; resize: vertical; }
-.partner-portal-count { color: var(--dim); font-size: 11px; }
+.partner-portal-ad-field textarea { min-height: 140px; }
+.partner-portal-count { color: var(--dim); font-size: 10px; line-height: 1.5; }
+.partner-portal-count.is-missing { color: #f3c891; }
 .partner-portal-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.partner-portal-published { color: var(--dim); font-size: 11px; }
-.partner-portal-revoked-note { margin: 0; color: var(--muted); font-size: 12px; }
+.partner-portal-published { color: var(--dim); font-size: 10px; line-height: 1.5; }
+.partner-portal-feedback { margin: 0; }
+.partner-portal-card .form-error, .partner-portal-card .notice, .partner-portal-invite-form .form-error, .partner-portal-invite-form .form-hint { margin: 0; }
+.partner-portal-revoked-note { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.65; }
 .partner-portal-manager-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 12px; border-top: 1px solid var(--line-soft); }
-.partner-portal-invite { padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
-.partner-portal-invite-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.partner-portal-invite code { color: var(--accent-dark); font: 11px "Space Mono", monospace; }
+.partner-portal-invite-form { display: grid; gap: 14px; }
+.partner-portal-invite-form code { color: var(--accent-dark); font: 10px "Space Mono", monospace; overflow-wrap: anywhere; }
+.partner-portal-invite-form > .button { justify-self: start; }
+
 @media (max-width: 720px) {
   .partner-portal-link, .partner-portal-card-head, .partner-portal-manager-row { flex-direction: column; align-items: flex-start; }
   .partner-portal-link-actions { justify-content: flex-start; }
-  .partner-portal-invite-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .partner-portal-card { padding: 14px; border-radius: 10px; }
+  .partner-portal-invite-form > .button { width: 100%; justify-content: center; min-height: 42px; }
 }

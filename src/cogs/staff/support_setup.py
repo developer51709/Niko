@@ -332,7 +332,7 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
     website_url = f"{WEBSITE.rstrip('/')}/discord"
     # The partnership info page explains the invite-only program; approved
     # partners get their own custom link and edit their support-server ad in
-    # the hidden partner portal.
+    # the Partner portal in their dashboard.
     ad_url = f"{WEBSITE.rstrip('/')}/discord/partnership"
     partnership_ad = discord.ui.LayoutView().add_item(discord.ui.Container(
         discord.ui.TextDisplay(content=(
@@ -355,7 +355,7 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
         )),
         discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
         discord.ui.TextDisplay(content=(
-            "-# Approved partner owners can edit their ad from the hidden Partner portal in their dashboard."
+            "-# Approved partner owners edit their ad from the Partner portal in their dashboard."
         )),
         discord.ui.ActionRow(
             discord.ui.Button(label="Partnership info", style=discord.ButtonStyle.link, url=ad_url),
@@ -378,7 +378,7 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
             "- Encourage your members to add Niko and use it.\n"
             "- Keep your ad accurate and tell the team if your invite, server focus, or moderation standards change.\n\n"
             "## Partner portal\n"
-            "Partners are invited by a **Partnership Manager** or the **Partnerships & Promotions Lead**. Once approved, the server owner gets a hidden **Partner portal** page in their dashboard to choose their ad message, copy their custom link, and republish their ad.\n\n"
+            "Partners are invited by a **Partnership Manager** or the **Partnerships & Promotions Lead**. Once approved, the server owner gets a private **Partner portal** page in their dashboard, shown only to approved partner owners and the partnerships team, to choose their ad message, copy their custom link, and republish their ad.\n\n"
             "## Guidelines\n"
             "Keep advertisements accurate, respectful, and relevant. Do not post mass DMs, invite bait, or ads for scams, hate, or NSFW content. The Niko team may revoke a partnership if a server becomes inactive or no longer meets these standards."
         )),

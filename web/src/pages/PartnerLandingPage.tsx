@@ -4,6 +4,7 @@ import { Footer } from "../components/Footer";
 import { Icon } from "../components/Icon";
 import { PublicHeader } from "../components/PublicHeader";
 import { useBotConfig } from "../hooks/useBotConfig";
+import { siteHref } from "../router";
 import type { PartnerPublic } from "../types";
 
 /**
@@ -21,6 +22,7 @@ export function PartnerLandingPage({ slug }: { slug: string }) {
     let active = true;
     setLoading(true);
     setError("");
+    setPartner(null);
     getPublicPartner(slug)
       .then((result) => {
         if (active) setPartner(result.partner);
@@ -50,7 +52,7 @@ export function PartnerLandingPage({ slug }: { slug: string }) {
             <span className="eyebrow">Partner not found</span>
             <h1>That partner link is not active.</h1>
             <p>{error || "This partner page does not exist or is no longer active."}</p>
-            <a className="button button-primary" href="/">Back to Niko</a>
+            <a className="button button-primary" href={siteHref("/")}>Back to Niko</a>
           </div>
         ) : (
           <>
@@ -65,13 +67,13 @@ export function PartnerLandingPage({ slug }: { slug: string }) {
                 <p>
                   {partner.guild_name} chose Niko to look after moderation, tickets, leveling,
                   music, games and more for its community. Add Niko to your own Discord server
-                  and get the same tools for free.
+                  to see what it can do for your community.
                 </p>
                 <div className="partner-actions">
                   <a className="button button-primary" href={inviteUrl} target="_blank" rel="noreferrer">
                     Add Niko to your server <Icon name="external" />
                   </a>
-                  <a className="button button-muted" href="/discord">
+                  <a className="button button-muted" href={siteHref("/discord")}>
                     Join the support server <Icon name="arrow" />
                   </a>
                 </div>
@@ -153,7 +155,7 @@ export function PartnerLandingPage({ slug }: { slug: string }) {
                 <a className="button button-primary" href={inviteUrl} target="_blank" rel="noreferrer">
                   Add Niko to your server <Icon name="external" />
                 </a>
-                <a className="button button-muted" href="/discord">
+                <a className="button button-muted" href={siteHref("/discord")}>
                   Join the support server <Icon name="arrow" />
                 </a>
               </div>

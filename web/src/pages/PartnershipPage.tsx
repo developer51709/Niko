@@ -3,6 +3,7 @@ import { Icon } from "../components/Icon";
 import { PublicHeader } from "../components/PublicHeader";
 import { useBotConfig } from "../hooks/useBotConfig";
 import { useStrings } from "../i18n";
+import { siteHref } from "../router";
 
 // Icon names stay here; the copy they sit beside lives in the catalogue.
 const memberBenefits = [
@@ -31,13 +32,12 @@ export function PartnershipPage() {
               <a className="button button-primary" href={config?.invite_url || "#"} target="_blank" rel="noreferrer">
                 {t("hero.copy")} <Icon name="external" />
               </a>
-              <a className="button button-muted" href="/discord">{t("hero.support")} <Icon name="arrow" /></a>
+              <a className="button button-muted" href={siteHref("/discord")}>{t("hero.support")} <Icon name="arrow" /></a>
             </div>
             <p className="partner-note">{t("hero.note")}</p>
           </div>
 
-          {/* The card as Discord draws it from the link: the same sections, the
-              same buttons. It is the whole advertisement, so it leads the page. */}
+          {/* A preview of the page an approved partner's custom link opens. */}
           <div className="partner-card" aria-label={t("card.aria")}>
             <div className="partner-card-inner">
               <div className="partner-card-head">
@@ -63,9 +63,6 @@ export function PartnershipPage() {
                   <li>{t("card.partners.listing")}</li>
                   <li>{t("card.partners.shoutout")}</li>
                 </ul>
-              </div>
-              <div className="partner-card-gallery">
-                <span /><span />
               </div>
               <div className="partner-card-buttons">
                 <span>{t("card.buttons.add")}</span><span>{t("card.buttons.partner")}</span><span>{t("card.buttons.server")}</span>
@@ -119,7 +116,7 @@ export function PartnershipPage() {
             <a className="button button-primary" href={config?.invite_url || "#"} target="_blank" rel="noreferrer">
               {t("cta.add")} <Icon name="external" />
             </a>
-            <a className="button button-muted" href="/discord">{t("cta.support")} <Icon name="arrow" /></a>
+            <a className="button button-muted" href={siteHref("/discord")}>{t("cta.support")} <Icon name="arrow" /></a>
           </div>
         </section>
       </main>

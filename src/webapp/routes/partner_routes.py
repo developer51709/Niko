@@ -112,6 +112,7 @@ def api_partners_me():
         "manager": manager,
         "partners": [partners.partner_view(row) for row in rows],
         "discount_percent": partners.PARTNER_DISCOUNT_PERCENT,
+        "partner_origin": partners.partner_website(),
         "max_ad_length": partners.MAX_AD_MESSAGE_LENGTH,
     })
 
@@ -181,6 +182,7 @@ def api_partners_list():
     return jsonify({
         "partners": [partners.partner_view(row) for row in rows],
         "discount_percent": partners.PARTNER_DISCOUNT_PERCENT,
+        "partner_origin": partners.partner_website(),
         "max_ad_length": partners.MAX_AD_MESSAGE_LENGTH,
     })
 

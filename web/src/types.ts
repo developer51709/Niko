@@ -1921,6 +1921,7 @@ export type PartnerMe = {
   manager: boolean;
   partners: PartnerRecord[];
   discount_percent: number;
+  partner_origin: string;
   max_ad_length: number;
 };
 
