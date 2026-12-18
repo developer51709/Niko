@@ -327,7 +327,7 @@ async def publish_partner_ad(bot, row: dict) -> dict:
 
     ids = await get_support_ids(bot)
     channels = ids.get("channels") or {}
-    channel_id = channels.get("partners") or channels.get("partnership_ad")
+    channel_id = channels.get("partners")
     if not channel_id:
         raise RuntimeError("The support server has no partners channel configured.")
     channel = bot.get_channel(int(channel_id))

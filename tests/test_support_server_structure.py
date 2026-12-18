@@ -19,7 +19,7 @@ from cogs.staff.panels import status as status_module
 from cogs.staff.staff import StaffCog
 from cogs.staff.support_setup import _panel_channel_key, _save_support_panel_record, _save_voice_master_settings, _send_support_panels, _staff_rules_panel, _support_log_channels
 from webapp.routes import team_recruitment_routes
-from cogs.staff.support_server import AGE_GROUP_ROLE_KEYS, CHANNEL_RENAMES, CHANNEL_SPECS, CHANNEL_TOPICS, HELP_FORUM_TAGS, LOG_CHANNEL_KEYS, LOG_ROLE_KEYS, PARTNERSHIP_CHANNEL_KEYS, PRONOUN_ROLE_KEYS, READ_ONLY_POSTER_KEYS, ROLE_ICON_ASSETS, ROLE_PERMISSIONS, ROLE_SPECS, SUPPORT_GUILD_DESCRIPTION, SUPPORT_GUILD_NAME, SUPPORT_GUILD_TAGS, SUPPORT_ROLE_MENUS, SupportGuidePanel, _adopt_renamed_channel, _everyone_channel_overwrite, _move_channel_to_category_top, _reorder_support_category_channels, _reorder_support_categories, _reorder_support_roles, _staff_channel_overwrites, apply_role_icons, apply_support_guild_branding, assign_join_roles, assign_support_roles, create_support_invite, get_support_invite, persist_support_ids, role_icons_available, support_role_menus
+from cogs.staff.support_server import AGE_GROUP_ROLE_KEYS, CHANNEL_RENAMES, CHANNEL_SPECS, CHANNEL_TOPICS, HELP_FORUM_TAGS, LOG_CHANNEL_KEYS, LOG_ROLE_KEYS, PARTNERSHIP_CHANNEL_KEYS, PRONOUN_ROLE_KEYS, READ_ONLY_POSTER_KEYS, RETIRED_CHANNELS, ROLE_ICON_ASSETS, ROLE_PERMISSIONS, ROLE_SPECS, SUPPORT_GUILD_DESCRIPTION, SUPPORT_GUILD_NAME, SUPPORT_GUILD_TAGS, SUPPORT_ROLE_MENUS, SupportGuidePanel, _adopt_renamed_channel, _everyone_channel_overwrite, _move_channel_to_category_top, _remove_retired_channels, _reorder_support_category_channels, _reorder_support_categories, _reorder_support_roles, _staff_channel_overwrites, apply_role_icons, apply_support_guild_branding, assign_join_roles, assign_support_roles, create_support_invite, get_support_invite, persist_support_ids, role_icons_available, support_role_menus
 from cogs.automod import mrbeast_scam
 from database import MongoPool, SQLitePool
 from database.documents import MongoDocuments
@@ -61,7 +61,11 @@ class SupportServerStructureTests(unittest.TestCase):
             category_sizes[category] = category_sizes.get(category, 0) + 1
         self.assertEqual(category_sizes.get("Bot Reports"), 2)
         self.assertTrue(
-            all(size >= 3 for category, size in category_sizes.items() if category != "Bot Reports"),
+            all(
+                size >= (2 if category == "Partnerships" else 3)
+                for category, size in category_sizes.items()
+                if category != "Bot Reports"
+            ),
             category_sizes,
         )
         self.assertEqual(CHANNEL_SPECS["scam_review"][0], "Bot Reports")
@@ -71,8 +75,9 @@ class SupportServerStructureTests(unittest.TestCase):
         self.assertEqual(CHANNEL_SPECS["polls"][0], CHANNEL_SPECS["announcements"][0])
         self.assertEqual(CHANNEL_SPECS["staff_rules"][0], "Staff")
         self.assertEqual(CHANNEL_SPECS["partnership_info"][0], "Partnerships")
-        self.assertEqual(CHANNEL_SPECS["partnership_ad"][0], "Partnerships")
         self.assertEqual(CHANNEL_SPECS["partners"][0], "Partnerships")
+        self.assertNotIn("partnership_ad", CHANNEL_SPECS)
+        self.assertNotIn("partnership_ad", CHANNEL_TOPICS)
         self.assertEqual(ROLE_SPECS["staff"], ("Niko Staff", 0, False))
         self.assertEqual(ROLE_SPECS["partnerships_ping"][0], "Partnerships")
         self.assertTrue({"event_coordinator", "partnerships_promotions_lead", "partnership_manager"} <= ROLE_SPECS.keys())
@@ -89,6 +94,20 @@ class SupportServerStructureTests(unittest.TestCase):
         staff_order = [key for key, spec in CHANNEL_SPECS.items() if spec[0] == "Staff"]
         self.assertEqual(staff_order, ["staff_rules", "staff_announcements", "staff_chat", "staff_cmds", "staff_voice"])
 
+    def test_retired_channels_are_deleted_and_protected_channels_are_kept(self):
+        self.assertIn(("Partnerships", "partnership-ad"), RETIRED_CHANNELS)
+        retired = SimpleNamespace(id=10, name="partnership-ad", delete=AsyncMock())
+        kept = SimpleNamespace(id=11, name="partners", delete=AsyncMock())
+        category = SimpleNamespace(name="Partnerships", channels=[retired, kept])
+        guild = SimpleNamespace(categories=[category], channels=[retired, kept])
+
+        with patch("cogs.staff.support_server._pace", new=AsyncMock()):
+            removed = asyncio.run(_remove_retired_channels(guild, {11}))
+
+        self.assertEqual(removed, 1)
+        retired.delete.assert_awaited_once()
+        kept.delete.assert_not_awaited()
+
     def test_configured_bot_channels_are_read_only_for_members(self):
         read_only_channels = ("welcome", "roles", "support_guide", "tickets", "giveaways", "lottery", "voice_panel")
         for key in read_only_channels:
@@ -97,7 +116,7 @@ class SupportServerStructureTests(unittest.TestCase):
                 self.assertFalse(overwrite.send_messages)
                 self.assertTrue(overwrite.view_channel)
                 self.assertTrue(overwrite.read_message_history)
-        for key in ("events", "staff_announcements", "staff_rules", "partnership_info", "partnership_ad"):
+        for key in ("events", "staff_announcements", "staff_rules", "partnership_info"):
             with self.subTest(channel=key):
                 self.assertFalse(_everyone_channel_overwrite(key, False).send_messages)
         self.assertFalse(_everyone_channel_overwrite("polls", False).send_messages)
@@ -115,7 +134,7 @@ class SupportServerStructureTests(unittest.TestCase):
         bot_member = discord.Object(id=8)
         guild = SimpleNamespace(get_role=lambda role_id: roles.get(role_id))
         role_map = {key: value for key, value in role_ids.items()}
-        for key in ("partnership_info", "partnership_ad", "partners"):
+        for key in ("partnership_info", "partners"):
             with self.subTest(channel=key):
                 overwrites = _staff_channel_overwrites(guild, role_map, everyone, bot_member, key, False)
                 self.assertFalse(overwrites[roles[1]].send_messages)
@@ -949,7 +968,7 @@ class SupportServerStructureTests(unittest.TestCase):
             class FakeVoiceMasterInterface:
                 def __init__(self, lang="en"):
                     self.lang = lang
-            channels = {key: index for index, key in enumerate(("status", "rules", "staff_rules", "staff_announcements", "partnership_ad", "partnership_info", "welcome", "roles", "tickets", "support_guide", "voice_panel", "help", "announcements"), 100)}
+            channels = {key: index for index, key in enumerate(("status", "rules", "staff_rules", "staff_announcements", "partnership_info", "welcome", "roles", "tickets", "support_guide", "voice_panel", "help", "announcements"), 100)}
             stores = DocumentStores()
             pool = SimpleNamespace(
                 fetchrow=AsyncMock(return_value=None),
@@ -1035,39 +1054,12 @@ class SupportServerStructureTests(unittest.TestCase):
                 for document in stores.stored("support_server_panels")
             }
             self.assertFalse(registered_panel_keys & {"notification_roles", "pronoun_roles", "age_roles"})
-            # The ad is a link partners paste into their own server now, not a
-            # pitch the bot writes for them, so the panel hands over the URL and
-            # the buttons instead of the copy itself.
-            ad_components = list(sent_views[channels["partnership_ad"]].walk_children())
-            partnership_ad_text = "\n".join(
-                component.content
-                for component in ad_components
-                if isinstance(component, discord.ui.TextDisplay)
-            )
-            self.assertIn("partner.nikobot.cc", partnership_ad_text)
-            self.assertIn("Priority support", partnership_ad_text)
-            self.assertIn("invite-only", partnership_ad_text)
-            ad_buttons = [
-                component for component in ad_components
-                if isinstance(component, discord.ui.Button)
-            ]
-            self.assertEqual(
-                [button.label for button in ad_buttons],
-                ["Partnership info", "Support server"],
-            )
-            self.assertEqual(
-                [button.url for button in ad_buttons],
-                ["https://nikobot.cc/discord/partnership", "https://nikobot.cc/discord"],
-            )
+            self.assertNotIn("partnership_ad", registered_panel_keys)
+            self.assertNotIn("partnership_ad", channels)
             panel_documents = stores.stored("support_server_panels")
             self.assertTrue(any(
                 document["panel_key"] == "support_guide"
                 and document["channel_id"] == channels["support_guide"]
-                for document in panel_documents
-            ))
-            self.assertTrue(any(
-                document["panel_key"] == "partnership_ad"
-                and document["channel_id"] == channels["partnership_ad"]
                 for document in panel_documents
             ))
             self.assertTrue(any(isinstance(call.args[0], SupportGuidePanel) for call in bot.add_view.call_args_list))
@@ -1093,7 +1085,7 @@ class SupportServerStructureTests(unittest.TestCase):
                     self.lang = lang
             keys = (
                 "status", "rules", "staff_rules", "staff_announcements",
-                "partnership_ad", "partnership_info", "welcome", "roles",
+                "partnership_info", "welcome", "roles",
                 "tickets", "support_guide", "voice_panel", "help", "announcements",
             )
             channels = {key: index for index, key in enumerate(keys, 100)}
@@ -1111,7 +1103,7 @@ class SupportServerStructureTests(unittest.TestCase):
             # and has to be posted again. staff_rules and partnership_info are
             # seeded but their messages refuse edits.
             seeded_keys = (
-                "status", "rules", "staff_rules", "partnership_ad",
+                "status", "rules", "staff_rules",
                 "partnership_info", "tickets", "voice_panel",
             )
             old_ids = {key: 5000 + channels[key] for key in seeded_keys}
@@ -1235,7 +1227,7 @@ class SupportServerStructureTests(unittest.TestCase):
 
             # Panels whose edits worked are edited in place: no delete, no send,
             # and the stored message ids stay the same.
-            for key in ("status", "rules", "partnership_ad", "tickets", "voice_panel"):
+            for key in ("status", "rules", "tickets", "voice_panel"):
                 with self.subTest(panel=key):
                     edit_calls[key].assert_awaited_once()
                     delete_calls[key].assert_not_awaited()

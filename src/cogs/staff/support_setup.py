@@ -12,7 +12,6 @@ from types import SimpleNamespace
 
 import discord
 
-from config.links import WEBSITE
 from cogs.staff.panels.rules import _build_rules_panel
 from cogs.staff.panels.status import _build_status_panel, _collect_status
 from cogs.staff.support_server import (
@@ -322,6 +321,7 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
     # as stopping them from being reposted on future support-server refreshes.
     await remove_panel("welcome")
     await remove_panel("staff_announcements")
+    await remove_panel("partnership_ad")
 
     status = await _collect_status(bot)
     await post("status", _build_status_panel(bot, status), unique_table="persistent_status_panels")
@@ -329,41 +329,9 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
     # not the onboarding rules acknowledgement flow.
     await post("rules", _build_rules_panel(bot), unique_table="persistent_rules_panels")
     await post("staff_rules", _staff_rules_panel(), channel_key="staff_rules")
-    website_url = f"{WEBSITE.rstrip('/')}/discord"
     # The partnership info page explains the invite-only program; approved
     # partners get their own custom link and edit their support-server ad in
     # the Partner portal in their dashboard.
-    ad_url = f"{WEBSITE.rstrip('/')}/discord/partnership"
-    partnership_ad = discord.ui.LayoutView().add_item(discord.ui.Container(
-        discord.ui.TextDisplay(content=(
-            "# Niko × your community\n"
-            "-# Official partner ads"
-        )),
-        discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
-        discord.ui.TextDisplay(content=(
-            "Approved partners get an ad right here in our support server. "
-            "Their server owner writes the message in the partner portal, and it always includes "
-            "their own custom link on `partner.nikobot.cc`.\n\n"
-            "**What partners get**\n"
-            "- Priority support in tickets opened by the partner server or its owner\n"
-            "- 25% off Niko Premium on every term\n"
-            "- A custom partner landing page that names their server as an official partner\n\n"
-            "**What partners do**\n"
-            "- Post their custom Niko ad somewhere visible in their server\n"
-            "- Encourage their members to add Niko and use it\n\n"
-            "Partnerships are invite-only. The Niko team invites every partner directly."
-        )),
-        discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
-        discord.ui.TextDisplay(content=(
-            "-# Approved partner owners edit their ad from the Partner portal in their dashboard."
-        )),
-        discord.ui.ActionRow(
-            discord.ui.Button(label="Partnership info", style=discord.ButtonStyle.link, url=ad_url),
-            discord.ui.Button(label="Support server", style=discord.ButtonStyle.link, url=website_url),
-        ),
-        accent_colour=0xC8A882,
-    ))
-    await post("partnership_ad", partnership_ad, channel_key="partnership_ad")
     partnership_info = discord.ui.LayoutView().add_item(discord.ui.Container(
         discord.ui.TextDisplay(content=(
             "# Niko server partnerships\n"

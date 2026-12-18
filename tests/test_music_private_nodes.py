@@ -61,12 +61,29 @@ class NodeCatalogTests(unittest.TestCase):
         self.assertEqual(matches[0]["password"], "owner-password")
         self.assertTrue(matches[0]["private"])
 
-    def test_nodelink_hosts_stay_out(self):
+    def test_nodelink_hosts_are_supported(self):
         catalog = nodes_mod.node_catalog([
             _private(host="nodelink.triniumhost.com", port=443),
         ])
 
-        self.assertNotIn("nodelink.triniumhost.com", {node["host"] for node in catalog})
+        matches = [node for node in catalog if node["host"] == "nodelink.triniumhost.com"]
+        self.assertEqual(len(matches), 1)
+        self.assertTrue(matches[0]["private"])
+        self.assertNotIn("_NODELINK_HOSTS", NODES_SOURCE)
+
+    def test_voice_handshake_prefers_private_nodes(self):
+        class _Node:
+            def __init__(self, identifier, players=0, private=False):
+                self.identifier = identifier
+                self.players = [None] * players
+                self._niko_private = private
+
+        public = _Node("public.example.com:2333")
+        private = _Node("mine.example.com:2333")
+
+        ordered = music_cog._voice_candidates(None, [public, private])
+
+        self.assertIs(ordered[0], private)
 
     def test_no_public_node_list_is_fetched(self):
         self.assertNotIn("raw.githubusercontent.com", NODES_SOURCE)

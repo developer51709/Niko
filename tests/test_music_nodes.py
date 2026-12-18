@@ -58,9 +58,10 @@ class StartupDeferralTests(unittest.IsolatedAsyncioTestCase):
 
 
 class _FakeResponse:
-    def __init__(self, status, payload=None):
+    def __init__(self, status, payload=None, headers=None):
         self.status = status
         self._payload = payload
+        self.headers = dict(headers or {})
 
     async def json(self, content_type=None):
         if isinstance(self._payload, BaseException):
@@ -77,10 +78,11 @@ class _FakeResponse:
 class _FakeSession:
     """Answers like a Lavalink node that only serves /v4/info with a password."""
 
-    def __init__(self, status, payload=None, *, password=None):
+    def __init__(self, status, payload=None, *, password=None, headers=None):
         self.status = status
         self.payload = payload
         self.password = password
+        self.headers = dict(headers or {})
         self.calls = []
 
     def get(self, url, headers=None, timeout=None):
@@ -90,7 +92,7 @@ class _FakeSession:
         ) == self.password
         if self.password is not None and not authorized:
             return _FakeResponse(401, {"error": "Unauthorized"})
-        return _FakeResponse(self.status, self.payload)
+        return _FakeResponse(self.status, self.payload, self.headers)
 
 
 class NodeProbeTests(unittest.TestCase):
@@ -142,6 +144,50 @@ class NodeProbeTests(unittest.TestCase):
 
         self.assertIsNotNone(self._probe(session))
 
+    def test_nodelink_is_accepted_with_its_own_v3_version(self):
+        # NodeLink speaks the Lavalink v4 API but reports its own 3.x version.
+        session = _FakeSession(
+            200,
+            {
+                "version": {"semver": "3.8.1", "major": 3},
+                "isNodelink": True,
+            },
+            headers={"iamnodelink": "true", "nodelink-api-version": "4"},
+        )
+
+        self.assertIsNotNone(self._probe(session))
+
+    def test_nodelink_is_detected_from_response_headers(self):
+        session = _FakeSession(
+            200,
+            {"version": {"semver": "3.8.1"}},
+            headers={"IAMNodeLink": "true", "NodeLink-API-Version": "4"},
+        )
+
+        self.assertIsNotNone(self._probe(session))
+
+    def test_an_older_nodelink_api_is_rejected(self):
+        session = _FakeSession(
+            200,
+            {"version": {"semver": "2.9.0"}, "isNodelink": True},
+            headers={"iamnodelink": "true", "nodelink-api-version": "3"},
+        )
+
+        with mock.patch.object(self.nodes.log, "debug") as log_debug:
+            self.assertIsNone(self._probe(session))
+
+        logged = " ".join(str(c) for c in log_debug.call_args_list)
+        self.assertIn("NodeLink API 3 is not v4", logged)
+
+    def test_a_lavalink_v3_node_is_rejected(self):
+        session = _FakeSession(200, {"version": {"semver": "3.7.0", "major": 3}})
+
+        with mock.patch.object(self.nodes.log, "debug") as log_debug:
+            self.assertIsNone(self._probe(session))
+
+        logged = " ".join(str(c) for c in log_debug.call_args_list)
+        self.assertIn("needs Lavalink v4", logged)
+
     def test_a_wrong_password_is_rejected(self):
         session = _FakeSession(200, {"version": {}}, password="something-else")
 
@@ -191,6 +237,17 @@ class RescanBackoffTests(unittest.TestCase):
         partial = music_cog._MAX_CONNECT_NODES - 1
         self.assertEqual(
             music_cog._next_rescan_delay(partial, 0), music_cog._NODE_PARTIAL_INTERVAL
+        )
+
+    def test_private_pool_target_stays_partial_until_private_slots_fill(self):
+        full_public = music_cog._MAX_CONNECT_NODES
+        self.assertEqual(
+            music_cog._next_rescan_delay(full_public, 0, target=full_public + 1),
+            music_cog._NODE_PARTIAL_INTERVAL,
+        )
+        self.assertEqual(
+            music_cog._next_rescan_delay(full_public + 1, 0, target=full_public + 1),
+            3600,
         )
 
     def test_empty_pool_starts_at_the_minimum(self):
@@ -289,7 +346,12 @@ class ConnectCandidateTests(unittest.IsolatedAsyncioTestCase):
 
         cog._wait_for_connected_nodes = fake_wait
 
+        closed = []
+        async def fake_close(node):
+            closed.append(node)
+
         with mock.patch.object(music_cog.wavelink.Pool, "connect", fake_connect), \
+                mock.patch.object(music_cog, "close_node", fake_close), \
                 mock.patch.object(music_cog, "_CONNECT_TIMEOUT", 0.05):
             results = await asyncio.gather(
                 cog._connect_candidate(slow),
@@ -297,6 +359,7 @@ class ConnectCandidateTests(unittest.IsolatedAsyncioTestCase):
             )
 
         self.assertEqual(results, [False, True])
+        self.assertEqual(closed, [slow])
 
     async def test_a_candidate_that_never_reports_ready_is_not_counted(self):
         cog  = object.__new__(music_cog.MusicSystem)
@@ -311,8 +374,14 @@ class ConnectCandidateTests(unittest.IsolatedAsyncioTestCase):
 
         cog._wait_for_connected_nodes = fake_wait
 
-        with mock.patch.object(music_cog.wavelink.Pool, "connect", fake_connect):
+        closed = []
+        async def fake_close(node):
+            closed.append(node)
+
+        with mock.patch.object(music_cog.wavelink.Pool, "connect", fake_connect), \
+                mock.patch.object(music_cog, "close_node", fake_close):
             self.assertFalse(await cog._connect_candidate(node))
+        self.assertEqual(closed, [node])
 
     def test_the_pool_is_never_filled_by_one_batch_call(self):
         self.assertIn("self._connect_candidate(node) for node in targets", COG_SOURCE)
@@ -338,6 +407,8 @@ class WavelinkApiTests(unittest.TestCase):
 
     def test_lost_nodes_top_the_pool_back_up(self):
         self.assertIn("self.startup_connect(retry_delay=5)", COG_SOURCE)
+        self.assertIn("async def on_wavelink_node_disconnected", COG_SOURCE)
+        self.assertIn("occupied_ids", COG_SOURCE)
 
     def test_inactive_and_external_disconnects_are_handled(self):
         self.assertIn("async def on_wavelink_inactive_player", COG_SOURCE)

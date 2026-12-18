@@ -1,5 +1,5 @@
 """
-Music System — Lavalink node catalogue.
+Music System — Lavalink and NodeLink node catalogue.
 
 The catalogue has exactly two sources: the hardcoded list in
 ``src/config/lavalink.py`` and the private nodes the bot owner saved from the
@@ -7,12 +7,17 @@ dashboard (stored in the music database, never in the repository). Nothing is
 fetched from a public node list, so the pool is predictable and no third-party
 markdown can inject — or withdraw — a node.
 
+Both Lavalink v4 and NodeLink nodes are supported. NodeLink speaks the
+Lavalink v4 protocol, but reports its own NodeLink version in ``/v4/info`` and
+marks its responses with ``isNodelink`` / ``iamnodelink`` headers.
+
 Candidates are probed for responsiveness and deduped by unique host (an SSL
 twin and a non-SSL twin of the same server count as one physical node).
 """
 
 import asyncio
 import contextlib
+import re
 import time as _time
 
 import aiohttp
@@ -22,15 +27,6 @@ from utils import logging as log
 from utils.music.constants import _MAX_PROBERS, _PROBE_TIMEOUT
 
 _FALLBACK_NODES: list[dict] = list(LAVALINK_NODES)
-
-
-# Nodes that use the Nodelink protocol are not compatible with Wavelink.
-_NODELINK_HOSTS: set[str] = {
-    "nodelink.triniumhost.com",
-    "nodelink-02.triniumhost.com",
-    "sg1-nodelink.nyxbot.app",
-    "sg2-nodelink.nyxbot.app",
-}
 
 
 def node_identifier(node: dict) -> str:
@@ -74,8 +70,23 @@ def node_catalog(private_nodes: list[dict] | None = None) -> list[dict]:
     so the cog can keep owner nodes ahead of public ones in the pool.
     """
     private = [{**dict(node), "private": True} for node in (private_nodes or [])]
-    merged = _dedupe_nodes(private + list(_FALLBACK_NODES))
-    return [node for node in merged if node["host"] not in _NODELINK_HOSTS]
+    return _dedupe_nodes(private + list(_FALLBACK_NODES))
+
+
+def _version_major(version) -> int | None:
+    """Read the major version from a Lavalink/NodeLink version object or string."""
+    if isinstance(version, dict):
+        major = version.get("major")
+        if isinstance(major, int):
+            return major
+        if isinstance(major, str) and major.strip().isdigit():
+            return int(major.strip())
+        version = version.get("semver") or version.get("version") or ""
+    if isinstance(version, str):
+        match = re.search(r"(\d+)", version)
+        if match:
+            return int(match.group(1))
+    return None
 
 
 async def _probe_node(
@@ -106,14 +117,47 @@ async def _probe_node(
                 if r.status != 200:
                     log.debug("Lavalink", f"Probe rejected {host}:{port} — HTTP {r.status}.")
                     return None
-                # A 200 from something that is not Lavalink (a proxy page, a
-                # Cloudflare interstitial) must not take a pool slot.
+                response_headers = {
+                    str(key).lower(): str(value).strip().lower()
+                    for key, value in dict(getattr(r, "headers", {}) or {}).items()
+                }
+                # A 200 from something that is not an audio node (a proxy page,
+                # a Cloudflare interstitial) must not take a pool slot.
                 info = await r.json(content_type=None)
                 if not isinstance(info, dict) or "version" not in info:
                     log.debug(
                         "Lavalink", f"Probe rejected {host}:{port} — /v4/info is not Lavalink."
                     )
                     return None
+                header_nodelink = (
+                    response_headers.get("iamnodelink") in {"true", "1", "yes"}
+                    or "nodelink-api-version" in response_headers
+                )
+                raw_nodelink = info.get("isNodelink")
+                is_nodelink = (
+                    raw_nodelink is True
+                    or str(raw_nodelink).strip().lower() in {"true", "1", "yes"}
+                    or header_nodelink
+                )
+                if is_nodelink:
+                    # NodeLink speaks the Lavalink v4 protocol but its own
+                    # version is in the 3.x range, so only the NodeLink API
+                    # version matters here. Reject an older v3-only NodeLink.
+                    api_version = response_headers.get("nodelink-api-version")
+                    if api_version is not None and api_version != "4":
+                        log.debug(
+                            "Lavalink",
+                            f"Probe rejected {host}:{port} — NodeLink API {api_version} is not v4.",
+                        )
+                        return None
+                else:
+                    major = _version_major(info.get("version"))
+                    if major != 4:
+                        log.debug(
+                            "Lavalink",
+                            f"Probe rejected {host}:{port} — needs Lavalink v4 (reports v{major}).",
+                        )
+                        return None
                 return (node, (_time.monotonic() - t0) * 1000)
         except Exception as exc:
             log.debug("Lavalink", f"Probe rejected {host}:{port} — {type(exc).__name__}: {exc}")

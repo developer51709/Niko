@@ -252,17 +252,25 @@ def _player_gone(exc: BaseException) -> bool:
     return getattr(exc, "status", None) in (404, 410)
 
 
-def _next_rescan_delay(connected: int, previous: float) -> float:
+def _next_rescan_delay(
+    connected: int,
+    previous: float,
+    target: int = int(_MAX_CONNECT_NODES),
+) -> float:
     """Seconds to wait before the next node rescan.
 
     * full pool — hourly top-up only;
     * partial pool — retry every ten minutes to fill the missing capacity;
     * empty pool — fast exponential backoff, so a boot where every public
       node is down does not leave music dead until the next hourly tick.
+
+    ``target`` includes the extra slots reserved for private nodes. Without
+    it, a pool with three public nodes connected looked full even when a
+    private node was disconnected, so the private node stayed out for an hour.
     """
     if connected <= 0:
         return min(max(previous * 2, _NODE_RETRY_MIN), _NODE_RETRY_MAX)
-    if connected < int(_MAX_CONNECT_NODES):
+    if connected < max(1, int(target)):
         return _NODE_PARTIAL_INTERVAL
     return _NODE_RESCAN_INTERVAL
 
@@ -384,12 +392,17 @@ def _clear_voice_blocked(node) -> None:
     _voice_backoff_until.pop(node.identifier, None)
 
 
+def _node_is_private(node) -> bool:
+    """True for owner-added nodes, which take priority over public nodes."""
+    return getattr(node, "_niko_private", False) is True
+
+
 def _voice_candidates(current, nodes: list | None = None) -> list:
     """Nodes to try for the voice handshake, most likely to succeed first.
 
-    The player's current node keeps priority while it is healthy so a session
-    is never bounced between nodes for nothing; nodes that recently failed the
-    handshake are tried last and only after every other node was refused.
+    Private nodes lead the handshake so the owner's faster nodes take new
+    sessions. Within the same group the player's current node stays first, and
+    nodes that recently failed the handshake are tried last.
     """
     blocked = _voice_blocked_identifiers()
     pool = _connected_nodes() if nodes is None else list(nodes)
@@ -399,6 +412,7 @@ def _voice_candidates(current, nodes: list | None = None) -> list:
     def rank(node):
         return (
             node.identifier in blocked,   # known-bad nodes go last
+            not _node_is_private(node),   # owner nodes before public nodes
             node is not current,          # keep a working session where it is
             len(node.players),
             node.identifier,
@@ -635,6 +649,10 @@ class MusicSystem(commands.Cog):
         # hosts; keeping the mapping here means it does not have to read the
         # music database on every status poll.
         self._private_nodes: dict[str, dict] = {}
+        # Connected nodes the pool should hold, including one extra slot for
+        # each private node. Updated every rescan so loss of a private node is
+        # noticed while public nodes are still connected.
+        self._pool_target = int(_MAX_CONNECT_NODES)
         self._rescan_task: asyncio.Task | None = None
 
         # { guild_id: { loop, autoplay, history, np_message, last_track } }
@@ -738,7 +756,7 @@ class MusicSystem(commands.Cog):
                 log.warning("Lavalink", f"Node rescan failed: {exc}")
             # Rescans are deliberately long-running and bounded: they top up
             # missing capacity without needlessly reconnecting healthy nodes.
-            delay = _next_rescan_delay(len(self._node_labels), delay)
+            delay = _next_rescan_delay(len(self._node_labels), delay, self._pool_target)
 
     def _state(self, guild_id: int) -> dict:
         if guild_id not in self._guild_states:
@@ -1154,10 +1172,11 @@ class MusicSystem(commands.Cog):
     # ─── NODE FAILOVER ──────────────────────────
 
     def _get_alt_node(self, exclude=None):
-        """Return a random connected node, optionally excluding one.
+        """Return the best connected node, optionally excluding one.
 
         Used by the retry helper to switch to a different Lavalink node when
-        the current one returns a transient 500 error.
+        the current one returns a transient 500 error. Private nodes come
+        first, then the least busy node.
         """
         candidates = [
             node for node in wavelink.Pool.nodes.values()
@@ -1166,7 +1185,12 @@ class MusicSystem(commands.Cog):
         ]
         if not candidates:
             return None
-        return random.choice(candidates)
+        candidates.sort(key=lambda node: (
+            not _node_is_private(node),
+            len(node.players),
+            node.identifier,
+        ))
+        return candidates[0]
 
     async def _failover_player(self, player, track=None):
         """Move a player onto a different Lavalink node, resuming playback.
@@ -1887,44 +1911,57 @@ class MusicSystem(commands.Cog):
             # Keep connected nodes first, then add responsive candidates from
             # the catalogue until the pool reaches its target size.
             await self._eject_stale_nodes()
+            pool_nodes = list(wavelink.Pool.nodes.values())
             connected = [
-                node for node in wavelink.Pool.nodes.values()
+                node for node in pool_nodes
                 if node.status is wavelink.NodeStatus.CONNECTED
             ]
-            existing_ids = {node.identifier for node in connected}
+            pending = [
+                node for node in pool_nodes
+                if node.status is wavelink.NodeStatus.CONNECTING
+            ]
+            # A handshake already in flight owns its identifier. Trying to add
+            # a second Node with the same identifier makes wavelink skip it
+            # and log "already have a node with identifier".
+            occupied_ids = {node.identifier for node in (*connected, *pending)}
             catalog = await self._node_catalog()
             # Every private node the owner added always gets a slot on top of
             # the public pool, so a newly saved node joins without waiting for a
             # public node to drop.
             target = int(_MAX_CONNECT_NODES) + sum(1 for n in catalog if n.get("private"))
-            capacity = max(0, target - len(connected))
+            self._pool_target = target
+            capacity = max(0, target - len(connected) - len(pending))
             if capacity <= 0:
                 # Probing ~30 public nodes to fill capacity that does not exist
                 # wasted a round of requests on every rescan; the pool is full.
                 self._node_labels = sorted(node.identifier for node in connected)
-                self.connected = True
+                self.connected = bool(connected)
                 log.debug(
                     "Lavalink",
-                    f"Node pool healthy ({len(connected)} connected); skipping discovery.",
+                    f"Node pool healthy ({len(connected)}/{target} connected); skipping discovery.",
                 )
                 return
 
             responsive = await _find_responsive_nodes(catalog) if catalog else []
             responsive = [
                 node for node in responsive
-                if f"{node['host']}:{node['port']}" not in existing_ids
+                if f"{node['host']}:{node['port']}" not in occupied_ids
             ]
             targets = []
             for node_info in responsive[:capacity]:
                 host = node_info["host"]
                 port = node_info["port"]
                 secure = node_info.get("secure", False)
-                targets.append(wavelink.Node(
+                node = wavelink.Node(
                     uri=f"{'https' if secure else 'http'}://{host}:{port}",
                     password=node_info["password"],
                     identifier=f"{host}:{port}",
                     retries=3,
-                ))
+                )
+                # Wavelink has no private flag on Node; keep our own marker so
+                # voice handshakes and failover can prefer private nodes.
+                node._niko_private = bool(node_info.get("private"))
+                targets.append(node)
 
             if targets:
                 # Never hand the whole batch to one Pool.connect: it connects
@@ -2026,6 +2063,15 @@ class MusicSystem(commands.Cog):
             "labels": list(self._node_labels),
         }
 
+    async def _discard_candidate(self, node) -> None:
+        """Close a failed candidate so it does not stay stuck in the pool."""
+        try:
+            await close_node(node)
+        except Exception as exc:
+            log.debug(
+                "Lavalink", f"Could not close failed candidate {node.identifier}: {exc!r}"
+            )
+
     async def _connect_candidate(self, node) -> bool:
         """Connect a single candidate, bounded and isolated from the others.
 
@@ -2034,6 +2080,10 @@ class MusicSystem(commands.Cog):
         then cancels them all and their sockets are left open (the
         "Unclosed client session" lines in the log). Each candidate now gets
         its own attempt, and a failure names the node and the reason.
+
+        ``Pool.connect`` also registers a node whose retries ran out even when
+        its status is still DISCONNECTED. Removing the failed candidate here
+        keeps the dashboard honest and stops it blocking the next retry.
         """
         try:
             await asyncio.wait_for(
@@ -2047,9 +2097,11 @@ class MusicSystem(commands.Cog):
                 f"Node top-up: {node.identifier} did not finish its handshake "
                 f"within {_CONNECT_TIMEOUT:.0f}s — left out of the pool.",
             )
+            await self._discard_candidate(node)
             return False
         except Exception as exc:
             log.warning("Lavalink", f"Node top-up: {node.identifier} failed: {exc!r}")
+            await self._discard_candidate(node)
             return False
         if not connected:
             log.warning(
@@ -2057,6 +2109,7 @@ class MusicSystem(commands.Cog):
                 f"Node top-up: {node.identifier} opened its websocket but never "
                 "reported ready — left out of the pool.",
             )
+            await self._discard_candidate(node)
             return False
         log.debug("Lavalink", f"Node top-up: {node.identifier} connected.")
         return True
@@ -2114,6 +2167,20 @@ class MusicSystem(commands.Cog):
             log.info("Lavalink", f"Node '{node_id}' ready — Lavalink back online.")
 
     @commands.Cog.listener()
+    async def on_wavelink_node_disconnected(self, payload):
+        """Reconnect a node whose websocket gave up after cleanup."""
+        if self._closing or self._connecting:
+            return
+        node = getattr(payload, "node", None)
+        if node is None or node.status is not wavelink.NodeStatus.DISCONNECTED:
+            return
+        log.warning(
+            "Lavalink",
+            f"Node '{node.identifier}' disconnected — reconnecting in 5s…",
+        )
+        self.bot.loop.create_task(self.startup_connect(retry_delay=5))
+
+    @commands.Cog.listener()
     async def on_wavelink_node_closed(self, node: wavelink.Node, disconnected: list):
         """Handle node loss: keep playing while other nodes remain; only
         re-run the full connect cycle when every node is gone."""
@@ -2138,7 +2205,7 @@ class MusicSystem(commands.Cog):
             # Top the pool back up instead of waiting for the hourly rescan;
             # every player still lives on the surviving nodes, so this only
             # replaces lost capacity.
-            if len(remaining) < int(_MAX_CONNECT_NODES) and not self._connecting:
+            if len(remaining) < self._pool_target and not self._connecting:
                 self.bot.loop.create_task(self.startup_connect(retry_delay=5))
             return
 

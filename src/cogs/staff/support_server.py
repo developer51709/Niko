@@ -61,7 +61,7 @@ LOG_CHANNEL_KEYS = frozenset({"logs", "member_logs", "message_logs", "channel_lo
 LOG_ROLE_KEYS = ("owner", "head_admin", "moderator", "head_support", "partnerships_promotions_lead")
 
 # The partnership channels have their own writers, handled separately below.
-PARTNERSHIP_CHANNEL_KEYS = frozenset({"partnership_info", "partnership_ad", "partners"})
+PARTNERSHIP_CHANNEL_KEYS = frozenset({"partnership_info", "partners"})
 
 # Channels that are read-only for members. Each one lists the only team roles
 # allowed to post in it — everyone else on the team keeps read access but is
@@ -74,8 +74,7 @@ READ_ONLY_POSTER_KEYS = {
     "rules": ("owner",),
     "roles": ("owner",),
     # Official Niko updates: the owner and whoever runs the server in their
-    # absence. Team leads post through their own channels (#partnership-ad,
-    # #events) instead of here.
+    # absence. Team leads post through their own channels (#events) instead.
     "announcements": ("owner", "head_admin"),
     "polls": ("owner", "head_admin"),
     "status": ("owner", "head_admin"),
@@ -158,7 +157,6 @@ CHANNEL_SPECS = {
     "suggestions": ("Community", "suggestions", "text", False),
     "events": ("Events", "events", "text", False),
     "partnership_info": ("Partnerships", "partnership-info", "text", False),
-    "partnership_ad": ("Partnerships", "partnership-ad", "text", False),
     "partners": ("Partnerships", "partners", "text", False),
     "event_chat": ("Events", "event-chat", "text", False),
     "giveaways": ("Events", "giveaways", "text", False),
@@ -213,6 +211,12 @@ LEGACY_CHANNEL_SPECS = {
     "support_tickets": ("Support", "create-a-ticket", "SUPPORT", "create-a-ticket"),
 }
 
+# Channels removed from the blueprint. A refresh deletes any copy still
+# present so retired rooms do not stay behind on an existing server.
+RETIRED_CHANNELS = (
+    ("Partnerships", "partnership-ad"),
+)
+
 CHANNEL_TOPICS = {
     "welcome": "Welcome new members and point them to the rules, roles, and support resources.",
     "rules": "Official Niko community rules and server information.",
@@ -227,7 +231,6 @@ CHANNEL_TOPICS = {
     "suggestions": "Share ideas and feature suggestions for Niko.",
     "events": "Official event announcements and schedules.",
     "partnership_info": "Information and requirements for official Niko server partnerships.",
-    "partnership_ad": "Official partnership information and links for the Niko community.",
     "partners": "Partner server advertisements and community recommendations.",
     "event_chat": "Talk about current and upcoming community events.",
     "giveaways": "Official Niko community giveaways, entries, and winner announcements.",
@@ -614,12 +617,28 @@ def _everyone_channel_overwrite(key: str, staff_only: bool) -> discord.Permissio
         send_messages=not (key in {
             "welcome", "rules", "roles", "announcements", "status", "polls",
             "events", "giveaways", "lottery", "tickets", "support_guide", "voice_panel",
-            "staff_announcements", "staff_rules", "partnership_info", "partnership_ad",
+            "staff_announcements", "staff_rules", "partnership_info",
         }),
         read_message_history=True,
         connect=not staff_only,
         speak=not staff_only,
     )
+
+
+async def _remove_retired_channels(guild: discord.Guild, protected_ids: set[int] = frozenset()) -> int:
+    """Delete channels that were removed from the blueprint."""
+    removed = 0
+    for category_name, name in RETIRED_CHANNELS:
+        category = discord.utils.get(guild.categories, name=category_name)
+        channel = discord.utils.get(category.channels, name=name) if category else None
+        if channel is None:
+            channel = discord.utils.get(guild.channels, name=name)
+        if channel is None or channel.id in protected_ids:
+            continue
+        await channel.delete(reason="Remove retired Niko support channel")
+        await _pace()
+        removed += 1
+    return removed
 
 
 async def _adopt_renamed_channel(
@@ -858,6 +877,7 @@ async def reconcile_structure(guild: discord.Guild, *, destructive: bool = False
             await legacy_category.delete(reason="Remove empty legacy support category after reorganization")
             await _pace()
 
+    await _remove_retired_channels(guild, protected_system_channel_ids)
     await _replace_community_system_channels(guild, channels)
     await apply_support_guild_branding(guild)
     return roles, channels
