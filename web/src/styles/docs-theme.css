@@ -42,8 +42,8 @@
   box-shadow: 0 0 0 4px rgba(213, 220, 229, .1), 0 16px 38px rgba(0, 0, 0, .26);
 }
 .site-content .docs-page .search-icon { width: 16px; height: 16px; margin-right: 11px; color: #d5d9df; }
-.site-content .docs-page .search-input { font-size: 13px; font-weight: 500; }
-.site-content .docs-page .search-input::placeholder { color: #7f8894; }
+.site-content .docs-page .search-input { font-size: 13px; font-weight: 500; text-overflow: ellipsis; }
+.site-content .docs-page .search-input::placeholder { color: #7f8894; text-overflow: ellipsis; white-space: nowrap; }
 .site-content .docs-page .search-clear {
   display: grid;
   place-items: center;
@@ -158,7 +158,7 @@
 .site-content .docs-page .section-header {
   align-items: center;
   gap: 14px;
-  padding: 0 0 13px;
+  padding: 16px 18px;
   margin-bottom: 14px;
   background: transparent;
   border: 0;
@@ -520,10 +520,10 @@
 
   .site-content .docs-page .all-categories-view,
   .site-content .docs-page .search-results-view { gap: 34px; }
-  .site-content .docs-page .section-header { align-items: flex-start; gap: 11px; padding-bottom: 12px; }
+  .site-content .docs-page .section-header { align-items: center; gap: 11px; padding: 14px 16px; }
   .site-content .docs-page .section-icon { width: 34px; height: 34px; border-radius: 10px; }
   .site-content .docs-page .section-title { font-size: 16px; }
-  .site-content .docs-page .section-count { padding: 2px 7px; font-size: 9px; }
+  .site-content .docs-page .section-count { flex: 0 0 auto; padding: 2px 7px; font-size: 9px; }
 
   /* One card per row: two-up cards on a phone squeeze the title and excerpt. */
   .site-content .docs-page .section-articles,

@@ -2212,8 +2212,9 @@ button.transcript-author-button:hover { text-decoration: underline; }
 }
 
 @media (max-width: 640px) {
-  .docs-developer-card { align-items: flex-start; }
-  .docs-developer-card-link { display: none; }
+  .docs-developer-card { flex-wrap: wrap; align-items: flex-start; row-gap: 10px; }
+  .docs-developer-card > span:nth-child(2) { flex: 1 1 calc(100% - 50px); }
+  .docs-developer-card-link { display: inline-flex; margin-left: 50px; }
   .developer-docs-page { padding-top: 30px; padding-bottom: 60px; }
   .developer-docs-title h1 { font-size: 40px; }
   .developer-docs-facts { grid-template-columns: minmax(0, 1fr); }
