@@ -40,7 +40,7 @@
   "terms.get.title": "What invited servers get.",
   "terms.benefits.1": "Priority support in tickets opened by your server or its owner",
   "terms.benefits.2": "25% off Niko Premium on every term — sales and partner discounts do not stack; the better one applies",
-  "terms.benefits.3": "An ad in the Niko support server that you write in your private partner portal, plus a custom link at partner.nikobot.cc/<your-slug>",
+  "terms.benefits.3": "An ad in the Niko support server that you write in your private partner portal, with your server invite and a custom link at partner.nikobot.cc/<your-slug>",
   "terms.look.kicker": "What partners agree to",
   "terms.look.title": "Share Niko, visibly.",
   "terms.expect.1": "Post your custom Niko ad somewhere visible in your server, using the link and message from your partner portal",

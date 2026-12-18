@@ -66,6 +66,127 @@ def _prepare_routes(monkeypatch, pool, *, role=None):
     return bot
 
 
+class FakeInvite:
+    def __init__(self, guild, channel, code):
+        self.guild = guild
+        self.channel = channel
+        self.code = code
+        self.url = f"https://discord.gg/{code}"
+        self.expires_at = None
+
+
+class FakePartnerChannel:
+    def __init__(self, guild, channel_id, name, position=0):
+        self.guild = guild
+        self.id = channel_id
+        self.name = name
+        self.position = position
+
+    def permissions_for(self, member):
+        return SimpleNamespace(create_instant_invite=True)
+
+    async def create_invite(self, **kwargs):
+        return await self.guild.create_invite(self)
+
+
+class FakePartnerGuild:
+    def __init__(self, guild_id=42, name="Partner Hub", owner_id=99):
+        self.id = guild_id
+        self.name = name
+        self.owner_id = owner_id
+        self.icon = None
+        self.me = SimpleNamespace(guild_permissions=SimpleNamespace(create_instant_invite=True))
+        self.invites = {}
+        self.invite_counter = 0
+        self.text_channels = []
+        self.channel = self.add_channel(900, "invites")
+
+    def add_channel(self, channel_id, name, position=0):
+        channel = FakePartnerChannel(self, channel_id, name, position)
+        self.text_channels.append(channel)
+        return channel
+
+    async def create_invite(self, channel):
+        self.invite_counter += 1
+        invite = FakeInvite(self, channel, f"cozy{self.invite_counter}")
+        self.invites[invite.url] = invite
+        return invite
+
+    def get_channel(self, channel_id):
+        channel_id = int(channel_id)
+        for channel in self.text_channels:
+            if channel.id == channel_id:
+                return channel
+        return None
+
+    def get_member(self, user_id):
+        return None
+
+
+class FakeSupportPartial:
+    def __init__(self, message):
+        self.message = message
+        self.deleted = False
+
+    async def delete(self):
+        self.deleted = True
+
+
+class FakeSupportMessage:
+    def __init__(self):
+        self.id = 555
+        self.view = None
+
+    async def edit(self, *, view):
+        self.view = view
+
+
+class FakeSupportChannel:
+    id = 444
+
+    def __init__(self):
+        self.sent = []
+        self.message = None
+        self.partial = None
+
+    async def send(self, *, view):
+        self.sent.append(view)
+        self.message = FakeSupportMessage()
+        self.message.view = view
+        return self.message
+
+    async def fetch_message(self, message_id):
+        assert message_id == 555
+        return self.message
+
+    def get_partial_message(self, message_id):
+        assert message_id == 555
+        self.partial = FakeSupportPartial(self.message)
+        return self.partial
+
+
+def _invite_bot(pool, guild, support_channel=None):
+    async def fetch_invite(url):
+        invite = guild.invites.get(str(url))
+        if invite is None:
+            raise ValueError("Unknown invite")
+        return invite
+
+    def get_channel(channel_id):
+        if support_channel is not None and int(channel_id) == support_channel.id:
+            return support_channel
+        return None
+
+    return SimpleNamespace(
+        cxn=pool,
+        guilds=[guild],
+        get_guild=lambda gid: guild if int(gid) == guild.id else None,
+        get_channel=get_channel,
+        fetch_invite=fetch_invite,
+        get_user=lambda uid: None,
+    )
+
+
 def _session_user(user_id="99"):
     from flask import session
 
@@ -86,15 +207,17 @@ def test_partner_slug_validation_and_url(monkeypatch):
         raise AssertionError(f"slug should be rejected: {bad!r}")
 
 
-def test_partner_ad_copy_must_include_the_custom_link(monkeypatch):
+def test_partner_ad_copy_does_not_require_or_show_custom_link(monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
     link = partners.partner_url("cozy-hub")
-    text = partners.validate_ad_message(f"Come use Niko with us: {link}", "cozy-hub")
-    assert link in text
+    assert partners.validate_ad_message("Come use Niko with us", "cozy-hub") == "Come use Niko with us"
+    cleaned = partners.validate_ad_message(f"Come use Niko with us: {link}", "cozy-hub")
+    assert cleaned == "Come use Niko with us"
+    assert link not in cleaned
     for bad, message in (
         ("", "Write an ad"),
-        ("No link here", "must include your partner link"),
-        ("x" * (partners.MAX_AD_MESSAGE_LENGTH + 1) + link, "characters or fewer"),
+        (link, "Write an ad"),
+        ("x" * (partners.MAX_AD_MESSAGE_LENGTH + 1), "characters or fewer"),
     ):
         try:
             partners.validate_ad_message(bad, "cozy-hub")
@@ -123,7 +246,7 @@ def test_create_partner_issues_default_benefits_and_permanent_link(monkeypatch):
         assert row["status"] == "active"
         assert row["premium_discount_percent"] == 25
         assert row["priority_support"] == 1
-        assert "https://partner.nikobot.cc/cozy-hub" in row["ad_message"]
+        assert "https://partner.nikobot.cc/cozy-hub" not in row["ad_message"]
         assert await partners.discount_for_guild(pool, 42) == 25
         assert (await partners.partner_for_ticket(pool, 42, 1))["slug"] == "cozy-hub"
         assert (await partners.partner_for_ticket(pool, 7, 99))["slug"] == "cozy-hub"
@@ -146,8 +269,8 @@ def test_create_partner_issues_default_benefits_and_permanent_link(monkeypatch):
                 continue
             raise AssertionError("duplicate partner should be rejected")
 
-        updated = await partners.update_partner_ad(pool, 42, f"Updated ad: {partners.partner_url('cozy-hub')}")
-        assert updated["ad_message"].startswith("Updated ad")
+        updated = await partners.update_partner_ad(pool, 42, "Updated ad")
+        assert updated["ad_message"] == "Updated ad"
         revoked = await partners.update_partner(pool, 42, status="revoked")
         assert revoked["status"] == "revoked"
         assert await partners.discount_for_guild(pool, 42) == 0
@@ -158,25 +281,30 @@ def test_create_partner_issues_default_benefits_and_permanent_link(monkeypatch):
     asyncio.run(run())
 
 
-def test_partner_ad_card_carries_the_owners_message_and_custom_link(monkeypatch):
+def test_partner_ad_card_carries_message_invite_and_one_partner_button(monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
     link = partners.partner_url("cozy-hub")
+    invite = "https://discord.gg/cozyhub"
     row = {
         "guild_id": 42,
         "slug": "cozy-hub",
         "guild_name": "Cozy Hub",
         "ad_message": f"Cozy Hub loves Niko! {link}",
+        "invite_url": invite,
     }
     view = partners.partner_ad_view(row)
     texts = [child.content for child in view.walk_children() if isinstance(child, discord.ui.TextDisplay)]
-    assert any("Cozy Hub loves Niko!" in text for text in texts)
-    assert any("Official Niko partner" in text for text in texts)
+    joined = "\n".join(texts)
+    assert "Cozy Hub loves Niko!" in joined
+    assert "Official Niko partner" in joined
+    assert invite in joined
+    assert link not in joined
     buttons = [child for child in view.walk_children() if isinstance(child, discord.ui.Button)]
     assert [button.label for button in buttons] == ["Add Niko", "Partner page"]
     assert buttons[1].url == link
 
 
-def test_publish_partner_ad_posts_edits_and_removes(monkeypatch):
+def test_publish_partner_ad_creates_invite_posts_edits_and_removes(monkeypatch):
     import cogs.staff.support_server as support_server
 
     pool = FakePool()
@@ -188,48 +316,9 @@ def test_publish_partner_ad_posts_edits_and_removes(monkeypatch):
         owner_id=99,
         slug="cozy-hub",
     ))
-
-    class FakePartial:
-        def __init__(self, message):
-            self.message = message
-            self.deleted = False
-
-        async def delete(self):
-            self.deleted = True
-
-    class FakeMessage:
-        def __init__(self):
-            self.id = 555
-            self.view = None
-
-        async def edit(self, *, view):
-            self.view = view
-
-    class FakeChannel:
-        id = 444
-
-        def __init__(self):
-            self.sent = []
-            self.message = None
-            self.partial = None
-
-        async def send(self, *, view):
-            self.sent.append(view)
-            self.message = FakeMessage()
-            self.message.view = view
-            return self.message
-
-        async def fetch_message(self, message_id):
-            assert message_id == 555
-            return self.message
-
-        def get_partial_message(self, message_id):
-            assert message_id == 555
-            self.partial = FakePartial(self.message)
-            return self.partial
-
-    channel = FakeChannel()
-    bot = SimpleNamespace(cxn=pool, get_channel=lambda cid: channel if cid == 444 else None)
+    guild = FakePartnerGuild()
+    channel = FakeSupportChannel()
+    bot = _invite_bot(pool, guild, channel)
     monkeypatch.setattr(
         support_server,
         "get_support_ids",
@@ -243,17 +332,101 @@ def test_publish_partner_ad_posts_edits_and_removes(monkeypatch):
         assert stored["support_channel_id"] == 444
         assert stored["support_message_id"] == 555
         assert stored["ad_message"] == row["ad_message"]
+        assert stored["invite_url"] == "https://discord.gg/cozy1"
+        assert stored["invite_code"] == "cozy1"
+        assert stored["invite_channel_id"] == 900
+        assert stored["ad_format_version"] == partners.PARTNER_AD_FORMAT_VERSION
+        text = "\n".join(
+            child.content
+            for child in channel.message.view.walk_children()
+            if isinstance(child, discord.ui.TextDisplay)
+        )
+        assert stored["invite_url"] in text
+        assert partners.partner_url("cozy-hub") not in text
 
         row["ad_message"] = f"New ad: {partners.partner_url('cozy-hub')}"
         edited = await partners.publish_partner_ad(bot, row)
         assert len(channel.sent) == 1
         assert channel.message.view is not None
         assert edited["support_message_id"] == 555
+        assert edited["ad_message"] == "New ad"
+        edited_text = "\n".join(
+            child.content
+            for child in channel.message.view.walk_children()
+            if isinstance(child, discord.ui.TextDisplay)
+        )
+        assert "New ad" in edited_text
+        assert "https://discord.gg/cozy1" in edited_text
+        assert partners.partner_url("cozy-hub") not in edited_text
 
         revoked = await partners.update_partner(pool, 42, status="revoked")
         await partners.publish_partner_ad(bot, revoked)
         assert channel.partial.deleted is True
         assert revoked["support_message_id"] is None
+
+    asyncio.run(run())
+
+
+def test_partner_invite_events_replace_deleted_invites_and_channels(monkeypatch):
+    import cogs.staff.support_server as support_server
+    from cogs.staff.partner_invites import PartnerInviteCog
+
+    pool = FakePool()
+    row = asyncio.run(partners.create_partner(
+        pool,
+        guild_id=42,
+        guild_name="Cozy Hub",
+        guild_icon_url=None,
+        owner_id=99,
+        slug="cozy-hub",
+    ))
+    guild = FakePartnerGuild()
+    support_channel = FakeSupportChannel()
+    bot = _invite_bot(pool, guild, support_channel)
+    monkeypatch.setattr(
+        support_server,
+        "get_support_ids",
+        AsyncMock(return_value={"roles": {}, "channels": {"partners": 444}}),
+    )
+
+    def ad_text():
+        return "\n".join(
+            child.content
+            for child in support_channel.message.view.walk_children()
+            if isinstance(child, discord.ui.TextDisplay)
+        )
+
+    async def run():
+        await partners.publish_partner_ad(bot, row)
+        stored = await partners.get_partner_by_guild(pool, 42)
+        first_url = stored["invite_url"]
+        first_code = stored["invite_code"]
+        assert first_url == "https://discord.gg/cozy1"
+        assert first_url in ad_text()
+
+        cog = PartnerInviteCog(bot)
+        guild.invites.pop(first_url)
+        await cog.on_invite_delete(SimpleNamespace(code=first_code, url=first_url, guild=guild))
+
+        stored = await partners.get_partner_by_guild(pool, 42)
+        assert stored["invite_url"] == "https://discord.gg/cozy2"
+        assert stored["invite_code"] == "cozy2"
+        assert stored["invite_url"] in ad_text()
+        assert first_url not in ad_text()
+
+        old_channel_id = stored["invite_channel_id"]
+        old_channel = guild.get_channel(old_channel_id)
+        current_url = stored["invite_url"]
+        replacement = guild.add_channel(901, "general", position=1)
+        guild.text_channels.remove(old_channel)
+        guild.invites.pop(current_url)
+        await cog.on_guild_channel_delete(SimpleNamespace(id=old_channel_id, guild=guild))
+
+        stored = await partners.get_partner_by_guild(pool, 42)
+        assert stored["invite_channel_id"] == replacement.id
+        assert stored["invite_url"] == "https://discord.gg/cozy3"
+        assert stored["invite_url"] in ad_text()
+        assert current_url not in ad_text()
 
     asyncio.run(run())
 
@@ -372,11 +545,11 @@ def test_partner_portal_api_is_invite_only_and_owner_scoped(monkeypatch):
     assert body["partner_origin"] == "https://partner.nikobot.cc"
     assert body["partners"][0]["partner_url"] == "https://partner.nikobot.cc/cozy-hub"
 
-    with partner_routes.app.test_request_context(json={"ad_message": "Missing link"}):
+    with partner_routes.app.test_request_context(json={"ad_message": "No link needed"}):
         _session_user("99")
         status, body = _response(partner_routes.api_partner_update_ad.__wrapped__.__wrapped__, 42)
-    assert status == 400
-    assert "partner link" in body["error"]
+    assert status == 200
+    assert body["partner"]["ad_message"] == "No link needed"
 
     with partner_routes.app.test_request_context(
         json={"ad_message": "Try Niko: https://partner.nikobot.cc/cozy-hub"}
@@ -384,7 +557,7 @@ def test_partner_portal_api_is_invite_only_and_owner_scoped(monkeypatch):
         _session_user("99")
         status, body = _response(partner_routes.api_partner_update_ad.__wrapped__.__wrapped__, 42)
     assert status == 200
-    assert body["partner"]["ad_message"] == "Try Niko: https://partner.nikobot.cc/cozy-hub"
+    assert body["partner"]["ad_message"] == "Try Niko"
 
     # Another member cannot edit the partner's ad or invite partners.
     with partner_routes.app.test_request_context(

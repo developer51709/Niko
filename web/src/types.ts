@@ -1907,6 +1907,7 @@ export type PartnerRecord = {
   owner_name?: string | null;
   owner_avatar_url?: string | null;
   ad_message?: string;
+  invite_url?: string | null;
   support_channel_id?: string | null;
   support_message_id?: string | null;
   published?: boolean;

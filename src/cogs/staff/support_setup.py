@@ -339,7 +339,7 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
             "## Partner benefits\n"
             "- **Priority support:** tickets opened in a partner server, or by its owner, are marked for priority support.\n"
             "- **Discounted Premium:** active partners get 25% off Niko Premium on every term. If a sale is also running, the better discount applies (they do not stack).\n"
-            "- **Support-server ad:** your ad is posted in our partners channel. You choose the message in the partner portal; it must include your custom partner link.\n"
+            "- **Support-server ad:** your ad is posted in our partners channel with your server invite. You choose the message in the partner portal; Niko adds and manages the invite for you.\n"
             "- **Custom landing page:** every approved partner gets a permanent link like `https://partner.nikobot.cc/your-slug` that advertises Niko and names your server as an official partner.\n\n"
             "## What partners agree to\n"
             "- Post the custom Niko ad somewhere visible in your server, using the link and message from your partner portal.\n"

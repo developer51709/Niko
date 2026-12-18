@@ -121,8 +121,7 @@ function PartnerAdCard({
     }
   };
 
-  const hasLink = message.includes(partner.partner_url);
-  const canSave = Boolean(message.trim()) && hasLink;
+  const canSave = Boolean(message.trim());
 
   return (
     <article className={`partner-portal-card${partner.active ? "" : " is-inactive"}`}>
@@ -172,11 +171,10 @@ function PartnerAdCard({
               maxLength={maxLength}
               value={message}
               onChange={(event) => setMessage(event.target.value)}
-              placeholder={`Write the ad your server wants to show. Include ${partner.partner_url}`}
-              aria-invalid={!hasLink}
+              placeholder="Write the ad your server wants to show."
             />
-            <span className={`partner-portal-count${hasLink ? "" : " is-missing"}`}>
-              {message.length} / {maxLength} · {hasLink ? "Includes your partner link" : `Must include ${partner.partner_url}`}
+            <span className="partner-portal-count">
+              {message.length} / {maxLength} · Niko manages your server invite
             </span>
           </label>
           <div className="partner-portal-actions">
@@ -437,7 +435,7 @@ export function PartnerPortalPage() {
         />
         <SettingCard
           title="Support-server ad"
-          hint="Your ad appears in the partners channel of the Niko support server. You write the message here; it must include your partner link."
+          hint="Your ad appears in the partners channel of the Niko support server. You write the message here; Niko adds and manages your server invite automatically."
           action={<span className="partner-portal-benefit-tag">{adTag}</span>}
         />
       </SettingCards>
