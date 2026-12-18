@@ -1,0 +1,11 @@
+{
+  "messages": {
+    "rules_title": "### Правила сервера",
+    "rules_hint": "-# Нажмите кнопку ниже, чтобы подтвердить, что вы ознакомились с правилами.",
+    "rules_default": "Правила ещё не заданы.",
+    "goodbye_default_title": "До свидания!",
+    "goodbye_default_body": "Участник покинул сервер.",
+    "welcome_default_title": "Добро пожаловать!",
+    "welcome_default_body": "Добро пожаловать на сервер!"
+  }
+}

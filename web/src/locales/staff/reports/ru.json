@@ -1,0 +1,15 @@
+{
+  "reports.unavailable": "Отчёты об ошибках недоступны.",
+  "reports.statusSaved": "Статус отчёта обновлён.",
+  "reports.statusFailed": "Не удалось сохранить статус отчёта.",
+  "reports.deleteTitle": "Удалить этот отчёт об ошибке?",
+  "reports.deleteBody": "Отчёт {code} и его трассировка будут удалены навсегда. Это действие нельзя отменить.",
+  "reports.delete": "Удалить отчёт",
+  "reports.cancel": "Оставить отчёт",
+  "reports.deleted": "Отчёт об ошибке удалён.",
+  "reports.deleteFailed": "Не удалось удалить отчёт.",
+  "reports.maintenanceUnavailable": "Цели обслуживания недоступны.",
+  "reports.incidentSaved": "Настройки инцидента сохранены.",
+  "reports.maintenanceEnabled": "Обслуживание включено, инцидент опубликован.",
+  "reports.incidentFailed": "Не удалось сохранить настройки инцидента."
+}

@@ -1,0 +1,14 @@
+{
+  "applications.unavailable": "Страница заявок в команду недоступна.",
+  "applications.changing": "Изменение статуса набора…",
+  "applications.statusFailed": "Не удалось изменить статус набора.",
+  "applications.revokeConfirm": "Отменить одобрение {name} и снять роль {role}?",
+  "applications.teamRole": "команды",
+  "applications.savingDecision": "Сохранение решения…",
+  "applications.alreadyRecorded": "Для {name} это решение уже записано. Ничего не отправлялось и не менялось.",
+  "applications.approvedNoDm": "{name} одобрен(а), роль команды выдана, но личное сообщение с решением не удалось доставить.",
+  "applications.approved": "{name} одобрен(а), роль команды выдана, личное сообщение с решением отправлено.",
+  "applications.declinedRoleRemoved": "{name} отклонён(а), ранее выданная роль команды снята.",
+  "applications.declined": "{name} отклонён(а).",
+  "applications.saveFailed": "Не удалось сохранить решение по заявке."
+}
