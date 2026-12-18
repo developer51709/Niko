@@ -63,12 +63,21 @@ def request(command: str, *, timeout: float = 5.0, **fields):
     return response
 
 
-def request_update(reason: str = "niko update", delay: float = 2.0) -> dict:
+def request_update(
+    reason: str = "niko update",
+    delay: float = 2.0,
+    timeout: float = 65.0,
+) -> dict:
     """Ask the supervisor to load the checkout a pull just wrote.
 
-    The supervisor restarts the bot child in place: the child hands its open
-    listening socket to the new image, so the port never closes.  """
-    response = request("update", reason=reason, delay=max(0.0, float(delay)))
+    The supervisor replaces the database child and waits for it to become
+    ready before restarting the bot child in place.  The longer default socket
+    timeout leaves room for that database restart on a slow host.
+    """
+
+    response = request(
+        "update", timeout=timeout, reason=reason, delay=max(0.0, float(delay))
+    )
     if not response.get("ok"):
         raise RuntimeError(str(response.get("error") or "the supervisor refused the update"))
     return response

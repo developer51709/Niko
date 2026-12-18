@@ -13,15 +13,19 @@ the site keeps answering while the bot restarts in place.
 3. The supervisor posts to `/api/updates/restart` on the bot child, with the
    per-run `NIKO_INTERNAL_TOKEN` in `X-Supervisor-Token`. A request from
    anywhere else gets `404`.
-4. The bot child replaces its own process image
+4. If the database runs under `--split-db`, the supervisor stops and replaces
+   that child first and waits until the new database child reports ready. The
+   bot handoff starts only after the database is ready again, so the new image
+   never attaches to the old database child or loads cogs during the gap.
+5. The bot child replaces its own process image
    (`src/utils/runtime/handoff.py`). It passes its open listening socket to the
    new image as `NIKO_RESTART_FD`, so **the port never closes**: connections
    queue until the new image adopts the socket, a second or so after its
    imports finish.
-5. Every other child the supervisor runs (the dashboard under `--split-web`,
-   the database under `--split-db`) has no handoff, so the supervisor stops and
-   starts it again after the same delay. It loads the pulled code that way.
-   The bot and the public listener keep serving while it comes back.
+6. Every other child the supervisor runs (the dashboard under `--split-web`)
+   has no handoff, so the supervisor stops and starts it again after the same
+   delay. It loads the pulled code that way. The dashboard and public listener
+   keep serving while it comes back.
 
 Commands go unanswered for the few seconds the new image takes to boot and
 connect to Discord; HTTP is not interrupted. `data/updates/handoff.json`

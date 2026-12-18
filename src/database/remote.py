@@ -76,9 +76,10 @@ class DatabaseRoute:
     """
 
     def __init__(self, env_port: int | None = None) -> None:
-        self._port = env_port
-        self._at = time.monotonic() if env_port else 0.0
-        self._env_used = env_port is not None
+        self._port = None
+        self._at = 0.0
+        self._env_port = env_port
+        self._env_used = env_port is None
 
     def invalidate(self) -> None:
         self._port = None
@@ -88,23 +89,37 @@ class DatabaseRoute:
         now = time.monotonic()
         if self._port is not None and now - self._at < 1.0:
             return self._port
-        env_port = (os.environ.get(PORT_ENV) or "").strip()
-        if env_port.isdigit() and not self._env_used:
+        # A supervised child must trust the supervisor's live route.  Its
+        # NIKO_DB_API_PORT is only the port from its original spawn, so after
+        # an in-place update it points at the database child that was just
+        # replaced.  Falling back to that port can attach the new image to a
+        # process that is already exiting.
+        try:
+            from utils.runtime import supervisor_control
+
+            if supervisor_control.socket_path():
+                try:
+                    response = supervisor_control.request("route", timeout=2.0)
+                except Exception:
+                    response = None
+                if isinstance(response, dict):
+                    port = response.get("db_api_port")
+                    if isinstance(port, int) and 1 <= port <= 65535:
+                        self._port = port
+                        self._at = now
+                        return port
+                    return None
+        except Exception:
+            pass
+        env_port = self._env_port
+        if env_port is None:
+            raw_port = (os.environ.get(PORT_ENV) or "").strip()
+            env_port = int(raw_port) if raw_port.isdigit() else None
+        if env_port is not None and not self._env_used:
             self._port = int(env_port)
             self._env_used = True
             self._at = now
             return self._port
-        try:
-            from utils.runtime import supervisor_control
-
-            response = supervisor_control.request("route", timeout=2.0)
-        except Exception:
-            return None
-        port = response.get("db_api_port") if isinstance(response, dict) else None
-        if isinstance(port, int) and 1 <= port <= 65535:
-            self._port = port
-            self._at = now
-            return port
         return None
 
 
@@ -489,7 +504,7 @@ class RemoteDocuments:
 
 async def connect_remote_pool(
     *,
-    attempts: int = 60,
+    attempts: int = 240,
     delay: float = 0.5,
 ) -> RemotePool:
     """Attach to the database child, waiting for it to finish its own start.

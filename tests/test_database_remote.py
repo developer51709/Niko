@@ -184,6 +184,29 @@ class _FakeMongoPool:
         return self.client["discord_bot"][name]
 
 
+def test_supervised_database_route_ignores_a_stale_startup_env_port(monkeypatch):
+    """After an update the inherited port can belong to the replaced child."""
+    from utils.runtime import supervisor_control
+
+    calls = []
+    answer = {"db_api_port": None}
+    monkeypatch.setattr(supervisor_control, "socket_path", lambda: "/tmp/supervisor.sock")
+    monkeypatch.setattr(
+        supervisor_control,
+        "request",
+        lambda command, timeout=2.0: calls.append(command) or answer,
+    )
+
+    route = DatabaseRoute(4567)
+
+    # The supervisor says the database child is being replaced.  The stale
+    # startup port must not be used while that replacement is starting.
+    assert route.port() is None
+    answer["db_api_port"] = 5678
+    assert route.port() == 5678
+    assert calls == ["route", "route"]
+
+
 def test_the_child_heartbeats_while_the_pool_is_still_connecting(monkeypatch):
     """A cold MongoDB connect must not look like a hung child to the supervisor."""
     beats: list[float] = []

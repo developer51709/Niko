@@ -600,6 +600,42 @@ class Supervisor:
             raise web.HTTPNotFound()
         return web.json_response(self._status_snapshot())
 
+    async def _restart_child_and_wait(
+        self, name: str, reason: str, timeout: float
+    ) -> bool:
+        """Replace one child and wait until its replacement is ready.
+
+        The update path uses this for the database child so the new bot image
+        never starts against a database child that is about to exit or is
+        still listening on its old port.
+        """
+        slot = self._slots.get(name)
+        if slot is None:
+            return True
+        old = self._children.get(name)
+        slot.restart_requested = True
+        if old is None:
+            self._restart_signal.set()
+        else:
+            old.restart_requested = True
+            old.stop_reason = reason
+            await self._terminate_child(old, reason)
+
+        deadline = time.monotonic() + max(0.0, timeout)
+        while not self._shutdown_event.is_set():
+            current = self._children.get(name)
+            if (
+                current is not None
+                and current is not old
+                and current.ready
+                and not current.restart_requested
+            ):
+                return True
+            if time.monotonic() >= deadline:
+                return False
+            await asyncio.sleep(0.05)
+        return False
+
     async def _control_update(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Reload the checkout that ``niko update`` just pulled.
 
@@ -608,6 +644,12 @@ class Supervisor:
         re-execs itself and hands its listening socket to the new image, so the
         port never closes and HTTP is never refused; commands go unanswered
         only for the seconds the new image takes to boot.
+
+        The split database child is replaced first and must report ready before
+        the bot handoff starts.  When both children restarted at the same delay,
+        the new bot could attach to the old database child just before it stopped
+        and then fail to import cogs that need the database while its replacement
+        was still starting.
         """
         if self._stopping:
             return {"ok": False, "error": "supervisor is shutting down"}
@@ -632,6 +674,32 @@ class Supervisor:
             return {"ok": False, "error": "supervisor is starting"}
 
         LOG.warning("update requested over the control socket (delay=%.1fs)", delay)
+        others = [
+            slot for slot in self._slots.values() if slot.spec.name != child.name
+        ]
+        restart_after = list(others)
+        if any(slot.spec.name == "db" for slot in others):
+            LOG.info("update: restarting the database child before the bot handoff")
+            timeout = min(max(float(self.options.startup_timeout), 1.0), 60.0)
+            try:
+                ready = await self._restart_child_and_wait(
+                    "db", "niko update", timeout
+                )
+            except Exception as exc:
+                ready = False
+                self.last_error = f"database restart failed: {type(exc).__name__}: {exc}"
+            if not ready:
+                error = (
+                    self.last_error
+                    or "the database child did not become ready; the bot was not restarted"
+                )
+                self.last_error = error
+                self._record("update_refused", child="db", reason=error)
+                self._write_status()
+                return {"ok": False, "error": error}
+            restart_after = [slot for slot in others if slot.spec.name != "db"]
+            LOG.info("update: database child ready; requesting the bot handoff")
+
         try:
             async with session.post(
                 f"http://127.0.0.1:{child.api_port}/api/updates/restart",
@@ -656,15 +724,12 @@ class Supervisor:
                 "ok": False,
                 "error": str(error or f"the bot child refused the restart (HTTP {status})"),
             }
-        # The bot reloads itself in place, so its socket stays open.  Every
-        # other child (the dashboard in split mode, the database child) has no
-        # handoff, so the supervisor stops and replaces it after the same
-        # delay: the proxy and the bot keep serving while it comes back.
-        others = [
-            slot for slot in self._slots.values() if slot.spec.name != child.name
-        ]
-        if others:
-            self._request_restart(delay, "niko update", others)
+        # The bot reloads itself in place, so its socket stays open.  The
+        # dashboard in split mode has no handoff, so the supervisor stops and
+        # replaces it after the same delay.  Any split database child was
+        # already replaced and confirmed ready above.
+        if restart_after:
+            self._request_restart(delay, "niko update", restart_after)
         names = [slot.spec.name for slot in others]
         self._record(
             "update_accepted", child=child.name, delay=delay, restarted=names

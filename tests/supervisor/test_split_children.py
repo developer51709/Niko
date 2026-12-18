@@ -113,6 +113,43 @@ def test_database_child_runs_beside_the_bot_and_reports_its_port(supervisor):
     assert handle.control("route")["db_api_port"] == replaced["children"]["db"]["api_port"]
 
 
+def test_an_update_replaces_and_readies_the_database_before_returning(supervisor):
+    """The bot handoff must never race a database child that is still starting."""
+    handle = supervisor(
+        "normal",
+        env={"FAKE_CHILD_BOOT_DELAY": "0.2"},
+        args=["--split-web", "--split-db"],
+    )
+    status = handle.wait_status(
+        lambda payload: set(payload.get("children") or {}) == {"db", "web", "bot"}
+        and all(item.get("ready") for item in payload["children"].values()),
+        timeout=20,
+    )
+    before = {name: item["pid"] for name, item in status["children"].items()}
+
+    result = handle.control("update", delay=0.0)
+
+    assert result["ok"] is True
+    assert result["in_place"] == ["bot"]
+    assert result["restarted"] == ["db", "web"]
+    # The database has already been replaced and is ready when the control
+    # response arrives, before the delayed dashboard restart and bot handoff.
+    after_update = handle.status()
+    db = after_update["children"]["db"]
+    assert db["pid"] != before["db"]
+    assert db["ready"] is True
+    assert handle.control("route")["db_api_port"] == db["api_port"]
+
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        web = handle.status()["children"]["web"]
+        if web.get("pid") not in (None, before["web"]) and web.get("ready"):
+            break
+        time.sleep(0.05)
+    assert web["pid"] != before["web"]
+    assert handle.status()["children"]["bot"]["pid"] == before["bot"]
+
+
 def test_supervisor_lines_are_written_to_the_shared_console(supervisor):
     handle = supervisor(args=SPLIT_ARGS)
     handle.wait_status(_both_ready, timeout=20)

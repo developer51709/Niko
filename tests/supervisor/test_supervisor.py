@@ -433,6 +433,111 @@ def test_an_update_reloads_the_bot_and_restarts_every_other_child(supervisor):
     assert after["web"] != before["web"]
 
 
+def test_an_update_replaces_the_database_child_before_the_bot_handoff(tmp_path):
+    """The new bot must not attach to the database child being replaced.
+
+    Restarting both children at the same delay let the new bot connect to the
+    old database child just before it stopped.  Cogs that needed the database
+    while the replacement was starting then failed their import with
+    ``DatabaseUnavailable``.  The database child has to be ready first.
+    """
+
+    async def scenario():
+        options = Options(
+            control_socket=tmp_path / "supervisor.sock",
+            status_file=tmp_path / "supervisor.json",
+            lock_file=tmp_path / "supervisor.lock",
+            split_web=True,
+            split_db=True,
+        )
+        supervisor = Supervisor(options)
+        supervisor._children = {
+            "db": _child("db", 2222, ready=True),
+            "web": _child("web", 3333, ready=True),
+            "bot": _child("bot", 1111, ready=True),
+        }
+        order = []
+
+        async def restart_db(name, reason, timeout):
+            order.append(name)
+            return True
+
+        class Response:
+            status = 200
+
+            async def json(self, content_type=None):
+                return {"ok": True, "accepted": True, "pid": 7}
+
+            async def __aenter__(self):
+                return self
+
+            async def __aexit__(self, *exc):
+                return False
+
+        class Session:
+            def post(self, url, **kwargs):
+                order.append("bot-handoff")
+                return Response()
+
+        supervisor._session = Session()
+        supervisor._restart_child_and_wait = restart_db  # type: ignore[method-assign]
+        scheduled = []
+        supervisor._request_restart = (  # type: ignore[method-assign]
+            lambda delay, reason, targets=None: scheduled.append(
+                [slot.spec.name for slot in targets or []]
+            )
+        )
+
+        result = await supervisor._control_update({"delay": 1.5})
+        return result, order, scheduled
+
+    result, order, scheduled = asyncio.run(scenario())
+
+    assert result["ok"] is True
+    assert result["in_place"] == ["bot"]
+    assert result["restarted"] == ["db", "web"]
+    assert order == ["db", "bot-handoff"]
+    # The database was already replaced, so only the dashboard restarts after
+    # the delay.
+    assert scheduled == [["web"]]
+
+
+def test_an_update_does_not_hand_off_when_the_database_replacement_fails(tmp_path):
+    async def scenario():
+        options = Options(
+            control_socket=tmp_path / "supervisor.sock",
+            status_file=tmp_path / "supervisor.json",
+            lock_file=tmp_path / "supervisor.lock",
+            split_web=True,
+            split_db=True,
+        )
+        supervisor = Supervisor(options)
+        supervisor._children = {
+            "db": _child("db", 2222, ready=True),
+            "bot": _child("bot", 1111, ready=True),
+        }
+        asked = []
+
+        async def restart_db(name, reason, timeout):
+            asked.append("db")
+            return False
+
+        class Session:
+            def post(self, url, **kwargs):
+                asked.append("bot-handoff")
+                raise AssertionError("the bot must not be asked to restart")
+
+        supervisor._session = Session()
+        supervisor._restart_child_and_wait = restart_db  # type: ignore[method-assign]
+        return await supervisor._control_update({"delay": 0.0}), asked
+
+    result, asked = asyncio.run(scenario())
+
+    assert result["ok"] is False
+    assert "database child" in result["error"]
+    assert asked == ["db"]
+
+
 def test_second_supervisor_fails_closed(supervisor):
     handle = supervisor("normal")
     handle.wait_ready()
