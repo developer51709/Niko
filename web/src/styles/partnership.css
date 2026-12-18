@@ -36,7 +36,7 @@
 
 .partner-card {
   position: relative;
-  padding: 22px 22px 16px;
+  padding: 22px;
   background: rgba(9, 10, 12, .78);
   border: 1px solid rgba(226, 234, 246, .2);
   border-radius: 16px;
@@ -65,9 +65,27 @@
 .partner-card-section li { color: var(--muted); font-size: 11.5px; line-height: 1.6; }
 .partner-card-section b { color: var(--ink); font-weight: 700; }
 .partner-card-rule { height: 1px; margin: 14px 0; background: rgba(226, 234, 246, .12); }
-.partner-card-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
-.partner-card-buttons span { padding: 6px 10px; color: var(--accent-dark); background: rgba(255, 255, 255, .07); border: 1px solid rgba(226, 234, 246, .16); border-radius: 9px; font-size: 10px; font-weight: 700; }
-.partner-card-caption { display: block; margin-top: 11px; color: var(--dim); font: 10px "Space Mono", monospace; text-align: right; }
+.partner-card-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(226, 234, 246, .12);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  letter-spacing: .01em;
+}
+.partner-card-caption::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  background: var(--sage);
+  border-radius: 50%;
+  opacity: .9;
+}
 
 /* ── Sections ─────────────────────────────────────────────────────────────── */
 

@@ -77,9 +77,6 @@ export function PartnerLandingPage({ slug }: { slug: string }) {
                     Join the support server <Icon name="arrow" />
                   </a>
                 </div>
-                <p className="partner-note">
-                  Partner link: <strong>{partner.partner_url}</strong>
-                </p>
               </div>
 
               <div className="partner-card partner-card-official" aria-label="Official partner">
@@ -106,11 +103,6 @@ export function PartnerLandingPage({ slug }: { slug: string }) {
                       <li><b>Engagement</b> — leveling, economy, games and music</li>
                       <li><b>Support</b> — tickets, help forum and a full dashboard</li>
                     </ul>
-                  </div>
-                  <div className="partner-card-buttons">
-                    <span>Add Niko</span>
-                    <span>Official partner</span>
-                    <span>Support</span>
                   </div>
                 </div>
                 <span className="partner-card-caption">Recognized as an official Niko partner</span>

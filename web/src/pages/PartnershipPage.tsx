@@ -64,9 +64,6 @@ export function PartnershipPage() {
                   <li>{t("card.partners.shoutout")}</li>
                 </ul>
               </div>
-              <div className="partner-card-buttons">
-                <span>{t("card.buttons.add")}</span><span>{t("card.buttons.partner")}</span><span>{t("card.buttons.server")}</span>
-              </div>
             </div>
             <span className="partner-card-caption">{t("card.caption")}</span>
           </div>
