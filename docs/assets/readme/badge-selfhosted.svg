@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="162" height="40" viewBox="0 0 162 40" role="img" aria-label="DEPLOYMENT: Self-hosted">
+  <title>DEPLOYMENT: Self-hosted</title>
+  <rect x="0" y="0" width="162" height="40" rx="12" fill="#1E1F25"/>
+  <rect x="7" y="7" width="26" height="26" rx="8" fill="#292A2F"/>
+  <rect x="4" y="4" width="16" height="4.2" rx="2.1" transform="translate(20 20) scale(0.5833333333333334) translate(-12 -12)" fill="#B5C4FF"/>
+    <rect x="4" y="9.9" width="16" height="4.2" rx="2.1" transform="translate(20 20) scale(0.5833333333333334) translate(-12 -12)" fill="#B5C4FF" opacity="0.72"/>
+    <rect x="4" y="15.8" width="16" height="4.2" rx="2.1" transform="translate(20 20) scale(0.5833333333333334) translate(-12 -12)" fill="#B5C4FF" opacity="0.44"/>
+  <text x="42" y="16" fill="#8F909A" font-family="Space Mono, ui-monospace, monospace" font-size="7.4" font-weight="700" letter-spacing="1">DEPLOYMENT</text>
+  <text x="42" y="30" fill="#E3E1E9" font-family="Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600">Self-hosted</text>
+</svg>

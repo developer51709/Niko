@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="162" height="40" viewBox="0 0 162 40" role="img" aria-label="BUILD: Vite 6">
+  <title>BUILD: Vite 6</title>
+  <rect x="0" y="0" width="162" height="40" rx="12" fill="#1E1F25"/>
+  <rect x="7" y="7" width="26" height="26" rx="8" fill="#292A2F"/>
+  <path d="M13.056 23.238a.57.57 0 0 1-1.02-.355v-5.202c0-.63-.512-1.143-1.144-1.143H5.148a.57.57 0 0 1-.464-.903l3.777-5.29c.54-.753 0-1.804-.93-1.804H.57a.574.574 0 0 1-.543-.746.6.6 0 0 1 .08-.157L5.008.78a.57.57 0 0 1 .467-.24h14.589a.57.57 0 0 1 .466.903l-3.778 5.29c-.54.755 0 1.806.93 1.806h5.745c.238 0 .424.138.513.322a.56.56 0 0 1-.063.603z" transform="translate(13 13) scale(0.5833333333333334)" fill="#B5C4FF"/>
+  <text x="42" y="16" fill="#8F909A" font-family="Space Mono, ui-monospace, monospace" font-size="7.4" font-weight="700" letter-spacing="1">BUILD</text>
+  <text x="42" y="30" fill="#E3E1E9" font-family="Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600">Vite 6</text>
+</svg>

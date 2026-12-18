@@ -87,7 +87,7 @@ class BotCardSvgTests(unittest.TestCase):
     def test_theme_and_accent_override_the_defaults(self):
         svg = self.render(profile(), theme="light", accent="#ff0066")
         self.assertIn("#FF0066", svg)
-        self.assertIn("#FBF8F3", svg)  # light gradient
+        self.assertIn("#F4F3FA", svg)  # light flat card
         self.assertIn(f"#{bot_card.DEFAULT_ACCENT}", self.render(profile()))
 
     def test_text_is_xml_escaped(self):
@@ -186,7 +186,7 @@ class BotCardRouteTests(unittest.TestCase):
     def test_preview_overrides_match_the_card_customisation(self):
         body = self.get("/bot/card.svg?theme=light&accent=FF0066", profile()).get_data(as_text=True)
         self.assertIn("#FF0066", body)
-        self.assertIn("#FBF8F3", body)
+        self.assertIn("#F4F3FA", body)
 
     def test_the_readme_uses_the_custom_banner_and_the_live_card(self):
         readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")

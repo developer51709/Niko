@@ -5,10 +5,10 @@ The card is fetched by GitHub (through its image proxy) and rendered inside an
 therefore inlined: the avatar travels as a base64 data URI and the markup uses
 plain SVG presentation attributes instead of an external stylesheet.
 
-It deliberately borrows the staff card's palette and geometry, so the bot card
-sits beside a member's profile card instead of looking like a different product.
-The numbers come from the running bot, so a README refresh shows the current
-guild, member, command, latency, and uptime figures rather than a snapshot.
+It follows the public website's flat theme: one solid card surface, the site's
+blue accent, rounded tiles and Google Sans Flex. The numbers come from the
+running bot, so a README refresh shows the current guild, member, command,
+latency, and uptime figures rather than a snapshot.
 """
 
 from __future__ import annotations
@@ -16,15 +16,39 @@ from __future__ import annotations
 from html import escape
 
 from .staff_card import (
-    DEFAULT_ACCENT,
-    PALETTES,
     _clip,
-    _document,
-    _text,
+    _text as _base_text,
     accent_hex,
     normalize_theme,
     status_icon_data_url,
 )
+
+# The website's default flat palette: one solid card, no gradient or outline.
+DEFAULT_ACCENT = "B5C4FF"
+SANS = "Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif"
+FLAT_PALETTES = {
+    "dark": {
+        "top": "#1A1B21",
+        "ink": "#E3E1E9",
+        "muted": "#C6C6D0",
+        "dim": "#8F909A",
+        "chip": "#1E1F25",
+        "ring": "#1A1B21",
+    },
+    "light": {
+        "top": "#F4F3FA",
+        "ink": "#1A1B21",
+        "muted": "#45464F",
+        "dim": "#767680",
+        "chip": "#EEEDF4",
+        "ring": "#F4F3FA",
+    },
+}
+
+
+def _text(x, y, content, *, family=SANS, **kwargs) -> str:
+    """Bot card text uses the site typeface without changing staff cards."""
+    return _base_text(x, y, content, family=family, **kwargs)
 
 CARD_WIDTH = 620
 CARD_HEIGHT = 254
@@ -93,8 +117,7 @@ def _avatar_block(avatar_data_url: str | None, accent: str, palette: dict) -> st
     cx, cy, radius = AVATAR_CENTER, AVATAR_CENTER, AVATAR_RADIUS
     if not avatar_data_url:
         return (
-            f'<circle cx="{cx}" cy="{cy}" r="{radius}" fill="{palette["chip"]}" '
-            f'stroke="{accent}" stroke-width="2" stroke-opacity="0.45"/>'
+            f'<circle cx="{cx}" cy="{cy}" r="{radius}" fill="{palette["chip"]}"/>'
             + _text(cx, cy + 12, "n", fill=accent, size=30, weight=800, anchor="middle")
         )
     return (
@@ -105,8 +128,6 @@ def _avatar_block(avatar_data_url: str | None, accent: str, palette: dict) -> st
         f'<image href="{escape(avatar_data_url)}" x="{cx - radius}" y="{cy - radius}" '
         f'width="{radius * 2}" height="{radius * 2}" '
         'preserveAspectRatio="xMidYMid slice" clip-path="url(#niko-card-avatar)"/>'
-        f'<circle cx="{cx}" cy="{cy}" r="{radius}" fill="none" stroke="{accent}" '
-        'stroke-width="2" opacity="0.55"/>'
     )
 
 
@@ -130,11 +151,19 @@ def _status_badge(online: bool, palette: dict) -> str:
 def _stat_tile(x: float, label: str, value: str, palette: dict) -> str:
     return (
         f'<rect x="{x:.1f}" y="{STAT_TILE_TOP}" width="{STAT_TILE_WIDTH:.1f}" '
-        f'height="{STAT_TILE_HEIGHT}" rx="14" fill="{palette["chip"]}" '
-        f'stroke="{palette["line"]}" stroke-width="1"/>'
+        f'height="{STAT_TILE_HEIGHT}" rx="10" fill="{palette["chip"]}"/>'
         + _text(x + 14, STAT_TILE_TOP + 24, label.upper(), fill=palette["dim"], size=8.5,
                 weight=700, family=MONO, spacing="1.1")
         + _text(x + 14, STAT_TILE_TOP + 50, value, fill=palette["ink"], size=17, weight=800)
+    )
+
+
+def _document(body: str, width: int, height: int, label: str) -> str:
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
+        f'viewBox="0 0 {width} {height}" role="img" '
+        f'aria-label="{escape(label)}">'
+        f"<title>{escape(label)}</title>{body}</svg>"
     )
 
 
@@ -146,7 +175,7 @@ def render_bot_card(
     avatar_data_url: str | None = None,
 ) -> str:
     """Render Niko's profile card from a live ``_bot_card_profile`` snapshot."""
-    palette = PALETTES[normalize_theme(theme)]
+    palette = FLAT_PALETTES[normalize_theme(theme)]
     accent_hex_value = accent_hex(accent, DEFAULT_ACCENT)
     accent_colour = f"#{accent_hex_value}"
 
@@ -168,14 +197,12 @@ def render_bot_card(
     )
 
     parts = [
-        f'<rect width="{CARD_WIDTH}" height="{CARD_HEIGHT}" rx="22" fill="url(#staff-card-bg)"/>',
-        f'<rect x="1" y="1" width="{CARD_WIDTH - 2}" height="{CARD_HEIGHT - 2}" rx="21" '
-        f'fill="none" stroke="{accent_colour}" stroke-width="1.5" opacity="0.42"/>',
+        f'<rect width="{CARD_WIDTH}" height="{CARD_HEIGHT}" rx="24" fill="{palette["top"]}"/>',
         _avatar_block(avatar_data_url, accent_colour, palette),
         _status_badge(online, palette),
         # Profile chip
         f'<rect x="148" y="36" width="{chip_width}" height="24" rx="12" '
-        f'fill="{accent_colour}" opacity="0.16"/>',
+        f'fill="{accent_colour}" fill-opacity="0.16"/>',
         _text(160, 53, CHIP_LABEL, fill=accent_colour, size=10, weight=700,
               family=MONO, spacing="1.1"),
         _text(148, 92, name, fill=palette["ink"], size=25, weight=800),
@@ -184,7 +211,7 @@ def render_bot_card(
         tiles,
     ]
 
-    return _document("".join(parts), CARD_WIDTH, CARD_HEIGHT, palette,
+    return _document("".join(parts), CARD_WIDTH, CARD_HEIGHT,
                      f"{name} \u2014 live bot profile")
 
 

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="240" viewBox="0 0 600 240" role="img" aria-label="Music without the extra bot.">
+  <title>Music without the extra bot.</title>
+  <rect x="0" y="0" width="600" height="240" rx="24" fill="#1A1B21"/>
+  <text x="552" y="102" fill="#292A2F" font-family="Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" font-size="66" font-weight="800" text-anchor="end" letter-spacing="-2">03</text>
+  <rect x="40" y="34" width="44" height="44" rx="10" fill="#1E1F25"/>
+  <path d="M9.2 5.2 19 3.4v11.9" transform="translate(62 56) scale(1.05) translate(-12 -12)" fill="none" stroke="#B5C4FF" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M9.2 8.6 19 6.8" transform="translate(62 56) scale(1.05) translate(-12 -12)" fill="none" stroke="#B5C4FF" stroke-width="2"/>
+    <circle cx="6.6" cy="17.1" r="2.9" transform="translate(62 56) scale(1.05) translate(-12 -12)" fill="#B5C4FF"/><circle cx="16.4" cy="15.3" r="2.9" transform="translate(62 56) scale(1.05) translate(-12 -12)" fill="#B5C4FF"/>
+  <text x="40" y="108" fill="#B5C4FF" font-family="Space Mono, ui-monospace, monospace" font-size="9.2" font-weight="700" letter-spacing="1.7">MUSIC</text>
+  <text x="40" y="140" fill="#E3E1E9" font-family="Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="-0.7">Music without the extra bot.</text>
+  <text x="40" y="168" fill="#C6C6D0" font-family="Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400">Lavalink playback with queue, loop and seek.</text>
+  <text x="40" y="188" fill="#C6C6D0" font-family="Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400">Last.fm autoplay and live now-playing cards.</text>
+  <rect x="40" y="202" width="65" height="22" rx="11" fill="#1E1F25"/><text x="50" y="216.5" fill="#C6C6D0" font-family="Space Mono, ui-monospace, monospace" font-size="8.2" font-weight="700" letter-spacing="0.7">LAVALINK</text><rect x="112" y="202" width="48" height="22" rx="11" fill="#1E1F25"/><text x="122" y="216.5" fill="#C6C6D0" font-family="Space Mono, ui-monospace, monospace" font-size="8.2" font-weight="700" letter-spacing="0.7">QUEUE</text><rect x="167" y="202" width="60" height="22" rx="11" fill="#1E1F25"/><text x="177" y="216.5" fill="#C6C6D0" font-family="Space Mono, ui-monospace, monospace" font-size="8.2" font-weight="700" letter-spacing="0.7">LAST.FM</text><rect x="234" y="202" width="60" height="22" rx="11" fill="#1E1F25"/><text x="244" y="216.5" fill="#C6C6D0" font-family="Space Mono, ui-monospace, monospace" font-size="8.2" font-weight="700" letter-spacing="0.7">SPOTIFY</text>
+</svg>

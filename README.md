@@ -2,23 +2,26 @@
 
 <img src="docs/assets/niko_banner.svg" alt="Niko — the warm, capable Discord companion for communities that care" width="100%" />
 
-# Niko
-
 **The warm, capable Discord companion for communities that care.**
 
 Moderation, music, progression, tickets, social feeds, and AI — in one polished Discord experience with a full web dashboard.
 
-[Add Niko](https://discord.com/oauth2/authorize?client_id=1520558530472448170) ·
-[Dashboard](https://nikobot.cc/dashboard) ·
-[Support server](https://nikobot.cc/discord) ·
-[Documentation](https://nikobot.cc/docs) ·
-[Changelog](https://nikobot.cc/changelog)
+<p>
+  <a href="https://discord.com/oauth2/authorize?client_id=1520558530472448170"><img src="docs/assets/readme/btn-add.svg" alt="Add to Discord" height="42" /></a>
+  <a href="https://nikobot.cc/dashboard"><img src="docs/assets/readme/btn-dashboard.svg" alt="Dashboard" height="42" /></a>
+  <a href="https://nikobot.cc/discord"><img src="docs/assets/readme/btn-support.svg" alt="Support server" height="42" /></a>
+  <a href="https://nikobot.cc/docs"><img src="docs/assets/readme/btn-docs.svg" alt="Documentation" height="42" /></a>
+  <a href="https://nikobot.cc/changelog"><img src="docs/assets/readme/btn-changelog.svg" alt="Changelog" height="42" /></a>
+</p>
 
-![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white)
-![discord.py 2.7+](https://img.shields.io/badge/discord.py-2.7%2B-5865F2?style=flat-square&logo=discord&logoColor=white)
-![Flask](https://img.shields.io/badge/Flask-API-000000?style=flat-square&logo=flask&logoColor=white)
-![React 18](https://img.shields.io/badge/React-18-149ECA?style=flat-square&logo=react&logoColor=white)
-![Vite 6](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white)
+<p>
+  <img src="docs/assets/readme/badge-python.svg" alt="Runtime: Python 3.10+" height="40" />
+  <img src="docs/assets/readme/badge-discordpy.svg" alt="Gateway: discord.py 2.7+" height="40" />
+  <img src="docs/assets/readme/badge-flask.svg" alt="Web API: Flask" height="40" />
+  <img src="docs/assets/readme/badge-react.svg" alt="Dashboard: React 18" height="40" />
+  <img src="docs/assets/readme/badge-vite.svg" alt="Build: Vite 6" height="40" />
+  <img src="docs/assets/readme/badge-selfhosted.svg" alt="Deployment: Self-hosted" height="40" />
+</p>
 
 <img src="https://nikobot.cc/bot/card.svg" alt="Niko's live Discord profile: servers, members, commands, latency, and uptime" width="620" />
 
@@ -34,52 +37,33 @@ Niko is a self-hosted Discord bot built for communities that want thoughtful mod
 
 The result is a companion that feels native to Discord — fast slash commands, polished Components v2 panels, live profile popouts, and transcripts that look like Discord's own — without giving up the control of self-hosting.
 
+<img src="docs/assets/readme/card-architecture.svg" alt="Self-hosted architecture: one supervisor with database, web, and bot children" width="100%" />
+
 > **Quick start:** set `DISCORD_BOT_TOKEN`, run `python src/supervisor.py`, and open the dashboard on port `5000`. Starting `src/bot.py` directly is only a local-debug fallback and prints a warning.
 
 ---
 
-## Highlights
+## What's inside
 
-### Moderation and safety
-- Kick, ban, mute, tempmute, warn, purge, slowmode, and channel lockdown
-- AutoMod for spam, invite links, blocked words, mass mentions, join raids, and external-app abuse
-- Premium AI image filtering through fal.ai's NSFW model
-- Moderation logs, case history, and per-server exemption lists
+<p align="center">
+  <img src="docs/assets/readme/card-moderation.svg" alt="Moderation and safety" width="48%" />
+  <img src="docs/assets/readme/card-community.svg" alt="Community and engagement" width="48%" />
+</p>
 
-### Community and engagement
-- Persistent ticket system with Discord-styled HTML transcripts
-- Giveaways with account-age, server-age, role, and booster requirements
-- Polls, suggestions, starboard, custom tags, birthdays, and reminders
-- Custom boost and unboost announcements plus personal booster roles members can style and share
-- Social feed notifications for YouTube, Twitch, X, TikTok, Bluesky, and Reddit
+<p align="center">
+  <img src="docs/assets/readme/card-music.svg" alt="Music" width="48%" />
+  <img src="docs/assets/readme/card-ai.svg" alt="AI companion" width="48%" />
+</p>
 
-### Music
-- Lavalink/wavelink playback with queue, loop, shuffle, volume, and seek controls
-- YouTube, Spotify, and direct URL support
-- Live now-playing cards and Last.fm-powered autoplay
+### Capabilities in detail
 
-### Premium
-- Monthly server subscriptions with a white-label OxaPay crypto checkout
-- AI image moderation (`fal-ai/imageutils/nsfw`) as the premium perk
-- Buy premium gift links on the gift subdomain, or create giveaway links as the owner
-- Renewal reminders before a subscription ends and an owner billing tab
-
-### Progression and economy
-- Per-message XP, leveling curves, role rewards, and leaderboards
-- Jobs, banking, daily streaks, shops, collectibles, crime, and robbery
-- Weekly lottery and unlockable achievements with server-side image cards
-
-### AI companion
-- OpenAI-compatible chat with per-server, per-user memory
-- Configurable identity and tone per server
-- Image generation, translation, definitions, and AI-assisted error reports
-
-### Dashboard and operations
-- Discord OAuth dashboard for server settings, activity, and moderation insights
-- Live command directory, documentation, changelog, and public profile cards
-- Staff workspace for team applications, server notes, and owner-only billing
-- Optional Discord REST proxy workers with live latency, errors, and request telemetry
-- Interaction endpoint support and Discord-aware proxy recovery
+- **Moderation and safety** — Kick, ban, mute, tempmute, warn, purge, slowmode, and channel lockdown; AutoMod for spam, invite links, blocked words, mass mentions, join raids, and external-app abuse; premium AI image filtering through fal.ai's NSFW model; moderation logs, case history, and per-server exemption lists.
+- **Community and engagement** — Persistent ticket system with Discord-styled HTML transcripts; giveaways with account-age, server-age, role, and booster requirements; polls, suggestions, starboard, custom tags, birthdays, and reminders; custom boost and unboost announcements plus personal booster roles members can style and share; social feed notifications for YouTube, Twitch, X, TikTok, Bluesky, and Reddit.
+- **Music** — Lavalink/wavelink playback with queue, loop, shuffle, volume, and seek controls; YouTube, Spotify, and direct URL support; live now-playing cards and Last.fm-powered autoplay.
+- **Premium** — Monthly server subscriptions with a white-label OxaPay crypto checkout; AI image moderation (`fal-ai/imageutils/nsfw`) as the premium perk; premium gift links on the gift subdomain, plus owner giveaway links; renewal reminders before a subscription ends and an owner billing tab.
+- **Progression and economy** — Per-message XP, leveling curves, role rewards, and leaderboards; jobs, banking, daily streaks, shops, collectibles, crime, and robbery; weekly lottery and unlockable achievements with server-side image cards.
+- **AI companion** — OpenAI-compatible chat with per-server, per-user memory; configurable identity and tone per server; image generation, translation, definitions, and AI-assisted error reports.
+- **Dashboard and operations** — Discord OAuth dashboard for server settings, activity, and moderation insights; live command directory, documentation, changelog, and public profile cards; staff workspace for team applications, server notes, and owner-only billing; optional Discord REST proxy workers with live latency, errors, and request telemetry; interaction endpoint support and Discord-aware proxy recovery.
 
 ---
 
@@ -103,11 +87,12 @@ The result is a companion that feels native to Discord — fast slash commands, 
 ```text
 src/
 ├── supervisor.py           # Main entry point: public port, health, restarts, rollback
+├── db_child.py             # Database child: owns the pool and serves a loopback API
 ├── web_child.py            # Dashboard child: Flask without the gateway (default)
 ├── bot.py                  # Bot child: gateway lifecycle, cogs, Flask API
 ├── api_server.py           # Starts the Flask API beside the bot
 ├── cogs/                   # Feature modules (moderation, economy, music, ...)
-│                           #   each cog keeps its strings in locales/{en,de,es}.json
+│                           #   each cog keeps its strings in locales/{en,de,es,fr,ru,ja,zh,hi}.json
 ├── webapp/                 # Flask routes, auth, cards, and shared web helpers
 ├── utils/                  # AI, music, tickets, image rendering, and integrations
 ├── events/                 # Gateway and startup event handlers
@@ -118,7 +103,6 @@ src/
 web/                        # React + Vite dashboard source
 docs/                       # Setup, API, dashboard, maintenance, and legal docs
 tests/                      # pytest suite covering bot, API, and rendering behavior
-nsfw-api/                   # Optional Cloudflare Worker for image classification
 proxy-worker/               # Optional Cloudflare Worker for Discord API egress
 scripts/                    # Badge and emoji asset generation helpers
 ```
@@ -260,7 +244,7 @@ Guidelines:
 
 ## Credits
 
-Niko is built and maintained by [@sorenthedev](https://github.com/developer51709), with contributions from the Niko staff and community.
+Niko is built and maintained by [@itz.nyxen](https://github.com/developer51709), with contributions from the Niko staff and community.
 
 <div align="center">
 

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="240" viewBox="0 0 600 240" role="img" aria-label="Moderation that keeps up.">
+  <title>Moderation that keeps up.</title>
+  <rect x="0" y="0" width="600" height="240" rx="24" fill="#1A1B21"/>
+  <text x="552" y="102" fill="#292A2F" font-family="Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" font-size="66" font-weight="800" text-anchor="end" letter-spacing="-2">01</text>
+  <rect x="40" y="34" width="44" height="44" rx="10" fill="#1E1F25"/>
+  <path d="M12 2.4 4.6 5.6v5.6c0 4.7 3.1 8.2 7.4 9.7 4.3-1.5 7.4-5 7.4-9.7V5.6Z" transform="translate(62 56) scale(1.05) translate(-12 -12)" fill="#B5C4FF"/>
+    <path d="m8.5 11.8 2.3 2.3 4.8-5" transform="translate(62 56) scale(1.05) translate(-12 -12)" fill="none" stroke="#292A2F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="40" y="108" fill="#B5C4FF" font-family="Space Mono, ui-monospace, monospace" font-size="9.2" font-weight="700" letter-spacing="1.7">SAFETY</text>
+  <text x="40" y="140" fill="#E3E1E9" font-family="Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" font-size="25" font-weight="700" letter-spacing="-0.7">Moderation that keeps up.</text>
+  <text x="40" y="168" fill="#C6C6D0" font-family="Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400">AutoMod, raid protection, cases and logs.</text>
+  <text x="40" y="188" fill="#C6C6D0" font-family="Google Sans Flex, Plus Jakarta Sans, Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400">Premium AI image filtering through fal.ai.</text>
+  <rect x="40" y="202" width="60" height="22" rx="11" fill="#1E1F25"/><text x="50" y="216.5" fill="#C6C6D0" font-family="Space Mono, ui-monospace, monospace" font-size="8.2" font-weight="700" letter-spacing="0.7">AUTOMOD</text><rect x="107" y="202" width="76" height="22" rx="11" fill="#1E1F25"/><text x="117" y="216.5" fill="#C6C6D0" font-family="Space Mono, ui-monospace, monospace" font-size="8.2" font-weight="700" letter-spacing="0.7">RAID GUARD</text><rect x="190" y="202" width="71" height="22" rx="11" fill="#1E1F25"/><text x="200" y="216.5" fill="#C6C6D0" font-family="Space Mono, ui-monospace, monospace" font-size="8.2" font-weight="700" letter-spacing="0.7">CASE LOGS</text><rect x="268" y="202" width="71" height="22" rx="11" fill="#1E1F25"/><text x="278" y="216.5" fill="#C6C6D0" font-family="Space Mono, ui-monospace, monospace" font-size="8.2" font-weight="700" letter-spacing="0.7">AI FILTER</text>
+</svg>
