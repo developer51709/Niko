@@ -15,9 +15,9 @@ function useFaqItems() {
   return useMemo<{ question: string; answer: ReactNode; docsLink?: boolean }[]>(() => [
     { question: t("faq.invite.question"), answer: t("faq.invite.answer") },
     { question: t("faq.setup.question"), answer: t("faq.setup.answer"), docsLink: true },
-    { question: t("faq.broken.question"), answer: <>{t("faq.broken.before")} <SupportLink />.</> },
-    { question: t("faq.bug.question"), answer: <>{t("faq.bug.before")} <SupportLink /> {t("faq.bug.after")}</> },
-    { question: t("faq.data.question"), answer: <>{t("faq.data.before")} <SupportLink /> {t("faq.data.after")}</> },
+    { question: t("faq.broken.question"), answer: <>{t("faq.broken.before")} <SupportLink>{t("faq.supportLink")}</SupportLink>.</> },
+    { question: t("faq.bug.question"), answer: <>{t("faq.bug.before")} <SupportLink>{t("faq.supportLink")}</SupportLink> {t("faq.bug.after")}</> },
+    { question: t("faq.data.question"), answer: <>{t("faq.data.before")} <SupportLink>{t("faq.supportLink")}</SupportLink> {t("faq.data.after")}</> },
   ], [t]);
 }
 

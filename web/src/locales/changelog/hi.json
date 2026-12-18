@@ -1,0 +1,16 @@
+{
+  "title": "बदलाव — Niko",
+  "detail.notFoundTitle": "एंट्री नहीं मिली",
+  "detail.notFoundBody": "हमें \"{slug}\" के लिए कोई चेंजलॉग एंट्री नहीं मिली।",
+  "detail.viewAll": "सभी चेंजलॉग एंट्रियाँ देखें",
+  "detail.highlights": "मुख्य बातें",
+  "detail.allChanges": "सभी बदलाव",
+  "detail.commits": "कमिट्स",
+  "intro.eyebrow": "नया क्या है",
+  "intro.title": "बदलाव",
+  "intro.titleEm": "और अपडेट।",
+  "intro.description": "Niko में जोड़े गए हर सुधार, फ़िक्स और नई सुविधा का रिकॉर्ड, साफ़ समझ के लिए रिलीज़ के हिसाब से समूहित।",
+  "filters.all": "सभी",
+  "entry.readMore": "पूरे रिलीज़ नोट्स पढ़ें",
+  "empty": "इस फ़िल्टर से कोई चेंजलॉग एंट्री मेल नहीं खाती।"
+}

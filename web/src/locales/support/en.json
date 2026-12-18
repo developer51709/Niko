@@ -10,6 +10,7 @@
   "faq.title": "Frequently asked questions",
   "faq.count": "{count} helpful guides",
   "faq.openDocs": "Open the docs",
+  "faq.supportLink": "support server",
   "faq.invite.question": "How do I invite Niko to my server?",
   "faq.invite.answer": "Use the Add to Discord button in the site header to start the invite flow. You’ll need permission to add apps to the server.",
   "faq.setup.question": "Where can I find setup instructions and command help?",

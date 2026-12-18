@@ -1,0 +1,16 @@
+{
+  "title": "Обновления — Niko",
+  "detail.notFoundTitle": "Запись не найдена",
+  "detail.notFoundBody": "Не удалось найти запись обновлений для «{slug}».",
+  "detail.viewAll": "Посмотреть все записи обновлений",
+  "detail.highlights": "Главное",
+  "detail.allChanges": "Все изменения",
+  "detail.commits": "Коммиты",
+  "intro.eyebrow": "Что нового",
+  "intro.title": "Обновления",
+  "intro.titleEm": "и изменения.",
+  "intro.description": "История всех улучшений, исправлений и новых функций Niko, сгруппированная по релизам.",
+  "filters.all": "Все",
+  "entry.readMore": "Читать полные примечания к релизу",
+  "empty": "Нет записей обновлений для этого фильтра."
+}

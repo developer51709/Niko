@@ -1,0 +1,19 @@
+{
+  "title": "页面未找到 — Niko",
+  "page.eyebrow": "404 · 页面未找到",
+  "page.title": "此页面不存在",
+  "page.body": "地址可能输入有误，或者链接指向了已移动的页面。",
+  "page.hint": "{path} 没有提供任何内容。网站的所有页面都在上方导航中。",
+  "api.eyebrow": "API · Niko 开发者 API",
+  "api.title": "此地址提供 API，而不是网站",
+  "api.body": "此处的请求会响应 /v1 下的 Niko 开发者 API。网站页面位于 nikobot.cc。",
+  "api.keyRequired": "需要 API 密钥",
+  "subdomain.eyebrow": "404 · 未知子域名",
+  "subdomain.title": "此子域名不属于 Niko",
+  "subdomain.body": "网站只响应它实际使用的地址，而这不是其中之一。",
+  "subdomain.hint": "你请求的是 {host}。网站位于 {site}。",
+  "action.home": "返回网站",
+  "action.api": "API 参考",
+  "action.site": "前往网站",
+  "action.support": "获取支持"
+}

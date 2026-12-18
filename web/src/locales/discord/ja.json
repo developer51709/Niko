@@ -1,0 +1,10 @@
+{
+  "title": "サポートサーバー — Niko",
+  "checking": "Niko のサポートリンクを確認しています…",
+  "redirecting": "Niko のサポートサーバーへ移動しています…",
+  "continue": "リダイレクトされない場合は続行",
+  "missing.eyebrow": "Niko サポート",
+  "missing.title": "サポートリンクが見つかりませんでした。",
+  "missing.body": "公式サポートサーバーのリンクは現在設定されていません。あとでもう一度確認してください。",
+  "missing.action": "サポートを見る"
+}

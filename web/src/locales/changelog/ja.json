@@ -1,0 +1,16 @@
+{
+  "title": "更新履歴 — Niko",
+  "detail.notFoundTitle": "項目が見つかりません",
+  "detail.notFoundBody": "「{slug}」の更新履歴は見つかりませんでした。",
+  "detail.viewAll": "すべての更新履歴を見る",
+  "detail.highlights": "ハイライト",
+  "detail.allChanges": "すべての変更",
+  "detail.commits": "コミット",
+  "intro.eyebrow": "新着情報",
+  "intro.title": "更新履歴",
+  "intro.titleEm": "とアップデート。",
+  "intro.description": "Niko に加わったすべての改善、修正、新機能を、リリースごとにまとめた記録です。",
+  "filters.all": "すべて",
+  "entry.readMore": "リリースノートを読む",
+  "empty": "このフィルターに一致する更新履歴はありません。"
+}

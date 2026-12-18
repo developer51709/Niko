@@ -1,0 +1,16 @@
+{
+  "title": "日志条目中被标记的媒体 — Niko",
+  "hero.eyebrow": "消息日志",
+  "hero.title": "为什么此日志中缺少一张图片",
+  "hero.lead": "Niko 的服务器日志会为管理员保留已删除的消息。当 Discord 的自动内容扫描标记了一张图片时，日志会显示占位符而不是图片，并链接到这里。",
+  "type.explicit.name": "露骨内容",
+  "type.explicit.what": "Discord 将该图片标记为性露骨内容——与其敏感媒体警告背后的检查相同。",
+  "type.gore.name": "血腥内容",
+  "type.gore.what": "Discord 将该图片标记为血腥暴力：可见的伤害、血液或类似的猎奇内容。",
+  "type.self-harm.name": "自残",
+  "type.self-harm.what": "Discord 将该图片标记为自残内容。",
+  "note.notStored": "占位符不是模糊处理后的副本。Niko 从未下载该图片，因此日志条目中不会保存任何图片内容。",
+  "note.kept": "消息文本、作者、频道、时间戳和附件名称仍会被记录。",
+  "support.before": "对某个条目有疑问？",
+  "support.link": "在支持服务器中提问"
+}

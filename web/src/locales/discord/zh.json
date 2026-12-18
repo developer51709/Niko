@@ -1,0 +1,10 @@
+{
+  "title": "支持服务器 — Niko",
+  "checking": "正在检查 Niko 支持链接…",
+  "redirecting": "正在带你前往 Niko 支持服务器…",
+  "continue": "如果没有自动跳转，请继续",
+  "missing.eyebrow": "Niko 支持",
+  "missing.title": "我们找不到支持链接。",
+  "missing.body": "官方支持服务器链接目前未配置。请稍后再试。",
+  "missing.action": "访问支持页面"
+}

@@ -1,0 +1,16 @@
+{
+  "title": "更新日志 — Niko",
+  "detail.notFoundTitle": "未找到条目",
+  "detail.notFoundBody": "我们找不到 \"{slug}\" 的更新日志条目。",
+  "detail.viewAll": "查看所有更新日志条目",
+  "detail.highlights": "亮点",
+  "detail.allChanges": "全部更改",
+  "detail.commits": "提交",
+  "intro.eyebrow": "最新内容",
+  "intro.title": "更新日志",
+  "intro.titleEm": "与更新。",
+  "intro.description": "记录添加到 Niko 的每项改进、修复和新功能，按版本分组以便查看。",
+  "filters.all": "全部",
+  "entry.readMore": "阅读完整更新说明",
+  "empty": "没有符合此筛选条件的更新日志条目。"
+}

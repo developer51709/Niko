@@ -1,0 +1,19 @@
+{
+  "title": "ページが見つかりません — Niko",
+  "page.eyebrow": "404 · ページが見つかりません",
+  "page.title": "このページは存在しません",
+  "page.body": "アドレスが間違っているか、リンク先のページが移動した可能性があります。",
+  "page.hint": "{path} には何も表示されません。サイトのすべてのページは上のナビゲーションにあります。",
+  "api.eyebrow": "API · Niko 開発者 API",
+  "api.title": "このアドレスはウェブサイトではなく API を提供しています",
+  "api.body": "ここへのリクエストは /v1 の Niko 開発者 API に応答します。サイトのページは nikobot.cc にあります。",
+  "api.keyRequired": "API キーが必要です",
+  "subdomain.eyebrow": "404 · 不明なサブドメイン",
+  "subdomain.title": "このサブドメインは Niko のものではありません",
+  "subdomain.body": "サイトは実際に使用しているアドレスでのみ応答します。このアドレスはその対象外です。",
+  "subdomain.hint": "リクエストされたのは {host} です。サイトは {site} にあります。",
+  "action.home": "サイトに戻る",
+  "action.api": "API リファレンス",
+  "action.site": "サイトへ移動",
+  "action.support": "サポートを受ける"
+}
