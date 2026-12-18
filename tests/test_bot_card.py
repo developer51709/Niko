@@ -188,10 +188,11 @@ class BotCardRouteTests(unittest.TestCase):
         self.assertIn("#FF0066", body)
         self.assertIn("#F4F3FA", body)
 
-    def test_the_readme_uses_the_custom_banner_and_the_live_card(self):
+    def test_the_readme_uses_the_header_and_the_live_card(self):
         readme = (Path(__file__).resolve().parents[1] / "README.md").read_text(encoding="utf-8")
-        self.assertIn('src="docs/assets/niko_banner.svg"', readme)
-        self.assertIn('src="https://nikobot.cc/bot/card.svg"', readme)
+        self.assertIn('<h1 align="center">Niko</h1>', readme)
+        self.assertNotIn("docs/assets/niko_banner.svg", readme)
+        self.assertRegex(readme, r'<picture>\s*<img src="https://nikobot\.cc/bot/card\.svg"')
         self.assertNotIn("niko_banner_2.png", readme)
 
     def test_the_banner_is_a_self_contained_svg(self):

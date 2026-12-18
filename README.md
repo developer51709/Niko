@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/niko_banner.svg" alt="Niko — the warm, capable Discord companion for communities that care" width="100%" />
+<h1 align="center">Niko</h1>
 
 **The warm, capable Discord companion for communities that care.**
 
@@ -15,15 +15,17 @@ Moderation, music, progression, tickets, social feeds, and AI — in one polishe
 </p>
 
 <p>
-  <img src="docs/assets/readme/badge-python.svg" alt="Runtime: Python 3.10+" height="40" />
-  <img src="docs/assets/readme/badge-discordpy.svg" alt="Gateway: discord.py 2.7+" height="40" />
-  <img src="docs/assets/readme/badge-flask.svg" alt="Web API: Flask" height="40" />
-  <img src="docs/assets/readme/badge-react.svg" alt="Dashboard: React 18" height="40" />
-  <img src="docs/assets/readme/badge-vite.svg" alt="Build: Vite 6" height="40" />
-  <img src="docs/assets/readme/badge-selfhosted.svg" alt="Deployment: Self-hosted" height="40" />
+  <picture><img src="docs/assets/readme/badge-python.svg" alt="Runtime: Python 3.10+" height="40" /></picture>
+  <picture><img src="docs/assets/readme/badge-discordpy.svg" alt="Gateway: discord.py 2.7+" height="40" /></picture>
+  <picture><img src="docs/assets/readme/badge-flask.svg" alt="Web API: Flask" height="40" /></picture>
+  <picture><img src="docs/assets/readme/badge-react.svg" alt="Dashboard: React 18" height="40" /></picture>
+  <picture><img src="docs/assets/readme/badge-vite.svg" alt="Build: Vite 6" height="40" /></picture>
+  <picture><img src="docs/assets/readme/badge-selfhosted.svg" alt="Deployment: Self-hosted" height="40" /></picture>
 </p>
 
-<img src="https://nikobot.cc/bot/card.svg" alt="Niko's live Discord profile: servers, members, commands, latency, and uptime" width="620" />
+<picture>
+  <img src="https://nikobot.cc/bot/card.svg" alt="Niko's live Discord profile: servers, members, commands, latency, and uptime" width="620" />
+</picture>
 
 <sub>Live profile — every figure is read from the running bot when the card loads, not from a stored snapshot.</sub>
 
@@ -37,7 +39,9 @@ Niko is a self-hosted Discord bot built for communities that want thoughtful mod
 
 The result is a companion that feels native to Discord — fast slash commands, polished Components v2 panels, live profile popouts, and transcripts that look like Discord's own — without giving up the control of self-hosting.
 
-<img src="docs/assets/readme/card-architecture.svg" alt="Self-hosted architecture: one supervisor with database, web, and bot children" width="100%" />
+<picture>
+  <img src="docs/assets/readme/card-architecture.svg" alt="Self-hosted architecture: one supervisor with database, web, and bot children" width="100%" />
+</picture>
 
 > **Quick start:** set `DISCORD_BOT_TOKEN`, run `python src/supervisor.py`, and open the dashboard on port `5000`. Starting `src/bot.py` directly is only a local-debug fallback and prints a warning.
 
@@ -46,13 +50,13 @@ The result is a companion that feels native to Discord — fast slash commands, 
 ## What's inside
 
 <p align="center">
-  <img src="docs/assets/readme/card-moderation.svg" alt="Moderation and safety" width="48%" />
-  <img src="docs/assets/readme/card-community.svg" alt="Community and engagement" width="48%" />
+  <picture><img src="docs/assets/readme/card-moderation.svg" alt="Moderation and safety" width="48%" /></picture>
+  <picture><img src="docs/assets/readme/card-community.svg" alt="Community and engagement" width="48%" /></picture>
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/card-music.svg" alt="Music" width="48%" />
-  <img src="docs/assets/readme/card-ai.svg" alt="AI companion" width="48%" />
+  <picture><img src="docs/assets/readme/card-music.svg" alt="Music" width="48%" /></picture>
+  <picture><img src="docs/assets/readme/card-ai.svg" alt="AI companion" width="48%" /></picture>
 </p>
 
 ### Capabilities in detail
