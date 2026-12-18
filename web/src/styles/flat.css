@@ -1,46 +1,46 @@
 /* Flat interface: the portfolio reference's material.
-   Every surface is one opaque tonal fill; there are no gradients, no glass,
+   Every surface is one opaque tonal fill; there are no gradients, no translucency,
    no blur, no shadows and no outlines on UI components. Only content
    dividers (table rows, list rows inside a card) keep a hairline, and focus
    rings stay visible for keyboard users. */
 
 html:root {
-  --beta-card-radius: 24px;
-  --beta-tile-radius: 10px;
-  --beta-field-radius: 14px;
+  --theme-card-radius: 24px;
+  --theme-tile-radius: 10px;
+  --theme-field-radius: 14px;
 }
 
 /* ── Palette remap for local scopes ─────────────────────────────────────────
    Some layouts declare the legacy token names on themselves, which would hide
-   the owner's palette. Point those scopes back at the stable beta roles. */
+   the owner's palette. Point those scopes back at the stable theme roles. */
 
 html:root .dashboard-layout,
 html:root .site-content .docs-page {
-  --canvas: var(--beta-canvas);
-  --surface: var(--beta-card);
-  --surface-muted: var(--beta-card-muted);
-  --surface-raised: var(--beta-card-raised);
-  --ink: var(--beta-ink);
-  --muted: var(--beta-muted);
-  --dim: var(--beta-dim);
-  --line: var(--beta-line);
-  --line-soft: var(--beta-line);
-  --accent: var(--beta-accent);
-  --accent-dark: var(--beta-accent);
-  --sage: var(--beta-sage);
-  --callout: var(--beta-callout);
-  --sidebar: var(--beta-sidebar);
-  --nav-active: var(--beta-card-raised);
-  --filter-active: color-mix(in srgb, var(--beta-accent) 16%, var(--beta-card));
-  --filter-border: var(--beta-line);
-  --toggle-off: var(--beta-dim);
-  --dot: var(--beta-dim);
+  --canvas: var(--theme-canvas);
+  --surface: var(--theme-card);
+  --surface-muted: var(--theme-card-muted);
+  --surface-raised: var(--theme-card-raised);
+  --ink: var(--theme-ink);
+  --muted: var(--theme-muted);
+  --dim: var(--theme-dim);
+  --line: var(--theme-line);
+  --line-soft: var(--theme-line);
+  --accent: var(--theme-accent);
+  --accent-dark: var(--theme-accent);
+  --sage: var(--theme-sage);
+  --callout: var(--theme-callout);
+  --sidebar: var(--theme-sidebar);
+  --nav-active: var(--theme-card-raised);
+  --filter-active: color-mix(in srgb, var(--theme-accent) 16%, var(--theme-card));
+  --filter-border: var(--theme-line);
+  --toggle-off: var(--theme-dim);
+  --dot: var(--theme-dim);
   --shadow: none;
   --shadow-soft: none;
 }
 
 /* The landing page's Discord example cards stay on the public palette.
-   Everything around them still wears the beta surface tokens. */
+   Everything around them still wears the theme surface tokens. */
 html:root :is(.home-example, .vm-demo) {
   --canvas: #050607;
   --surface: #111316;
@@ -65,21 +65,21 @@ html:root :is(.home-example, .vm-demo) {
 
 html:root,
 html:root body {
-  background-color: var(--beta-canvas) !important;
+  background-color: var(--theme-canvas) !important;
   background-image: none !important;
   background-attachment: scroll !important;
-  color: var(--beta-ink);
+  color: var(--theme-ink);
 }
 
 html:root .site-content,
 html:root .dashboard-layout {
   background: transparent !important;
   background-image: none !important;
-  color: var(--beta-ink);
+  color: var(--theme-ink);
 }
 
 html:root .dashboard-layout .dash-content {
-  background: var(--beta-canvas) !important;
+  background: var(--theme-canvas) !important;
 }
 
 /* Hide every border and shadow on UI chrome. Border width stays so layout does
@@ -93,7 +93,7 @@ html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-de
   -webkit-backdrop-filter: none !important;
 }
 
-/* Gradients are not used on any beta surface. Inline gradients that encode
+/* Gradients are not used on any theme surface. Inline gradients that encode
    live data (role colours, chart rings) and uploaded images stay intact. */
 html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *):not([style*="gradient"]):not([style*="url("]):not(.discord-name-gradient):not(.discord-name-toon):not(.discord-name-pop):not(.discord-name-prism):not(.color-picker-canvas) {
   background-image: none !important;
@@ -104,14 +104,14 @@ html:root body :not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-dem
   background-image: none !important;
 }
 
-/* ── Header and footer: flat canvas, no edge line, no glass ───────────────── */
+/* ── Header and footer: flat canvas, no edge line, no translucency ─────────── */
 
 html:root .site-header,
 html:root .dashboard-layout .dash-contextbar,
 html:root .dashboard-layout .dash-topbar,
 html:root .dashboard-layout .mobile-primary-bar,
 html:root .dashboard-layout .mobile-section-bar {
-  background: var(--beta-canvas) !important;
+  background: var(--theme-canvas) !important;
   border: 0 !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
@@ -122,17 +122,17 @@ html:root .site-nav a {
   padding: 8px 14px;
   border: 0 !important;
   border-radius: 999px;
-  color: var(--beta-muted);
+  color: var(--theme-muted);
 }
 
 html:root .site-nav a:hover {
-  color: var(--beta-ink);
-  background: var(--beta-card-muted);
+  color: var(--theme-ink);
+  background: var(--theme-card-muted);
 }
 
 html:root .site-nav a.active {
-  color: var(--beta-accent);
-  background: color-mix(in srgb, var(--beta-accent) 16%, var(--beta-canvas));
+  color: var(--theme-accent);
+  background: color-mix(in srgb, var(--theme-accent) 16%, var(--theme-canvas));
 }
 
 /* On mobile and tablet the public header uses the dashboard menu, with the
@@ -151,12 +151,12 @@ html:root .site-nav a.active {
   }
 
   html:root .site-header:not(.dashboard-header) .dashboard-link {
-    color: var(--beta-on-primary) !important;
-    background: var(--beta-accent) !important;
+    color: var(--theme-on-primary) !important;
+    background: var(--theme-accent) !important;
   }
 
   html:root .site-header:not(.dashboard-header) .dashboard-link:hover {
-    background: color-mix(in srgb, var(--beta-accent) 86%, var(--beta-ink)) !important;
+    background: color-mix(in srgb, var(--theme-accent) 86%, var(--theme-ink)) !important;
   }
 
   html:root .site-header:not(.dashboard-header) .public-mobile-menu {
@@ -179,46 +179,46 @@ html:root .button {
 }
 
 html:root .button-primary {
-  color: var(--beta-on-primary) !important;
-  background: var(--beta-accent) !important;
+  color: var(--theme-on-primary) !important;
+  background: var(--theme-accent) !important;
 }
 
 html:root .button-primary:hover {
-  background: color-mix(in srgb, var(--beta-accent) 86%, var(--beta-ink)) !important;
+  background: color-mix(in srgb, var(--theme-accent) 86%, var(--theme-ink)) !important;
 }
 
 html:root .button-muted,
 html:root .button-secondary {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
 }
 
 html:root .button-muted:hover,
 html:root .button-secondary:hover {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-raised) !important;
   border: 0 !important;
 }
 
 html:root .button-quiet {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   background: transparent !important;
 }
 
 html:root .button-quiet:hover {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-muted) !important;
 }
 
 html:root .button-danger {
-  color: var(--beta-on-error-container) !important;
-  background: var(--beta-error-container) !important;
+  color: var(--theme-on-error-container) !important;
+  background: var(--theme-error-container) !important;
   border: 0 !important;
 }
 
 html:root .button-danger:hover {
-  background: color-mix(in srgb, var(--beta-error) 28%, var(--beta-card)) !important;
+  background: color-mix(in srgb, var(--theme-error) 28%, var(--theme-card)) !important;
 }
 
 html:root :is(
@@ -226,8 +226,8 @@ html:root :is(
   .billing-done-mark,
   .appearance-preview-button
 ) {
-  color: var(--beta-on-primary) !important;
-  background: var(--beta-accent) !important;
+  color: var(--theme-on-primary) !important;
+  background: var(--theme-accent) !important;
   border: 0 !important;
   border-radius: 999px !important;
   box-shadow: none !important;
@@ -243,8 +243,8 @@ html:root :is(
   .search-clear,
   .color-picker-icon-button
 ) {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
   box-shadow: none !important;
@@ -260,7 +260,7 @@ html:root :is(
   .search-clear,
   .color-picker-icon-button
 ):hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 /* ── Cards, panels, dialogs and popovers: opaque flat tonal panels ────────── */
@@ -301,20 +301,20 @@ html:root body :is(
   .command-toolbar,
   .command-dialog,
   .modal-card,
-  .beta-confirm,
+  .confirm-dialog,
   .guild-welcome,
   .staff-guild-count,
   .team-recruitment-list-heading,
   .team-recruitment-status-group,
   .team-recruitment-review-entry
 ) {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root body :is(
@@ -326,13 +326,13 @@ html:root body :is(
   .toast,
   .update-prompt
 ) {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
   border: 0 !important;
   border-radius: 16px !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 /* Inner tiles and secondary panels sit one surface step above their card. */
@@ -378,13 +378,13 @@ html:root body :is(
   .skeleton-grid i,
   .command-card-skeleton span
 ) {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-tile-radius) !important;
+  border-radius: var(--theme-tile-radius) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  color: var(--beta-ink);
+  color: var(--theme-ink);
 }
 
 /* ── Inputs, fields and pickers ───────────────────────────────────────────── */
@@ -409,10 +409,10 @@ html:root body :is(
   .partner-link-field,
   .staff-guild-search
 ) {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -422,7 +422,7 @@ html:root .color-picker-trigger:hover,
 html:root .dash-select-trigger:hover,
 html:root .select-menu-trigger:not(.vm-demo *):hover,
 html:root .command-toolbar .search-field:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root .dash-select-trigger:focus-visible,
@@ -433,14 +433,14 @@ html:root .color-picker-field-shell:focus-within,
 html:root .form-field input:focus,
 html:root .form-field select:focus,
 html:root .form-field textarea:focus {
-  background: var(--beta-card-raised) !important;
-  box-shadow: inset 0 0 0 2px var(--beta-accent) !important;
+  background: var(--theme-card-raised) !important;
+  box-shadow: inset 0 0 0 2px var(--theme-accent) !important;
   outline: 0 !important;
 }
 
 html:root :is(input, select, textarea):not(:is(.home-example, .vm-demo) *):focus-visible,
 html:root :is(button, a, [tabindex]):not(:is(.home-example, .vm-demo) *):focus-visible {
-  outline: 2px solid var(--beta-accent) !important;
+  outline: 2px solid var(--theme-accent) !important;
   outline-offset: 2px !important;
 }
 
@@ -468,7 +468,7 @@ html:root body .dash-select-list .dash-select-search input:not([type="checkbox"]
 }
 
 html:root .color-picker-checker {
-  background-color: var(--beta-card-muted) !important;
+  background-color: var(--theme-card-muted) !important;
 }
 
 html:root .color-picker-swatch,
@@ -499,8 +499,8 @@ html:root body :is(
   .search-hint kbd,
   .status-pill
 ) {
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
   box-shadow: none !important;
@@ -514,8 +514,8 @@ html:root :is(
   .owner-chip:hover,
   .appearance-preview-row span:hover
 ) {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root :is(
@@ -532,35 +532,35 @@ html:root :is(
   .select-menu-option.is-selected:not(.vm-demo *),
   .dash-select-option.is-selected
 ) {
-  color: var(--beta-accent) !important;
-  background: color-mix(in srgb, var(--beta-accent) 18%, var(--beta-card)) !important;
+  color: var(--theme-accent) !important;
+  background: color-mix(in srgb, var(--theme-accent) 18%, var(--theme-card)) !important;
   border: 0 !important;
   box-shadow: none !important;
 }
 
 html:root .owner-chip.is-live {
-  color: var(--beta-sage) !important;
-  background: color-mix(in srgb, var(--beta-sage) 18%, var(--beta-card)) !important;
+  color: var(--theme-sage) !important;
+  background: color-mix(in srgb, var(--theme-sage) 18%, var(--theme-card)) !important;
 }
 
 html:root .status-pill.ok {
-  color: color-mix(in srgb, var(--beta-sage) 55%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, var(--beta-sage) 18%, var(--beta-card)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 55%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, var(--theme-sage) 18%, var(--theme-card)) !important;
 }
 
 html:root .status-pill.warn {
-  color: color-mix(in srgb, #e9c877 55%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, #e9c877 18%, var(--beta-card)) !important;
+  color: color-mix(in srgb, #e9c877 55%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, #e9c877 18%, var(--theme-card)) !important;
 }
 
 html:root .status-pill.bad {
-  color: color-mix(in srgb, var(--beta-error) 55%, var(--beta-ink)) !important;
-  background: var(--beta-error-container) !important;
+  color: color-mix(in srgb, var(--theme-error) 55%, var(--theme-ink)) !important;
+  background: var(--theme-error-container) !important;
 }
 
 html:root .status-pill.wait {
-  color: color-mix(in srgb, var(--beta-accent) 55%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, var(--beta-accent) 14%, var(--beta-card)) !important;
+  color: color-mix(in srgb, var(--theme-accent) 55%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, var(--theme-accent) 14%, var(--theme-card)) !important;
 }
 
 html:root .select-menu-list:not(.vm-demo *),
@@ -570,7 +570,7 @@ html:root .dash-select-list {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: var(--beta-line) transparent;
+  scrollbar-color: var(--theme-line) transparent;
   -webkit-overflow-scrolling: touch;
 }
 
@@ -587,12 +587,12 @@ html:root .dash-select-option.is-highlighted,
 html:root .dash-select-option.is-selected,
 html:root .dashboard-menu-popover a:hover,
 html:root .dashboard-menu-popover .dashboard-menu-current {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-muted) !important;
 }
 
 html:root .dash-select-search {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
   border: 0 !important;
 }
 
@@ -610,23 +610,23 @@ html:root :is(
   .docs-note,
   .premium-banner.is-active
 ) {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   box-shadow: none !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .inline-error {
-  border-radius: var(--beta-tile-radius) !important;
+  border-radius: var(--theme-tile-radius) !important;
 }
 
 html:root .m3-switch-track {
-  background: var(--beta-dim) !important;
+  background: var(--theme-dim) !important;
   border: 0 !important;
 }
 
 html:root .m3-switch.is-checked .m3-switch-track {
-  background: var(--beta-accent) !important;
+  background: var(--theme-accent) !important;
 }
 
 html:root .m3-switch-handle {
@@ -634,15 +634,15 @@ html:root .m3-switch-handle {
 }
 
 html:root .m3-switch.is-checked .m3-switch-handle {
-  background: var(--beta-on-primary) !important;
+  background: var(--theme-on-primary) !important;
 }
 
 html:root .setting-row i {
-  background: var(--beta-dim) !important;
+  background: var(--theme-dim) !important;
 }
 
 html:root .setting-row input:checked + i {
-  background: var(--beta-accent) !important;
+  background: var(--theme-accent) !important;
 }
 
 /* ── Content hairline dividers: the only edges inside a card ──────────────── */
@@ -686,24 +686,24 @@ html:root body :is(
   .developer-docs-updated,
   .changelog-detail-header
 ) {
-  border-color: var(--beta-line) !important;
+  border-color: var(--theme-line) !important;
 }
 
 /* ── Border-drawn glyphs must stay visible ────────────────────────────────── */
 
 html:root .guild-switcher::after {
-  border-right-color: var(--beta-accent) !important;
-  border-bottom-color: var(--beta-accent) !important;
+  border-right-color: var(--theme-accent) !important;
+  border-bottom-color: var(--theme-accent) !important;
 }
 
 html:root .status-section > .status-section-summary::after {
-  border-right-color: var(--beta-dim) !important;
-  border-bottom-color: var(--beta-dim) !important;
+  border-right-color: var(--theme-dim) !important;
+  border-bottom-color: var(--theme-dim) !important;
 }
 
 html:root .loading-ring {
-  border-color: var(--beta-line) !important;
-  border-top-color: var(--beta-accent) !important;
+  border-color: var(--theme-line) !important;
+  border-top-color: var(--theme-accent) !important;
 }
 
 /* ── Gradient-only fills become flat tonal fills ──────────────────────────── */
@@ -718,20 +718,20 @@ html:root :is(
   .owner-language-meter span,
   .billing-done-mark
 ) {
-  background-color: var(--beta-accent) !important;
+  background-color: var(--theme-accent) !important;
 }
 
 html:root .status-meter > span {
-  background-color: var(--beta-accent) !important;
+  background-color: var(--theme-accent) !important;
 }
 
 html:root .status-meter.is-complete > span {
-  background-color: var(--beta-sage) !important;
+  background-color: var(--theme-sage) !important;
 }
 
 html:root .niko-toast-progress,
 html:root .updates-progress-track {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
 }
 
 html:root .billing-glow,
@@ -762,11 +762,11 @@ html:root :is(
   .team-card-art,
   .team-profile-banner
 ) {
-  background-color: var(--beta-card-muted) !important;
+  background-color: var(--theme-card-muted) !important;
 }
 
 html:root .profile-preview-avatar > span {
-  background-color: var(--beta-sage) !important;
+  background-color: var(--theme-sage) !important;
 }
 
 html:root .chart-line {
@@ -774,14 +774,14 @@ html:root .chart-line {
 }
 
 html:root .chart-donut::after {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
 }
 
 /* Small marks and Discord-style pills stay opaque too. */
 html:root .home-cta-mark {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root :is(
@@ -791,7 +791,7 @@ html:root :is(
   .discord-server-tag-invite.is-join,
   .discord-profile-full-link
 ) {
-  background: color-mix(in srgb, #5865f2 30%, var(--beta-card)) !important;
+  background: color-mix(in srgb, #5865f2 30%, var(--theme-card)) !important;
   border: 0 !important;
 }
 
@@ -800,7 +800,7 @@ html:root :is(
   .dc-reply-body .discord-md-timestamp:not(:is(.home-example, .vm-demo) *),
   .dc-server-tag:not(:is(.home-example, .vm-demo) *)
 ) {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
 }
 
@@ -808,7 +808,7 @@ html:root .discord-md-code:not(:is(.home-example, .vm-demo) *),
 html:root .discord-md-pre:not(:is(.home-example, .vm-demo) *),
 html:root .discord-md-block-quote:not(:is(.home-example, .vm-demo) *),
 html:root .discord-md-spoiler:not(:is(.home-example, .vm-demo) *) {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
 }
 
@@ -822,8 +822,8 @@ html:root body :is(
   .doc-tag-pill,
   .command-section-count
 ) {
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   box-shadow: none !important;
 }
@@ -833,13 +833,13 @@ html:root body :is(
 html:root body :is(
   .modal-backdrop,
   .command-dialog-backdrop,
-  .beta-confirm-backdrop,
+  .confirm-dialog-backdrop,
   .ai-experiment-backdrop,
   .profile-editor-backdrop,
   .developer-form-backdrop,
   .dashboard-sidebar-backdrop
 ) {
-  background: color-mix(in srgb, var(--beta-canvas) 86%, #000) !important;
+  background: color-mix(in srgb, var(--theme-canvas) 86%, #000) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -888,13 +888,13 @@ html:root body :is(
   .honeypot-scanners,
   .owner-devtools-panel
 ) {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root body :is(
@@ -1039,31 +1039,31 @@ html:root body :is(
   .status-incident,
   .status-maintenance-row
 ) {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-tile-radius) !important;
+  border-radius: var(--theme-tile-radius) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  color: var(--beta-ink);
+  color: var(--theme-ink);
 }
 
 html:root .profile-preview-divider,
 html:root .status-incident-timeline {
-  border-color: var(--beta-line) !important;
+  border-color: var(--theme-line) !important;
 }
 
 html:root .status-cog::before,
 html:root .status-shard::before,
 html:root .status-node::before {
-  background: color-mix(in srgb, var(--beta-ink) 22%, var(--beta-card)) !important;
+  background: color-mix(in srgb, var(--theme-ink) 22%, var(--theme-card)) !important;
   box-shadow: none !important;
 }
 
 html:root .status-cog-ok::before,
 html:root .status-shard-ok::before,
 html:root .status-node-ok::before {
-  background: var(--beta-sage) !important;
+  background: var(--theme-sage) !important;
 }
 
 html:root .status-cog-warn::before,
@@ -1075,55 +1075,55 @@ html:root .status-node-warn::before {
 html:root .status-cog-bad::before,
 html:root .status-shard-bad::before,
 html:root .status-node-bad::before {
-  background: var(--beta-error) !important;
+  background: var(--theme-error) !important;
 }
 
 html:root .status-cog-wait::before,
 html:root .status-shard-wait::before,
 html:root .status-node-wait::before {
-  background: var(--beta-accent) !important;
+  background: var(--theme-accent) !important;
 }
 
 html:root .status-meter.is-near > span {
-  background-color: color-mix(in srgb, #e9c877 65%, var(--beta-card)) !important;
+  background-color: color-mix(in srgb, #e9c877 65%, var(--theme-card)) !important;
 }
 
 html:root .status-meter.is-partial > span {
-  background-color: var(--beta-error) !important;
+  background-color: var(--theme-error) !important;
 }
 
 /* Translation coverage is a progress bar, not an error: keep partial rows on
    the accent tone while host pressure still uses the error tone above. */
 html:root .site-content .status-page .status-locale-card .status-meter.is-partial > span {
-  background-color: color-mix(in srgb, var(--beta-accent) 65%, var(--beta-card)) !important;
+  background-color: color-mix(in srgb, var(--theme-accent) 65%, var(--theme-card)) !important;
 }
 
 /* Status page tiles sit one surface step above the section card. */
 html:root .site-content .status-page .status-locale-card {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
   border: 0 !important;
-  border-radius: var(--beta-tile-radius) !important;
+  border-radius: var(--theme-tile-radius) !important;
 }
 
 html:root .site-content .status-page .status-locale-card:hover {
-  background: color-mix(in srgb, var(--beta-card-raised) 90%, var(--beta-ink)) !important;
+  background: color-mix(in srgb, var(--theme-card-raised) 90%, var(--theme-ink)) !important;
 }
 
 html:root .site-content .status-page :is(.status-cog, .status-shard, .status-node):hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 /* ── Staff analytics: invocation mix ────────────────────────────────────── */
 
 html:root .dashboard-layout .bot-analytics-mix {
-  --mix-slash: var(--beta-accent);
-  --mix-prefix: var(--beta-sage);
-  --mix-context: var(--beta-dim);
+  --mix-slash: var(--theme-accent);
+  --mix-prefix: var(--theme-sage);
+  --mix-context: var(--theme-dim);
   gap: 24px;
 }
 
 html:root .dashboard-layout .bot-analytics-donut span {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
   border-radius: 50% !important;
   box-shadow: none !important;
@@ -1132,11 +1132,11 @@ html:root .dashboard-layout .bot-analytics-donut span {
 }
 
 html:root .dashboard-layout .bot-analytics-legend strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .dashboard-layout .bot-analytics-legend small {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
 }
 
 /* Selected tabs, chips and rows keep the accent tint after the flat reset. */
@@ -1161,15 +1161,15 @@ html:root body :is(
   .updates-area.is-selected,
   .broadcast-chip.is-on
 ) {
-  color: var(--beta-accent) !important;
-  background: color-mix(in srgb, var(--beta-accent) 18%, var(--beta-card)) !important;
+  color: var(--theme-accent) !important;
+  background: color-mix(in srgb, var(--theme-accent) 18%, var(--theme-card)) !important;
   border: 0 !important;
   box-shadow: none !important;
 }
 
 html:root .owner-chip.is-live {
-  color: var(--beta-sage) !important;
-  background: color-mix(in srgb, var(--beta-sage) 18%, var(--beta-card)) !important;
+  color: var(--theme-sage) !important;
+  background: color-mix(in srgb, var(--theme-sage) 18%, var(--theme-card)) !important;
 }
 
 html:root .honeypot-chip.is-on,
@@ -1179,8 +1179,8 @@ html:root .ai-experiment-state.is-on,
 html:root .lavalink-pool-badge.is-on,
 html:root .team-apply-status.is-open,
 html:root .team-recruitment-decision.approved {
-  color: color-mix(in srgb, var(--beta-sage) 55%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, var(--beta-sage) 18%, var(--beta-card)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 55%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, var(--theme-sage) 18%, var(--theme-card)) !important;
 }
 
 html:root :is(
@@ -1189,19 +1189,19 @@ html:root :is(
   .developer-status.is-error,
   .data-removal-error
 ) {
-  color: color-mix(in srgb, var(--beta-error) 55%, var(--beta-ink)) !important;
-  background: var(--beta-error-container) !important;
+  color: color-mix(in srgb, var(--theme-error) 55%, var(--theme-ink)) !important;
+  background: var(--theme-error-container) !important;
 }
 
 html:root body :is(.data-removal-success, .updates-badge),
 html:root .maintenance-cog-state.is-on {
-  color: color-mix(in srgb, var(--beta-sage) 55%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, var(--beta-sage) 18%, var(--beta-card)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 55%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, var(--theme-sage) 18%, var(--theme-card)) !important;
 }
 
 html:root :is(.updates-notice.is-warn .updates-notice-mark, .updates-state-mark.is-bad, .updates-results li.is-failed .updates-result-mark, .status-pill.warn) {
-  color: color-mix(in srgb, #e9c877 55%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, #e9c877 18%, var(--beta-card)) !important;
+  color: color-mix(in srgb, #e9c877 55%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, #e9c877 18%, var(--theme-card)) !important;
 }
 
 /* Developer panels, tab pills and small action buttons stay flat pills. */
@@ -1226,23 +1226,23 @@ html:root body :is(
 /* ── Developer documentation shell ─────────────────────────────────────────── */
 
 html:root .devdocs-shell {
-  --ink: var(--beta-ink);
-  --muted: var(--beta-muted);
-  --dim: var(--beta-dim);
-  --line: var(--beta-line);
-  --line-soft: var(--beta-line);
-  --surface: var(--beta-card);
-  --surface-muted: var(--beta-card-muted);
-  --surface-raised: var(--beta-card-raised);
-  --accent: var(--beta-accent);
-  --accent-dark: var(--beta-accent);
-  --sage: var(--beta-sage);
-  background: var(--beta-canvas) !important;
-  color: var(--beta-ink);
+  --ink: var(--theme-ink);
+  --muted: var(--theme-muted);
+  --dim: var(--theme-dim);
+  --line: var(--theme-line);
+  --line-soft: var(--theme-line);
+  --surface: var(--theme-card);
+  --surface-muted: var(--theme-card-muted);
+  --surface-raised: var(--theme-card-raised);
+  --accent: var(--theme-accent);
+  --accent-dark: var(--theme-accent);
+  --sage: var(--theme-sage);
+  background: var(--theme-canvas) !important;
+  color: var(--theme-ink);
 }
 
 html:root :is(.devdocs-topbar, .devdocs-sidebar) {
-  background: var(--beta-canvas) !important;
+  background: var(--theme-canvas) !important;
   border: 0 !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
@@ -1250,7 +1250,7 @@ html:root :is(.devdocs-topbar, .devdocs-sidebar) {
 }
 
 html:root .devdocs-sidebar {
-  background: var(--beta-sidebar) !important;
+  background: var(--theme-sidebar) !important;
 }
 
 html:root :is(
@@ -1269,16 +1269,16 @@ html:root :is(
   .devdocs-next-grid a,
   .devdocs-pager-link
 ) {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-tile-radius) !important;
+  border-radius: var(--theme-tile-radius) !important;
   box-shadow: none !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .devdocs-version-chip {
-  color: color-mix(in srgb, var(--beta-sage) 55%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, var(--beta-sage) 18%, var(--beta-card)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 55%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, var(--theme-sage) 18%, var(--theme-card)) !important;
 }
 
 html:root :is(.devdocs-brand-mark, .devdocs-menu-button, .devdocs-portal-button, .devdocs-version-chip, .devdocs-next-grid a) {
@@ -1290,8 +1290,8 @@ html:root .devdocs-brand-mark {
 }
 
 html:root .devdocs-card-icon {
-  color: var(--beta-accent) !important;
-  background: color-mix(in srgb, var(--beta-accent) 16%, var(--beta-card)) !important;
+  color: var(--theme-accent) !important;
+  background: color-mix(in srgb, var(--theme-accent) 16%, var(--theme-card)) !important;
 }
 
 html:root .devdocs-content pre code {
@@ -1301,20 +1301,20 @@ html:root .devdocs-content pre code {
 }
 
 html:root .devdocs-content a {
-  color: var(--beta-accent) !important;
-  text-decoration-color: var(--beta-line) !important;
+  color: var(--theme-accent) !important;
+  text-decoration-color: var(--theme-line) !important;
 }
 
 html:root :is(.devdocs-card, .devdocs-not-found) {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .devdocs-card:hover {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   transform: none !important;
 }
 
@@ -1322,17 +1322,17 @@ html:root .devdocs-nav-link {
   background: transparent !important;
   border: 0 !important;
   border-radius: 999px !important;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .devdocs-nav-link:hover {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-muted) !important;
 }
 
 html:root .devdocs-nav-link.active {
-  color: var(--beta-accent) !important;
-  background: color-mix(in srgb, var(--beta-accent) 18%, var(--beta-sidebar)) !important;
+  color: var(--theme-accent) !important;
+  background: color-mix(in srgb, var(--theme-accent) 18%, var(--theme-sidebar)) !important;
 }
 
 html:root .devdocs-nav-link.active::before {
@@ -1342,11 +1342,11 @@ html:root .devdocs-nav-link.active::before {
 html:root .devdocs-topbar-link {
   background: transparent !important;
   border: 0 !important;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .devdocs-topbar-link:hover {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root :is(
@@ -1355,7 +1355,7 @@ html:root :is(
   .devdocs-pager,
   .devdocs-toc-footer
 ) {
-  border-color: var(--beta-line) !important;
+  border-color: var(--theme-line) !important;
 }
 
 html:root .devdocs-steps > div:last-child {
@@ -1367,8 +1367,8 @@ html:root :is(.devdocs-toc > a, .devdocs-sidebar-footer) {
 }
 
 html:root .devdocs-callout.is-warning {
-  color: color-mix(in srgb, #e9c877 60%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, #e9c877 16%, var(--beta-card)) !important;
+  color: color-mix(in srgb, #e9c877 60%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, #e9c877 16%, var(--theme-card)) !important;
 }
 
 html:root :is(
@@ -1379,16 +1379,16 @@ html:root :is(
   .developer-docs-table-wrap,
   .developer-docs-cta
 ) {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-tile-radius) !important;
+  border-radius: var(--theme-tile-radius) !important;
   box-shadow: none !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .developer-docs-facts div,
 html:root .developer-docs-bases div {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
 }
 
 html:root .developer-docs-article .discord-md-block-code code {
@@ -1399,21 +1399,21 @@ html:root .developer-docs-article .discord-md-block-code code {
 
 html:root .developer-docs-tag.is-sensitive,
 html:root .developer-docs-method.is-put {
-  color: color-mix(in srgb, #e9c877 55%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, #e9c877 18%, var(--beta-card)) !important;
+  color: color-mix(in srgb, #e9c877 55%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, #e9c877 18%, var(--theme-card)) !important;
 }
 
 html:root .discord-markdown .discord-md-mention:not(:is(.home-example, .vm-demo) *),
 html:root .discord-markdown .discord-md-mention-everyone:not(:is(.home-example, .vm-demo) *),
 html:root .discord-markdown .discord-md-mention-here:not(:is(.home-example, .vm-demo) *) {
-  background: color-mix(in srgb, #5865f2 30%, var(--beta-card)) !important;
+  background: color-mix(in srgb, #5865f2 30%, var(--theme-card)) !important;
   border: 0 !important;
 }
 
 html:root .discord-md-block-code:not(:is(.home-example, .vm-demo) *) {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-tile-radius) !important;
+  border-radius: var(--theme-tile-radius) !important;
 }
 
 /* Docs article copy follows the palette, so light mode stays readable. */
@@ -1427,7 +1427,7 @@ html:root .site-content .docs-detail-page :is(
   .doc-table th,
   .doc-nav-link
 ) {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .site-content .docs-detail-page :is(
@@ -1444,7 +1444,7 @@ html:root .site-content .docs-detail-page :is(
   .toc-link,
   .toc-h3
 ) {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .site-content .docs-detail-page :is(
@@ -1455,15 +1455,15 @@ html:root .site-content .docs-detail-page :is(
   .doc-article-content h3,
   .doc-article-content h4
 ) {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .site-content .docs-detail-page a {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
 }
 
 html:root .site-content .docs-detail-page .doc-content-list li::marker {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
 }
 
 html:root .site-content .docs-detail-page :is(
@@ -1471,7 +1471,7 @@ html:root .site-content .docs-detail-page :is(
   .doc-table th,
   .doc-table td
 ) {
-  border-color: var(--beta-line) !important;
+  border-color: var(--theme-line) !important;
 }
 
 html:root .site-content .docs-detail-page .doc-table tr:last-child td {
@@ -1482,17 +1482,17 @@ html:root .devdocs-eyebrow,
 html:root .devdocs-sidebar-note,
 html:root .devdocs-article-footer,
 html:root .devdocs-steps > div > span {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
-/* ── Public copy follows the beta palette in both modes ───────────────────── */
+/* ── Public copy follows the theme palette in both modes ──────────────────── */
 
 html:root .site-content :is(h1, h2, h3, h4, h5, h6):not(:is(.home-example, .vm-demo) *) {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .site-content :is(h1, h2, h3) em:not(:is(.home-example, .vm-demo) *) {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .site-content :is(
@@ -1507,7 +1507,7 @@ html:root .site-content :is(
   .team-application-cta p,
   .support-page p
 ) {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .site-content :is(
@@ -1517,7 +1517,7 @@ html:root .site-content :is(
   .changelog-page,
   .team-card
 ) :is(strong, h4) {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .site-content :is(
@@ -1526,7 +1526,7 @@ html:root .site-content :is(
   .status-page,
   .changelog-page
 ) :is(small, .section-description, .doc-excerpt, .doc-nav-label, .toc-title, .changelog-entry-date, .changelog-entry-summary, .changelog-highlight-mini p, .changelog-detail-summary, .changelog-detail-meta, .changelog-change-group li, .changelog-commit .commit-msg, .chart-metric-label, .chart-legend-label, .chart-bar-label, .eyebrow) {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .site-content :is(
@@ -1537,7 +1537,7 @@ html:root .site-content :is(
   .team-card a,
   .team-application-cta a
 ) {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
 }
 
 html:root .site-content :is(
@@ -1545,8 +1545,8 @@ html:root .site-content :is(
   .docs-page .search-shortcut .shortcut-key,
   .discord-md-code:not(:is(.home-example, .vm-demo) *)
 ) {
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 6px !important;
 }
@@ -1559,10 +1559,10 @@ html:root .discord-markdown :is(
   .discord-md-mention-everyone:not(:is(.home-example, .vm-demo) *),
   .discord-md-mention-here:not(:is(.home-example, .vm-demo) *)
 ) {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
 }
 
-/* Discord user mentions keep Discord's own mention colour instead of the beta
+/* Discord user mentions keep Discord's own mention colour instead of the theme
    accent, on every surface. */
 html:root .discord-markdown .discord-md-mention.discord-md-mention-user {
   color: #dce4ff !important;
@@ -1571,18 +1571,18 @@ html:root .discord-markdown .discord-md-mention.discord-md-mention-user {
 }
 
 html:root .site-content .status-page .status-incident-target {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
-/* Team profile cards use their own dark sheet; bring them onto the beta card. */
+/* Team profile cards use their own dark sheet; bring them onto the theme card. */
 html:root .site-content :is(.team-profile-shell, .team-profile-card) {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .site-content .team-profile-card :is(h1, h2, strong) {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .site-content .team-profile-page :is(
@@ -1595,39 +1595,39 @@ html:root .site-content .team-profile-page :is(
   .social-card-stats small,
   .social-card-stats span
 ) {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .site-content .team-profile-avatar {
-  color: var(--beta-on-primary) !important;
-  background: var(--beta-accent) !important;
+  color: var(--theme-on-primary) !important;
+  background: var(--theme-accent) !important;
 }
 
 html:root .site-content .team-activity-empty {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-tile-radius) !important;
+  border-radius: var(--theme-tile-radius) !important;
 }
 
 html:root .site-content .team-card-footer {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
 }
 
 /* Leveling: excluded channel picker */
 html:root .leveling-excluded-count {
-  color: var(--beta-accent) !important;
-  background: color-mix(in srgb, var(--beta-accent) 15%, var(--beta-card)) !important;
+  color: var(--theme-accent) !important;
+  background: color-mix(in srgb, var(--theme-accent) 15%, var(--theme-card)) !important;
   border: 0 !important;
   border-radius: 999px !important;
 }
 html:root .leveling-excluded-clear {
-  color: var(--beta-dim);
+  color: var(--theme-dim);
   background: transparent !important;
   border: 0 !important;
 }
 html:root .leveling-excluded-clear:hover {
-  color: var(--beta-ink);
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-ink);
+  background: var(--theme-card-muted) !important;
 }
 html:root body .leveling-excluded-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]) {
   min-height: 44px;
@@ -1635,57 +1635,57 @@ html:root body .leveling-excluded-search input:not([type="checkbox"]):not([type=
   font-size: 11px;
 }
 html:root body .leveling-excluded-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 html:root body .leveling-excluded-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):focus,
 html:root body .leveling-excluded-search input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="hidden"]):focus-visible {
-  background: var(--beta-card-raised) !important;
-  box-shadow: inset 0 0 0 2px var(--beta-accent) !important;
+  background: var(--theme-card-raised) !important;
+  box-shadow: inset 0 0 0 2px var(--theme-accent) !important;
   outline: 0 !important;
 }
 html:root .leveling-excluded-option {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 html:root .leveling-excluded-option:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 html:root .leveling-excluded-option.is-selected,
 html:root .leveling-excluded-option.is-selected:hover {
-  color: var(--beta-ink) !important;
-  background: color-mix(in srgb, var(--beta-accent) 16%, var(--beta-card)) !important;
+  color: var(--theme-ink) !important;
+  background: color-mix(in srgb, var(--theme-accent) 16%, var(--theme-card)) !important;
 }
 html:root .leveling-excluded-option.is-selected:hover {
-  background: color-mix(in srgb, var(--beta-accent) 22%, var(--beta-card)) !important;
+  background: color-mix(in srgb, var(--theme-accent) 22%, var(--theme-card)) !important;
 }
 html:root .leveling-excluded-option > .channel-select-glyph {
-  color: var(--beta-dim);
+  color: var(--theme-dim);
 }
 html:root .leveling-excluded-option.is-selected > .channel-select-glyph {
-  color: var(--beta-accent);
+  color: var(--theme-accent);
 }
 html:root .leveling-excluded-check {
   color: transparent;
-  background: var(--beta-card-raised);
+  background: var(--theme-card-raised);
   border: 0;
 }
 html:root .leveling-excluded-option.is-selected .leveling-excluded-check {
-  color: var(--beta-canvas);
-  background: var(--beta-accent);
+  color: var(--theme-canvas);
+  background: var(--theme-accent);
 }
 html:root .leveling-excluded-empty {
-  color: var(--beta-dim);
-  background: var(--beta-card-muted);
+  color: var(--theme-dim);
+  background: var(--theme-card-muted);
   border: 0;
-  border-radius: var(--beta-field-radius);
+  border-radius: var(--theme-field-radius);
 }
 
 /* Blocked words card */
 html:root .blocked-words-rule {
-  color: var(--beta-dim) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-dim) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
 }
 html:root .blocked-words-add-button {
@@ -1694,17 +1694,17 @@ html:root .blocked-words-add-button {
   border-radius: 999px !important;
 }
 html:root .blocked-word-item {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
 }
 html:root .blocked-word-item:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 html:root .blocked-word-remove {
   width: 28px;
   height: 28px;
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   background: transparent !important;
   border: 0 !important;
   border-radius: 999px !important;
@@ -1714,50 +1714,50 @@ html:root .blocked-word-remove:hover {
   background: rgba(232, 162, 162, .14) !important;
 }
 html:root .blocked-words-empty {
-  color: var(--beta-dim) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-dim) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
 }
 html:root .blocked-words-empty-icon {
-  color: var(--beta-accent) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-accent) !important;
+  background: var(--theme-card-raised) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
 }
 html:root .blocked-words-empty code {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
 }
 html:root .blocked-words-response {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-raised) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 html:root .blocked-words-response-label {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 html:root .blocked-words-response-label::before {
-  background: var(--beta-accent);
+  background: var(--theme-accent);
 }
 
 /* Moderation tab: shared surfaces for every card. */
 html:root .moderation-panel .setting-card {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
 }
 html:root .moderation-panel .setting-card:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 html:root .moderation-panel .setting-card.is-locked:hover {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
 }
 html:root .moderation-panel .setting-note {
   margin: 0;
   padding: 0;
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -1769,27 +1769,27 @@ html:root .moderation-panel .setting-card-note {
 }
 html:root .moderation-form-panel {
   padding: 16px;
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 /* Server logging cards */
 html:root .server-logging-count .status-dot.is-idle {
-  background: var(--beta-dim);
+  background: var(--theme-dim);
 }
 html:root .server-logging-card {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 html:root .server-logging-card:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 html:root .server-logging-card-copy small {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
 }
 @media (max-width: 760px) {
   html:root .moderation-form-panel {
@@ -1810,7 +1810,7 @@ html:root .dashboard-layout :is(.staff-guilds-heading, .mcp-heading, .lavalink-h
 
 html:root .dashboard-layout :is(.staff-guilds-heading, .mcp-heading) h2 {
   margin: 8px 0;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: clamp(23px, 3vw, 32px);
   letter-spacing: -.05em;
 }
@@ -1818,13 +1818,13 @@ html:root .dashboard-layout :is(.staff-guilds-heading, .mcp-heading) h2 {
 html:root .dashboard-layout :is(.staff-guilds-heading, .mcp-heading, .lavalink-headline) p {
   max-width: 68ch;
   margin: 0;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 12px;
   line-height: 1.7;
 }
 
 html:root .dashboard-layout .panel-kicker {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-weight: 700;
   letter-spacing: .1em;
 }
@@ -1832,20 +1832,20 @@ html:root .dashboard-layout .panel-kicker {
 html:root .dashboard-layout .staff-guild-count {
   min-width: 142px;
   padding: 16px 20px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .staff-guild-count strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 22px;
   letter-spacing: -.03em;
 }
 
 html:root .dashboard-layout .staff-guild-count span {
-  color: var(--beta-muted);
+  color: var(--theme-muted);
   font-size: 10px;
   line-height: 1.5;
 }
@@ -1855,10 +1855,10 @@ html:root .dashboard-layout .staff-guild-empty {
   place-items: center;
   gap: 10px;
   padding: 36px 20px;
-  color: var(--beta-dim) !important;
-  background: var(--beta-card) !important;
+  color: var(--theme-dim) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
   font-size: 12px;
   text-align: center;
@@ -1866,9 +1866,9 @@ html:root .dashboard-layout .staff-guild-empty {
 
 html:root .dashboard-layout :is(.staff-panel, .staff-sidebar-card) {
   padding: 26px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
@@ -1879,14 +1879,14 @@ html:root .dashboard-layout .staff-panel-heading {
 
 html:root .dashboard-layout .staff-panel-heading h2 {
   margin: 7px 0 6px;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 22px;
   letter-spacing: -.04em;
 }
 
 html:root .dashboard-layout .staff-panel-heading p {
   max-width: 62ch;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11.5px;
   line-height: 1.7;
 }
@@ -1897,14 +1897,14 @@ html:root .dashboard-layout .staff-step {
   width: 34px;
   height: 34px;
   flex: 0 0 auto;
-  color: var(--beta-accent) !important;
-  background: color-mix(in srgb, var(--beta-accent) 14%, var(--beta-card)) !important;
+  color: var(--theme-accent) !important;
+  background: color-mix(in srgb, var(--theme-accent) 14%, var(--theme-card)) !important;
   border-radius: 999px;
   font: 700 10px "Space Mono", monospace;
 }
 
 html:root .dashboard-layout .form-label {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: .07em;
@@ -1913,7 +1913,7 @@ html:root .dashboard-layout .form-label {
 
 html:root .dashboard-layout .form-field small,
 html:root .dashboard-layout .form-hint {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 10.5px;
   line-height: 1.55;
 }
@@ -1921,8 +1921,8 @@ html:root .dashboard-layout .form-hint {
 html:root .dashboard-layout :is(.staff-panel-footer, .staff-card-controls .staff-card-footer) {
   margin-top: 22px;
   padding-top: 18px;
-  color: var(--beta-dim) !important;
-  border-top: 1px solid var(--beta-line) !important;
+  color: var(--theme-dim) !important;
+  border-top: 1px solid var(--theme-line) !important;
   font-size: 11px;
   line-height: 1.6;
 }
@@ -1933,9 +1933,9 @@ html:root .dashboard-layout .staff-guild-card:hover {
 
 /* Public profile tab: README card settings. */
 html:root .dashboard-layout .staff-card-section {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
@@ -1945,21 +1945,21 @@ html:root .dashboard-layout .staff-card-section > summary {
 }
 
 html:root .dashboard-layout .staff-card-section > summary:hover {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
 }
 
 html:root .dashboard-layout .staff-card-section[open] > summary {
-  border-bottom: 1px solid var(--beta-line) !important;
+  border-bottom: 1px solid var(--theme-line) !important;
 }
 
 html:root .dashboard-layout .staff-card-section-copy strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 14px;
 }
 
 html:root .dashboard-layout .staff-card-section-copy small,
 html:root .dashboard-layout .staff-card-section-hint {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10.5px;
 }
 
@@ -1977,10 +1977,10 @@ html:root .dashboard-layout .staff-card-preview {
 html:root .dashboard-layout .staff-card-snippet input {
   min-height: 44px;
   padding: 0 12px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
@@ -1996,12 +1996,12 @@ html:root .dashboard-layout .staff-appearance .staff-fields {
 html:root .dashboard-layout .appearance-seed-row {
   gap: 12px;
   padding: 14px;
-  background: var(--beta-card-muted) !important;
-  border-radius: var(--beta-field-radius) !important;
+  background: var(--theme-card-muted) !important;
+  border-radius: var(--theme-field-radius) !important;
 }
 
 html:root .dashboard-layout .appearance-seed-value {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .dashboard-layout .appearance-swatches {
@@ -2017,7 +2017,7 @@ html:root .dashboard-layout .appearance-swatches button {
 }
 
 html:root .dashboard-layout .appearance-swatches button.is-active {
-  outline: 2px solid var(--beta-accent) !important;
+  outline: 2px solid var(--theme-accent) !important;
   outline-offset: 2px;
 }
 
@@ -2029,7 +2029,7 @@ html:root .dashboard-layout .appearance-schemes {
 html:root .dashboard-layout .appearance-schemes button {
   padding: 12px 14px;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
   font-size: 11.5px;
   font-weight: 600;
@@ -2038,14 +2038,14 @@ html:root .dashboard-layout .appearance-schemes button {
 html:root .dashboard-layout .appearance-preview {
   gap: 14px;
   padding: 20px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border-radius: 20px !important;
 }
 
 html:root .dashboard-layout .appearance-preview-bar {
   padding: 14px;
-  background: var(--beta-card) !important;
-  border-radius: var(--beta-field-radius) !important;
+  background: var(--theme-card) !important;
+  border-radius: var(--theme-field-radius) !important;
 }
 
 html:root .dashboard-layout .appearance-preview-row span {
@@ -2065,15 +2065,15 @@ html:root .dashboard-layout .maintenance-view {
 
 html:root .dashboard-layout .maintenance-badge {
   padding: 14px 18px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
   border-radius: 20px !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .maintenance-badge i {
-  background: var(--beta-sage) !important;
+  background: var(--theme-sage) !important;
   box-shadow: none !important;
 }
 
@@ -2082,19 +2082,19 @@ html:root .dashboard-layout .maintenance-badge.is-on i {
 }
 
 html:root .dashboard-layout .maintenance-badge small {
-  color: var(--beta-muted);
+  color: var(--theme-muted);
   font-size: 9px;
 }
 
 html:root .dashboard-layout .maintenance-badge strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 13px;
 }
 
 html:root .dashboard-layout .maintenance-toolbar {
   gap: 12px;
   padding: 12px 14px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border-radius: 20px !important;
 }
 
@@ -2107,20 +2107,20 @@ html:root .dashboard-layout .maintenance-cards {
 }
 
 html:root .dashboard-layout .maintenance-cog-card {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .maintenance-cog-card:hover,
 html:root .dashboard-layout .maintenance-cog-card.is-open {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   transform: none !important;
 }
 
 html:root .dashboard-layout .maintenance-cog-card.is-paused {
-  background: color-mix(in srgb, #e9c877 9%, var(--beta-card)) !important;
+  background: color-mix(in srgb, #e9c877 9%, var(--theme-card)) !important;
 }
 
 html:root .dashboard-layout .maintenance-cog-header {
@@ -2133,42 +2133,42 @@ html:root .dashboard-layout .maintenance-cog-toggle {
 }
 
 html:root .dashboard-layout .maintenance-cog-caret {
-  border-right-color: var(--beta-dim) !important;
-  border-bottom-color: var(--beta-dim) !important;
+  border-right-color: var(--theme-dim) !important;
+  border-bottom-color: var(--theme-dim) !important;
 }
 
 html:root .dashboard-layout .maintenance-cog-toggle[aria-expanded="true"] .maintenance-cog-caret {
-  border-right-color: var(--beta-accent) !important;
-  border-bottom-color: var(--beta-accent) !important;
+  border-right-color: var(--theme-accent) !important;
+  border-bottom-color: var(--theme-accent) !important;
 }
 
 html:root .dashboard-layout .maintenance-cog-title strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 14px;
 }
 
 html:root .dashboard-layout .maintenance-cog-title small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10.5px;
 }
 
 html:root .dashboard-layout .maintenance-cog-reason {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .maintenance-cog-state {
   padding: 5px 10px;
   color: #f0d79b !important;
-  background: color-mix(in srgb, #e9c877 16%, var(--beta-card)) !important;
+  background: color-mix(in srgb, #e9c877 16%, var(--theme-card)) !important;
   border: 0 !important;
   border-radius: 999px !important;
   font-size: 8.5px;
 }
 
 html:root .dashboard-layout .maintenance-cog-state.is-quiet {
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
 }
 
 html:root .dashboard-layout .maintenance-cog-controls {
@@ -2182,42 +2182,42 @@ html:root .dashboard-layout .maintenance-cog-controls .maintenance-reason-field 
 html:root .dashboard-layout .maintenance-reason-field input {
   min-height: 40px;
   padding: 0 12px;
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .maintenance-reason-field input:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root .dashboard-layout .maintenance-reason-field input:focus,
 html:root .dashboard-layout .maintenance-reason-field input:focus-visible {
-  background: var(--beta-card-raised) !important;
-  box-shadow: inset 0 0 0 2px var(--beta-accent) !important;
+  background: var(--theme-card-raised) !important;
+  box-shadow: inset 0 0 0 2px var(--theme-accent) !important;
   outline: 0 !important;
 }
 
 html:root .dashboard-layout .maintenance-cog-body {
   gap: 0;
   padding: 0 20px 12px;
-  border-top: 1px solid var(--beta-line) !important;
+  border-top: 1px solid var(--theme-line) !important;
 }
 
 html:root .dashboard-layout .maintenance-cog-summary {
   margin: 0;
   padding: 14px 0 6px;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .maintenance-row {
   gap: 16px;
   padding: 14px 0;
-  border-bottom: 1px solid var(--beta-line) !important;
+  border-bottom: 1px solid var(--theme-line) !important;
 }
 
 html:root .dashboard-layout .maintenance-row:last-child {
@@ -2225,19 +2225,19 @@ html:root .dashboard-layout .maintenance-row:last-child {
 }
 
 html:root .dashboard-layout .maintenance-identity strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 13px;
 }
 
 html:root .dashboard-layout .maintenance-meta {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .maintenance-tag {
   padding: 3px 8px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
   font-size: 8px;
@@ -2245,14 +2245,14 @@ html:root .dashboard-layout .maintenance-tag {
 
 html:root .dashboard-layout .maintenance-empty {
   padding: 14px 0 4px;
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .maintenance-note {
   margin: 0;
   padding: 0 4px;
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 11px;
   line-height: 1.7;
 }
@@ -2269,20 +2269,20 @@ html:root .dashboard-layout .honeypot-metrics {
 html:root .dashboard-layout .honeypot-metrics > div {
   gap: 6px;
   padding: 18px 20px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .honeypot-metrics strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 24px;
   letter-spacing: -.03em;
 }
 
 html:root .dashboard-layout .honeypot-metrics small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
   line-height: 1.55;
 }
@@ -2295,35 +2295,35 @@ html:root .dashboard-layout .honeypot-section-head {
 
 html:root .dashboard-layout .honeypot-section-head h3 {
   margin: 6px 0;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 17px;
   letter-spacing: -.02em;
 }
 
 html:root .dashboard-layout .honeypot-section-head p {
   max-width: 68ch;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11.5px;
   line-height: 1.7;
 }
 
 html:root .dashboard-layout .honeypot-chip {
   padding: 5px 9px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
   font-size: 8.5px;
 }
 
 html:root .dashboard-layout .honeypot-chip.is-on {
-  color: color-mix(in srgb, var(--beta-sage) 65%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, var(--beta-sage) 18%, var(--beta-card)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 65%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, var(--theme-sage) 18%, var(--theme-card)) !important;
 }
 
 html:root .dashboard-layout .honeypot-chip.is-danger {
-  color: color-mix(in srgb, var(--beta-error) 65%, var(--beta-ink)) !important;
-  background: var(--beta-error-container) !important;
+  color: color-mix(in srgb, var(--theme-error) 65%, var(--theme-ink)) !important;
+  background: var(--theme-error-container) !important;
 }
 
 html:root .dashboard-layout .honeypot-settings-grid {
@@ -2333,12 +2333,12 @@ html:root .dashboard-layout .honeypot-settings-grid {
 
 html:root .dashboard-layout .honeypot-actions {
   padding: 16px 24px 20px;
-  border-top: 1px solid var(--beta-line) !important;
+  border-top: 1px solid var(--theme-line) !important;
 }
 
 html:root .dashboard-layout .honeypot-actions > span {
   max-width: 68ch;
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 11px;
   line-height: 1.6;
 }
@@ -2346,13 +2346,13 @@ html:root .dashboard-layout .honeypot-actions > span {
 html:root .dashboard-layout .honeypot-record-stats {
   gap: 6px 18px;
   padding: 0 24px 22px;
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .honeypot-record-stats span:first-child,
 html:root .dashboard-layout .honeypot-record-stats span:nth-child(2) {
-  color: var(--beta-muted);
+  color: var(--theme-muted);
 }
 
 html:root .dashboard-layout .honeypot-hit-list {
@@ -2363,41 +2363,41 @@ html:root .dashboard-layout .honeypot-hit-list {
 html:root .dashboard-layout .honeypot-hit {
   gap: 10px;
   padding: 14px 16px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .honeypot-hit:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root .dashboard-layout .honeypot-hit.is-banned {
-  background: color-mix(in srgb, var(--beta-error) 9%, var(--beta-card-muted)) !important;
+  background: color-mix(in srgb, var(--theme-error) 9%, var(--theme-card-muted)) !important;
 }
 
 html:root .dashboard-layout .honeypot-hit-top > code {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 12.5px;
 }
 
 html:root .dashboard-layout .honeypot-hit-meta {
   gap: 6px 14px;
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .honeypot-hit-meta code {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .dashboard-layout .honeypot-hit-meta strong {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
 }
 
 html:root .dashboard-layout .honeypot-hit-agent > summary {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 10.5px;
 }
 
@@ -2408,45 +2408,45 @@ html:root .dashboard-layout .honeypot-hit-actions {
 html:root .dashboard-layout .honeypot-hit-actions input {
   height: 38px;
   padding: 0 12px;
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-raised) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .honeypot-hit-actions input:focus,
 html:root .dashboard-layout .honeypot-hit-actions input:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--beta-accent) !important;
+  box-shadow: inset 0 0 0 2px var(--theme-accent) !important;
   outline: 0 !important;
 }
 
 html:root .dashboard-layout .honeypot-internal-note {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .honeypot-scanners {
   margin: 0 20px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .honeypot-scanners > summary {
   padding: 14px 16px;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 10.5px;
 }
 
 html:root .dashboard-layout .honeypot-scanners[open] > summary {
-  border-bottom: 1px solid var(--beta-line) !important;
+  border-bottom: 1px solid var(--theme-line) !important;
 }
 
 html:root .dashboard-layout .honeypot-scanners-note {
   padding: 14px 16px 0;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
   line-height: 1.6;
 }
@@ -2459,7 +2459,7 @@ html:root .dashboard-layout .honeypot-scanner-list {
 html:root .dashboard-layout .honeypot-scanner {
   gap: 9px;
   padding: 12px 14px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
   border-radius: 12px !important;
   box-shadow: none !important;
@@ -2468,17 +2468,17 @@ html:root .dashboard-layout .honeypot-scanner {
 html:root .dashboard-layout .honeypot-empty {
   gap: 9px;
   padding: 40px 18px;
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 12px;
 }
 
 html:root .dashboard-layout .honeypot-bans {
   padding: 18px 20px 20px;
-  border-top: 1px solid var(--beta-line) !important;
+  border-top: 1px solid var(--theme-line) !important;
 }
 
 html:root .dashboard-layout .honeypot-bans h4 {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10px;
 }
 
@@ -2489,19 +2489,19 @@ html:root .dashboard-layout .honeypot-ban-list {
 html:root .dashboard-layout .honeypot-ban {
   gap: 12px;
   padding: 12px 14px;
-  background: color-mix(in srgb, var(--beta-error) 8%, var(--beta-card-muted)) !important;
+  background: color-mix(in srgb, var(--theme-error) 8%, var(--theme-card-muted)) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .honeypot-ban code {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .dashboard-layout .honeypot-ban span,
 html:root .dashboard-layout .honeypot-ban small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 /* Discord proxy workers. */
@@ -2512,31 +2512,31 @@ html:root .dashboard-layout .proxy-workers-view {
 html:root .dashboard-layout .proxy-routing-badge {
   align-items: center;
   padding: 14px 18px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
   border-radius: 20px !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-routing-badge.is-on {
-  color: var(--beta-ink) !important;
-  background: color-mix(in srgb, var(--beta-sage) 16%, var(--beta-card)) !important;
+  color: var(--theme-ink) !important;
+  background: color-mix(in srgb, var(--theme-sage) 16%, var(--theme-card)) !important;
 }
 
 html:root .dashboard-layout .proxy-routing-badge > i,
 html:root .dashboard-layout .proxy-live-label i {
-  background: var(--beta-dim) !important;
+  background: var(--theme-dim) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-routing-badge.is-on > i,
 html:root .dashboard-layout .proxy-live-label i {
-  background: var(--beta-sage) !important;
+  background: var(--theme-sage) !important;
 }
 
 html:root .dashboard-layout .proxy-routing-badge small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 9px;
 }
 
@@ -2551,7 +2551,7 @@ html:root .dashboard-layout .proxy-toolbar {
 }
 
 html:root .dashboard-layout .proxy-live-label {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
 }
 
@@ -2566,28 +2566,28 @@ html:root .dashboard-layout .proxy-overview {
 html:root .dashboard-layout .proxy-overview > div {
   gap: 6px;
   padding: 18px 20px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-overview strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 20px;
   letter-spacing: -.03em;
 }
 
 html:root .dashboard-layout .proxy-overview small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout :is(.proxy-graph-card, .proxy-live-card) {
   padding: 22px 24px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
@@ -2598,91 +2598,91 @@ html:root .dashboard-layout .proxy-section-heading {
 
 html:root .dashboard-layout .proxy-section-heading h3 {
   margin-top: 5px;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 17px;
   letter-spacing: -.02em;
 }
 
 html:root .dashboard-layout .proxy-graph-note {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
   line-height: 1.5;
 }
 
 html:root .dashboard-layout .proxy-chart-grid {
-  stroke: var(--beta-line) !important;
+  stroke: var(--theme-line) !important;
 }
 
 html:root .dashboard-layout .proxy-chart-area {
-  fill: color-mix(in srgb, var(--beta-accent) 12%, transparent) !important;
+  fill: color-mix(in srgb, var(--theme-accent) 12%, transparent) !important;
 }
 
 html:root .dashboard-layout .proxy-chart-average {
-  stroke: var(--beta-accent) !important;
+  stroke: var(--theme-accent) !important;
 }
 
 html:root .dashboard-layout .proxy-chart-p95 {
-  stroke: var(--beta-sage) !important;
+  stroke: var(--theme-sage) !important;
 }
 
 html:root .dashboard-layout .proxy-chart-error {
-  fill: var(--beta-error) !important;
+  fill: var(--theme-error) !important;
 }
 
 html:root .dashboard-layout .proxy-chart-point {
-  fill: var(--beta-accent) !important;
-  stroke: var(--beta-card) !important;
+  fill: var(--theme-accent) !important;
+  stroke: var(--theme-card) !important;
 }
 
 html:root .dashboard-layout .proxy-legend-average {
-  background: var(--beta-accent) !important;
+  background: var(--theme-accent) !important;
 }
 
 html:root .dashboard-layout .proxy-legend-p95 {
-  background: var(--beta-sage) !important;
+  background: var(--theme-sage) !important;
 }
 
 html:root .dashboard-layout .proxy-legend-error {
-  background: var(--beta-error) !important;
+  background: var(--theme-error) !important;
 }
 
 html:root .dashboard-layout .proxy-chart figcaption {
   gap: 8px 16px;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .proxy-chart-window {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
 }
 
 html:root .dashboard-layout :is(.proxy-chart-empty, .proxy-empty-feed) {
   gap: 10px;
   min-height: 128px;
   padding: 24px 18px;
-  color: var(--beta-dim) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-dim) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
   font-size: 11.5px;
 }
 
 html:root .dashboard-layout .proxy-chart-empty .icon {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
 }
 
 html:root .dashboard-layout .proxy-status-strip {
   gap: 8px;
   margin-top: 14px;
   padding-top: 14px;
-  border-top: 1px solid var(--beta-line) !important;
+  border-top: 1px solid var(--theme-line) !important;
 }
 
 html:root .dashboard-layout .proxy-status-strip span {
   padding: 5px 10px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
   font-size: 10px;
@@ -2693,32 +2693,32 @@ html:root .dashboard-layout .proxy-status-strip .is-warn b {
 }
 
 html:root .dashboard-layout .proxy-status-strip .is-error b {
-  color: var(--beta-error) !important;
+  color: var(--theme-error) !important;
 }
 
 html:root .dashboard-layout .proxy-add-form {
   gap: 12px;
   padding: 20px 22px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-add-form input {
   min-height: 44px;
   padding: 0 12px;
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-add-form input:focus,
 html:root .dashboard-layout .proxy-add-form input:focus-visible {
-  background: var(--beta-card-raised) !important;
-  box-shadow: inset 0 0 0 2px var(--beta-accent) !important;
+  background: var(--theme-card-raised) !important;
+  box-shadow: inset 0 0 0 2px var(--theme-accent) !important;
   outline: 0 !important;
 }
 
@@ -2727,9 +2727,9 @@ html:root .dashboard-layout .proxy-worker-list {
 }
 
 html:root .dashboard-layout .proxy-worker-card {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
@@ -2743,62 +2743,62 @@ html:root .dashboard-layout .proxy-worker-row {
 }
 
 html:root .dashboard-layout .proxy-worker-row:hover {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
 }
 
 html:root .dashboard-layout .proxy-worker-mark {
   width: 40px;
   height: 40px;
-  color: var(--beta-accent) !important;
-  background: color-mix(in srgb, var(--beta-accent) 14%, var(--beta-card)) !important;
+  color: var(--theme-accent) !important;
+  background: color-mix(in srgb, var(--theme-accent) 14%, var(--theme-card)) !important;
   border: 0 !important;
   border-radius: 12px !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-worker-title strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 13.5px;
 }
 
 html:root .dashboard-layout .proxy-worker-title small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10px;
 }
 
 html:root .dashboard-layout .proxy-worker-status {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10px;
 }
 
 html:root .dashboard-layout .proxy-worker-status i {
-  background: var(--beta-dim) !important;
+  background: var(--theme-dim) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-worker-status.is-online {
-  color: color-mix(in srgb, var(--beta-sage) 65%, var(--beta-ink)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 65%, var(--theme-ink)) !important;
 }
 
 html:root .dashboard-layout .proxy-worker-status.is-online i {
-  background: var(--beta-sage) !important;
+  background: var(--theme-sage) !important;
 }
 
 html:root .dashboard-layout .proxy-worker-status.is-offline {
-  color: var(--beta-error) !important;
+  color: var(--theme-error) !important;
 }
 
 html:root .dashboard-layout .proxy-worker-status.is-offline i {
-  background: var(--beta-error) !important;
+  background: var(--theme-error) !important;
 }
 
 html:root .dashboard-layout .proxy-worker-latency {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .proxy-worker-chevron {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
 }
 
 html:root .dashboard-layout .proxy-worker-details {
@@ -2813,24 +2813,24 @@ html:root .dashboard-layout .proxy-worker-metrics {
 html:root .dashboard-layout .proxy-worker-metrics > div {
   gap: 5px;
   padding: 14px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-worker-metrics strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 15px;
 }
 
 html:root .dashboard-layout .proxy-worker-metrics small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10px;
 }
 
 html:root .dashboard-layout .proxy-worker-footer {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 10.5px;
 }
 
@@ -2840,23 +2840,23 @@ html:root .dashboard-layout :is(.proxy-feed, .proxy-error-list) {
 
 html:root .dashboard-layout .proxy-feed li {
   padding: 12px 14px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-feed-code {
   padding: 4px 9px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
   border-radius: 999px !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-workers-view .proxy-feed-code.is-ok {
-  color: color-mix(in srgb, var(--beta-sage) 65%, var(--beta-ink)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 65%, var(--theme-ink)) !important;
 }
 
 html:root .dashboard-layout .proxy-workers-view .proxy-feed-code.is-warn {
@@ -2864,42 +2864,42 @@ html:root .dashboard-layout .proxy-workers-view .proxy-feed-code.is-warn {
 }
 
 html:root .dashboard-layout .proxy-workers-view .proxy-feed-code.is-error {
-  color: var(--beta-error) !important;
+  color: var(--theme-error) !important;
 }
 
 html:root .dashboard-layout .proxy-feed-method {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
 }
 
 html:root .dashboard-layout .proxy-feed code {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
 }
 
 html:root .dashboard-layout .proxy-feed-latency {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .dashboard-layout .proxy-feed small {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 9.5px;
 }
 
 html:root .dashboard-layout .proxy-error-list li {
   gap: 10px;
   padding: 12px 14px;
-  background: color-mix(in srgb, var(--beta-error) 8%, var(--beta-card-muted)) !important;
+  background: color-mix(in srgb, var(--theme-error) 8%, var(--theme-card-muted)) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .proxy-error-list strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .proxy-error-list small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10px;
 }
 
@@ -2915,7 +2915,7 @@ html:root .dashboard-layout .lavalink-headline {
 
 html:root .dashboard-layout .lavalink-headline h2 {
   margin: 7px 0 6px;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 24px;
   letter-spacing: -.04em;
 }
@@ -2923,8 +2923,8 @@ html:root .dashboard-layout .lavalink-headline h2 {
 html:root .dashboard-layout .lavalink-headline code,
 html:root .dashboard-layout .lavalink-section-heading code {
   padding: 2px 7px;
-  color: var(--beta-accent) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-accent) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 7px !important;
   font-size: 11px;
@@ -2933,29 +2933,29 @@ html:root .dashboard-layout .lavalink-section-heading code {
 html:root .dashboard-layout .lavalink-pool-badge {
   align-items: center;
   padding: 14px 18px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 20px !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .lavalink-pool-badge.is-on {
-  color: var(--beta-ink) !important;
-  background: color-mix(in srgb, var(--beta-sage) 16%, var(--beta-card-muted)) !important;
+  color: var(--theme-ink) !important;
+  background: color-mix(in srgb, var(--theme-sage) 16%, var(--theme-card-muted)) !important;
 }
 
 html:root .dashboard-layout .lavalink-pool-badge > i {
-  background: var(--beta-dim) !important;
+  background: var(--theme-dim) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .lavalink-pool-badge.is-on > i {
-  background: var(--beta-sage) !important;
+  background: var(--theme-sage) !important;
 }
 
 html:root .dashboard-layout .lavalink-pool-badge small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .dashboard-layout .lavalink-section {
@@ -2970,13 +2970,13 @@ html:root .dashboard-layout .lavalink-section-heading {
 
 html:root .dashboard-layout .lavalink-section-heading h3 {
   margin-bottom: 6px;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 18px;
   letter-spacing: -.02em;
 }
 
 html:root .dashboard-layout .lavalink-section-heading p {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11.5px;
   line-height: 1.7;
 }
@@ -2992,28 +2992,28 @@ html:root .dashboard-layout .lavalink-node-list {
 html:root .dashboard-layout .lavalink-node {
   gap: 14px;
   padding: 16px 18px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 16px !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .lavalink-node:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
   transform: none !important;
 }
 
 html:root .dashboard-layout .lavalink-node.is-private {
-  background: color-mix(in srgb, var(--beta-sage) 9%, var(--beta-card-muted)) !important;
+  background: color-mix(in srgb, var(--theme-sage) 9%, var(--theme-card-muted)) !important;
 }
 
 html:root .dashboard-layout .lavalink-node-dot {
-  background: var(--beta-dim) !important;
+  background: var(--theme-dim) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .lavalink-node-dot.is-online {
-  background: var(--beta-sage) !important;
+  background: var(--theme-sage) !important;
 }
 
 html:root .dashboard-layout .lavalink-node-dot.is-connecting {
@@ -3021,29 +3021,29 @@ html:root .dashboard-layout .lavalink-node-dot.is-connecting {
 }
 
 html:root .dashboard-layout .lavalink-node-dot.is-offline {
-  background: var(--beta-error) !important;
+  background: var(--theme-error) !important;
 }
 
 html:root .dashboard-layout .lavalink-node-title strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 14px;
 }
 
 html:root .dashboard-layout .lavalink-node-title small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .dashboard-layout .lavalink-node-status {
   padding: 5px 10px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
   border-radius: 999px !important;
   font-size: 9px;
 }
 
 html:root .dashboard-layout .lavalink-node-status.is-online {
-  color: color-mix(in srgb, var(--beta-sage) 65%, var(--beta-ink)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 65%, var(--theme-ink)) !important;
 }
 
 html:root .dashboard-layout .lavalink-node-status.is-connecting {
@@ -3051,23 +3051,23 @@ html:root .dashboard-layout .lavalink-node-status.is-connecting {
 }
 
 html:root .dashboard-layout .lavalink-node-status.is-offline {
-  color: var(--beta-error) !important;
+  color: var(--theme-error) !important;
 }
 
 html:root .dashboard-layout .lavalink-node-stats {
   gap: 12px;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .lavalink-node-stats b {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .dashboard-layout .lavalink-empty {
   padding: 30px 18px;
-  color: var(--beta-dim) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-dim) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 16px !important;
   box-shadow: none !important;
@@ -3077,7 +3077,7 @@ html:root .dashboard-layout .lavalink-empty {
 html:root .dashboard-layout .lavalink-add {
   gap: 16px;
   padding: 20px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 16px !important;
   box-shadow: none !important;
@@ -3085,13 +3085,13 @@ html:root .dashboard-layout .lavalink-add {
 
 html:root .dashboard-layout .lavalink-add-heading small,
 html:root .dashboard-layout .lavalink-add-secure {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
   line-height: 1.55;
 }
 
 html:root .dashboard-layout .lavalink-add-secure small {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 10px;
 }
 
@@ -3102,24 +3102,24 @@ html:root .dashboard-layout .mcp-view {
 
 html:root .dashboard-layout .mcp-state {
   padding: 9px 13px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
   border-radius: 999px !important;
   font-size: 9px;
 }
 
 html:root .dashboard-layout .mcp-state i {
-  background: var(--beta-error) !important;
+  background: var(--theme-error) !important;
 }
 
 html:root .dashboard-layout .mcp-state.is-on {
-  color: color-mix(in srgb, var(--beta-sage) 65%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, var(--beta-sage) 16%, var(--beta-card)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 65%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, var(--theme-sage) 16%, var(--theme-card)) !important;
 }
 
 html:root .dashboard-layout .mcp-state.is-on i {
-  background: var(--beta-sage) !important;
+  background: var(--theme-sage) !important;
 }
 
 html:root .dashboard-layout .mcp-grid {
@@ -3128,27 +3128,27 @@ html:root .dashboard-layout .mcp-grid {
 
 html:root .dashboard-layout .mcp-card {
   padding: 24px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .mcp-card h3 {
   margin: 6px 0 8px;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 18px;
   letter-spacing: -.02em;
 }
 
 html:root .dashboard-layout .mcp-card p {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11.5px;
   line-height: 1.7;
 }
 
 html:root .dashboard-layout .mcp-kicker {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 9px;
 }
 
@@ -3159,19 +3159,19 @@ html:root .dashboard-layout .mcp-key-facts {
 
 html:root .dashboard-layout .mcp-key-facts div {
   padding: 12px 14px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .mcp-key-facts span {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 8px;
 }
 
 html:root .dashboard-layout .mcp-key-facts strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 10px;
 }
 
@@ -3186,10 +3186,10 @@ html:root .dashboard-layout .mcp-auth {
 
 html:root .dashboard-layout :is(.mcp-endpoint code, .mcp-auth code) {
   padding: 12px 14px;
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
   font-size: 10.5px;
 }
@@ -3197,58 +3197,58 @@ html:root .dashboard-layout :is(.mcp-endpoint code, .mcp-auth code) {
 html:root .dashboard-layout .mcp-copy {
   width: 40px;
   height: 40px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .mcp-copy:hover {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root .dashboard-layout .mcp-note {
   padding: 12px 14px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   font-size: 11px;
   line-height: 1.6;
 }
 
 html:root .dashboard-layout .mcp-note.is-error {
-  color: var(--beta-on-error-container) !important;
-  background: var(--beta-error-container) !important;
+  color: var(--theme-on-error-container) !important;
+  background: var(--theme-error-container) !important;
 }
 
 html:root .dashboard-layout .mcp-note strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .dashboard-layout .mcp-secret {
   margin-top: 14px;
   padding: 16px;
-  background: color-mix(in srgb, var(--beta-accent) 12%, var(--beta-card-muted)) !important;
+  background: color-mix(in srgb, var(--theme-accent) 12%, var(--theme-card-muted)) !important;
   border: 0 !important;
   border-radius: 16px !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .mcp-secret h4 {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 13px;
 }
 
 html:root .dashboard-layout .mcp-secret p {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10.5px;
 }
 
 html:root .dashboard-layout .mcp-secret .mcp-endpoint code {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
 }
 
 html:root .dashboard-layout .mcp-actions {
@@ -3257,7 +3257,7 @@ html:root .dashboard-layout .mcp-actions {
 }
 
 html:root .dashboard-layout .mcp-actions small {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 10px;
 }
 
@@ -3268,7 +3268,7 @@ html:root .dashboard-layout .mcp-steps {
 
 html:root .dashboard-layout .mcp-steps li {
   padding-left: 28px;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
   line-height: 1.65;
 }
@@ -3276,8 +3276,8 @@ html:root .dashboard-layout .mcp-steps li {
 html:root .dashboard-layout .mcp-steps li::before {
   width: 20px;
   height: 20px;
-  color: var(--beta-accent) !important;
-  background: color-mix(in srgb, var(--beta-accent) 14%, var(--beta-card)) !important;
+  color: var(--theme-accent) !important;
+  background: color-mix(in srgb, var(--theme-accent) 14%, var(--theme-card)) !important;
   border: 0 !important;
   border-radius: 999px !important;
   font-size: 9px;
@@ -3286,34 +3286,34 @@ html:root .dashboard-layout .mcp-steps li::before {
 html:root .dashboard-layout .mcp-tools {
   gap: 8px;
   padding-right: 4px;
-  scrollbar-color: var(--beta-line) transparent;
+  scrollbar-color: var(--theme-line) transparent;
 }
 
 html:root .dashboard-layout .mcp-tool {
   padding: 12px 14px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .mcp-tool:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root .dashboard-layout .mcp-tool code {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
   font-size: 10px;
 }
 
 html:root .dashboard-layout .mcp-tool p {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10px;
 }
 
 html:root .dashboard-layout .mcp-embed {
   padding-top: 24px;
-  border-top: 1px solid var(--beta-line) !important;
+  border-top: 1px solid var(--theme-line) !important;
 }
 
 /* Locale sync inside the MCP page. */
@@ -3323,9 +3323,9 @@ html:root .dashboard-layout .owner-view {
 
 html:root .dashboard-layout .owner-card {
   padding: 24px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
@@ -3335,41 +3335,41 @@ html:root .dashboard-layout .owner-card-head {
 
 html:root .dashboard-layout .owner-card-head h3 {
   margin: 6px 0;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 18px;
   letter-spacing: -.02em;
 }
 
 html:root .dashboard-layout .owner-card-head p {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11.5px;
   line-height: 1.7;
 }
 
 html:root .dashboard-layout .owner-card-note {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
   line-height: 1.65;
 }
 
 html:root .dashboard-layout .owner-chip {
   padding: 6px 10px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
   font-size: 9px;
 }
 
 html:root .dashboard-layout .owner-chip.is-live {
-  color: color-mix(in srgb, var(--beta-sage) 65%, var(--beta-ink)) !important;
-  background: color-mix(in srgb, var(--beta-sage) 18%, var(--beta-card)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 65%, var(--theme-ink)) !important;
+  background: color-mix(in srgb, var(--theme-sage) 18%, var(--theme-card)) !important;
 }
 
 html:root .dashboard-layout .owner-switch {
   width: 48px;
   height: 28px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   box-shadow: none !important;
 }
@@ -3379,21 +3379,21 @@ html:root .dashboard-layout .owner-switch span {
   left: 4px;
   width: 20px;
   height: 20px;
-  background: var(--beta-dim) !important;
+  background: var(--theme-dim) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .owner-switch.is-on {
-  background: var(--beta-accent) !important;
+  background: var(--theme-accent) !important;
 }
 
 html:root .dashboard-layout .owner-switch.is-on span {
   transform: translateX(20px);
-  background: var(--beta-on-primary) !important;
+  background: var(--theme-on-primary) !important;
 }
 
 html:root .dashboard-layout .owner-switch:focus-visible {
-  outline: 2px solid var(--beta-accent) !important;
+  outline: 2px solid var(--theme-accent) !important;
   outline-offset: 3px;
 }
 
@@ -3405,18 +3405,18 @@ html:root .dashboard-layout .owner-facts {
 html:root .dashboard-layout .owner-facts div {
   gap: 5px;
   padding: 12px 14px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
 }
 
 html:root .dashboard-layout .owner-facts dt {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
   font-size: 9px;
 }
 
 html:root .dashboard-layout .owner-facts dd {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 12px;
 }
 
@@ -3428,42 +3428,42 @@ html:root .dashboard-layout .owner-language-list {
 html:root .dashboard-layout .owner-language-list li {
   gap: 10px;
   padding: 12px 14px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
   box-shadow: none !important;
 }
 
 html:root .dashboard-layout .owner-language-list li.is-complete {
-  background: color-mix(in srgb, var(--beta-sage) 10%, var(--beta-card-muted)) !important;
+  background: color-mix(in srgb, var(--theme-sage) 10%, var(--theme-card-muted)) !important;
 }
 
 html:root .dashboard-layout .owner-language-code {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
 }
 
 html:root .dashboard-layout .owner-language-name,
 html:root .dashboard-layout .owner-language-list strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .dashboard-layout .owner-language-list small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .dashboard-layout .owner-language-meter {
   height: 6px;
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root .dashboard-layout .owner-language-meter span {
-  background: var(--beta-accent) !important;
+  background: var(--theme-accent) !important;
 }
 
 html:root .dashboard-layout .owner-fold {
   margin-top: 16px;
   overflow: hidden;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 16px !important;
   box-shadow: none !important;
@@ -3474,18 +3474,18 @@ html:root .dashboard-layout .owner-fold > summary {
 }
 
 html:root .dashboard-layout .owner-fold-title {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 12.5px;
   font-weight: 600;
 }
 
 html:root .dashboard-layout .owner-fold-meta {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 9px;
 }
 
 html:root .dashboard-layout :is(.owner-fold-arrow, .owner-catalogue-arrow) {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
 }
 
 html:root .dashboard-layout .owner-fold-body {
@@ -3493,7 +3493,7 @@ html:root .dashboard-layout .owner-fold-body {
 }
 
 html:root .dashboard-layout .owner-fold-note {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
   line-height: 1.65;
 }
@@ -3505,7 +3505,7 @@ html:root .dashboard-layout .owner-catalogue-list {
 
 html:root .dashboard-layout .owner-catalogue {
   overflow: hidden;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
   border-radius: 12px !important;
   box-shadow: none !important;
@@ -3519,20 +3519,20 @@ html:root .dashboard-layout .owner-catalogue > summary {
 }
 
 html:root .dashboard-layout .owner-catalogue > summary:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root .dashboard-layout .owner-catalogue-name {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .dashboard-layout .owner-catalogue-overview small,
 html:root .dashboard-layout .owner-catalogue-percent {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .dashboard-layout .owner-catalogue-percent.is-complete {
-  color: color-mix(in srgb, var(--beta-sage) 65%, var(--beta-ink)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 65%, var(--theme-ink)) !important;
 }
 
 html:root .dashboard-layout .owner-catalogue-langs {
@@ -3543,7 +3543,7 @@ html:root .dashboard-layout .owner-catalogue-langs li {
   padding: 7px 0;
   background: transparent !important;
   border: 0 !important;
-  border-top: 1px solid var(--beta-line) !important;
+  border-top: 1px solid var(--theme-line) !important;
   border-radius: 0 !important;
   box-shadow: none !important;
 }
@@ -3553,12 +3553,12 @@ html:root .dashboard-layout .owner-catalogue-langs li:first-child {
 }
 
 html:root .dashboard-layout .owner-catalogue-code {
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
 }
 
 html:root .dashboard-layout .owner-catalogue-langs strong,
 html:root .dashboard-layout .owner-catalogue-langs small {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .dashboard-layout .owner-catalogue-langs li.is-partial strong {
@@ -3566,7 +3566,7 @@ html:root .dashboard-layout .owner-catalogue-langs li.is-partial strong {
 }
 
 html:root .dashboard-layout .owner-catalogue-langs li.is-complete strong {
-  color: color-mix(in srgb, var(--beta-sage) 65%, var(--beta-ink)) !important;
+  color: color-mix(in srgb, var(--theme-sage) 65%, var(--theme-ink)) !important;
 }
 
 /* Live logs. */
@@ -3576,15 +3576,15 @@ html:root .dashboard-layout .bot-logs {
 
 html:root .dashboard-layout .bot-logs-status {
   padding: 10px 14px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
   border-radius: 999px !important;
   font-size: 9px;
 }
 
 html:root .dashboard-layout .bot-logs-status i {
-  background: var(--beta-sage) !important;
+  background: var(--theme-sage) !important;
   box-shadow: none !important;
 }
 
@@ -3598,9 +3598,9 @@ html:root .dashboard-layout .bot-logs-toolbar {
   align-items: flex-end;
   gap: 16px;
   padding: 20px 22px;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
@@ -3619,20 +3619,20 @@ html:root .dashboard-layout .bot-logs-filter {
 }
 
 html:root .dashboard-layout .bot-logs-filter-text strong {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 11px;
 }
 
 html:root .dashboard-layout .bot-logs-filter-text small {
   max-width: 210px;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 10px;
   line-height: 1.45;
 }
 
 html:root .dashboard-layout .bot-logs-meta {
   gap: 6px 16px;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 9px;
 }
 
@@ -3651,7 +3651,7 @@ html:root .dashboard-layout .bot-logs-console {
   color: #d7dae0 !important;
   background: #101114 !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
   scrollbar-color: #2b3132 #101114;
 }
@@ -3676,8 +3676,8 @@ html:root .dashboard-layout .bot-logs-jump {
   right: 20px;
   bottom: 20px;
   padding: 9px 16px;
-  color: var(--beta-on-primary) !important;
-  background: var(--beta-accent) !important;
+  color: var(--theme-on-primary) !important;
+  background: var(--theme-accent) !important;
   border: 0 !important;
   border-radius: 999px !important;
   box-shadow: none !important;
@@ -3685,7 +3685,7 @@ html:root .dashboard-layout .bot-logs-jump {
 }
 
 html:root .dashboard-layout .bot-logs-jump:hover {
-  background: color-mix(in srgb, var(--beta-accent) 86%, var(--beta-ink)) !important;
+  background: color-mix(in srgb, var(--theme-accent) 86%, var(--theme-ink)) !important;
   filter: none !important;
   transform: none !important;
 }

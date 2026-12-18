@@ -6,9 +6,9 @@
    cards too. */
 
 html:root {
-  --beta-card-radius: 24px;
-  --beta-tile-radius: 10px;
-  --beta-field-radius: 14px;
+  --theme-card-radius: 24px;
+  --theme-tile-radius: 10px;
+  --theme-field-radius: 14px;
 }
 
 /* ── Outer card: one flat opaque panel ────────────────────────────────────── */
@@ -60,17 +60,17 @@ html:root .site-content :is(
   .modal-card
 ) {
   position: relative;
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  color: var(--beta-ink);
+  color: var(--theme-ink);
 }
 
-/* The glass sheets drew a soft gradient highlight on a ::before layer. A flat
-   card has no such layer, so it is hidden for beta. */
+/* The earlier translucent sheets drew a soft gradient highlight on a ::before
+   layer. A flat card has no such layer, so it is hidden. */
 html:root .site-content :is(
   .hero-art .workspace-preview,
   .feature-card,
@@ -81,13 +81,13 @@ html:root .site-content :is(
   display: none;
 }
 
-/* The 404 card and the API host card drew a coloured radial wash; beta shows
+/* The 404 card and the API host card drew a coloured radial wash; the flat theme shows
    the flat card surface instead. */
 html:root .site-content :is(.not-found-card, .api-host-card) {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
 }
 
-/* Cards that carry their own content are cleaned of the leftover glass edge
+/* Cards that carry their own content are cleaned of the leftover translucent edge
    colouring on their children. */
 html:root .site-content :is(.hero-art .workspace-preview, .feature-card, .callout, .home-rows, .shell.home-cta) > * {
   position: relative;
@@ -107,14 +107,14 @@ html:root .site-content :is(
   .status-node,
   .partner-tile
 ):hover {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   box-shadow: none !important;
   transform: none !important;
 }
 
 html:root .site-content .docs-page .doc-card.highlighted {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
 }
 
@@ -145,20 +145,20 @@ html:root .site-content :is(
   .partner-card,
   .partner-card-gallery span
 ) {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: var(--beta-tile-radius) !important;
+  border-radius: var(--theme-tile-radius) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 
 html:root .site-content .changelog-highlight-mini {
-  border-radius: var(--beta-tile-radius) !important;
+  border-radius: var(--theme-tile-radius) !important;
 }
 
 html:root .site-content .team-apply-opening-card.is-actionable:hover {
-  background: var(--beta-card-raised) !important;
+  background: var(--theme-card-raised) !important;
   border: 0 !important;
 }
 
@@ -171,7 +171,7 @@ html:root .site-content :is(
   .status-refresh,
   .status-pill
 ) {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
@@ -183,12 +183,12 @@ html:root .site-content :is(
   .docs-page .search-input-wrapper,
   .docs-page .search-results-dropdown
 ) {
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
 }
 
 html:root .site-content .docs-page .search-input-wrapper:focus-within {
-  background: var(--beta-card-raised) !important;
-  box-shadow: inset 0 0 0 2px var(--beta-accent) !important;
+  background: var(--theme-card-raised) !important;
+  box-shadow: inset 0 0 0 2px var(--theme-accent) !important;
 }
 
 /* ── Dividers inside cards: one hairline instead of a hard-coded rgba edge ── */
@@ -205,7 +205,7 @@ html:root .site-content :is(
   .rank-row,
   .metric-list > div
 ) {
-  border-color: var(--beta-line) !important;
+  border-color: var(--theme-line) !important;
 }
 
 html:root .site-content .home-rows {
@@ -213,19 +213,19 @@ html:root .site-content .home-rows {
 }
 
 html:root .site-content .home-row {
-  border-top-color: var(--beta-line) !important;
+  border-top-color: var(--theme-line) !important;
 }
 
 /* ── Docs category filter strip ───────────────────────────────────────────── */
 
 html:root .site-content .docs-page .docs-category-filters {
-  border-radius: var(--beta-field-radius) !important;
+  border-radius: var(--theme-field-radius) !important;
 }
 
 /* ── Support FAQ list and contact card ────────────────────────────────────── */
 
 html:root .site-content .support-faq-item {
-  background: var(--beta-card) !important;
+  background: var(--theme-card) !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
@@ -236,28 +236,28 @@ html:root .site-content .support-faq-list {
 }
 
 html:root .site-content .support-faq-item + .support-faq-item {
-  border-top: 1px solid var(--beta-line);
+  border-top: 1px solid var(--theme-line);
 }
 
 /* ── Team profile shell: the banner sits on the card without a hard edge ──── */
 
 html:root .site-content .team-profile-banner,
 html:root .site-content .team-card-art {
-  background-color: var(--beta-card-muted) !important;
+  background-color: var(--theme-card-muted) !important;
 }
 
 html:root .site-content .team-avatar {
-  border-color: var(--beta-card) !important;
+  border-color: var(--theme-card) !important;
 }
 
 /* ── Status page inner tiles ──────────────────────────────────────────────── */
 
 html:root .site-content .status-page .status-section-summary:hover {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
 }
 
 html:root .site-content .status-page .status-node:hover {
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border-color: transparent !important;
 }
 
@@ -265,7 +265,7 @@ html:root .site-content .status-page .status-node:hover {
 
 @media (max-width: 640px) {
   html:root {
-    --beta-card-radius: 20px;
+    --theme-card-radius: 20px;
   }
   html:root .site-content .home-rows {
     padding: 2px 16px;

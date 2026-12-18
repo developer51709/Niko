@@ -4,7 +4,7 @@
 
 html:root,
 html:root body {
-  background-color: var(--beta-canvas);
+  background-color: var(--theme-canvas);
   background-image: none;
 }
 
@@ -15,8 +15,8 @@ html:root body {
   display: grid;
   gap: 14px;
   padding: 18px;
-  color: var(--beta-ink);
-  background: var(--beta-card);
+  color: var(--theme-ink);
+  background: var(--theme-card);
   border: 0;
   border-radius: 24px;
   box-shadow: none;
@@ -28,7 +28,7 @@ html:root body {
   justify-content: space-between;
   gap: 12px;
   padding: 12px 14px;
-  background: var(--beta-card-muted);
+  background: var(--theme-card-muted);
   border: 0;
   border-radius: 10px;
 }
@@ -38,7 +38,7 @@ html:root body {
 }
 
 .appearance-preview-bar small {
-  color: var(--beta-dim);
+  color: var(--theme-dim);
   font-size: 10px;
 }
 
@@ -50,23 +50,23 @@ html:root body {
 
 .appearance-preview-row span {
   padding: 6px 10px;
-  color: var(--beta-muted);
-  background: var(--beta-card-muted);
+  color: var(--theme-muted);
+  background: var(--theme-card-muted);
   border: 0;
   border-radius: 999px;
   font-size: 11px;
 }
 
 .appearance-preview-row span.is-active {
-  color: var(--beta-accent);
-  background: color-mix(in srgb, var(--beta-accent) 18%, var(--beta-card));
+  color: var(--theme-accent);
+  background: color-mix(in srgb, var(--theme-accent) 18%, var(--theme-card));
 }
 
 .appearance-preview-button {
   justify-self: start;
   padding: 9px 14px;
-  color: var(--beta-on-primary);
-  background: var(--beta-accent);
+  color: var(--theme-on-primary);
+  background: var(--theme-accent);
   border: 0;
   border-radius: 999px;
   font-size: 12px;
@@ -81,21 +81,21 @@ html:root body {
 
 .appearance-schemes button {
   padding: 10px 12px;
-  color: var(--beta-muted);
+  color: var(--theme-muted);
   text-align: left;
-  background: var(--beta-card-muted);
+  background: var(--theme-card-muted);
   border: 0;
   border-radius: 14px;
   font-size: 11px;
 }
 
 .appearance-schemes button:hover {
-  background: var(--beta-card-raised);
+  background: var(--theme-card-raised);
 }
 
 .appearance-schemes button.is-active {
-  color: var(--beta-accent);
-  background: color-mix(in srgb, var(--beta-accent) 18%, var(--beta-card));
+  color: var(--theme-accent);
+  background: color-mix(in srgb, var(--theme-accent) 18%, var(--theme-card));
 }
 
 .appearance-seed-row {
@@ -106,7 +106,7 @@ html:root body {
 }
 
 .appearance-seed-value {
-  color: var(--beta-muted);
+  color: var(--theme-muted);
   font: 11px "Space Mono", monospace;
 }
 
@@ -126,7 +126,7 @@ html:root body {
 }
 
 .appearance-swatches button.is-active {
-  outline: 2px solid var(--beta-ink);
+  outline: 2px solid var(--theme-ink);
   outline-offset: 2px;
 }
 

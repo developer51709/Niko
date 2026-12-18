@@ -525,7 +525,7 @@ export function DeveloperPortalPage() {
   const policyModal = policyPopup.visible ? (
     <div className={`developer-policy-backdrop${policyPopup.closing ? " is-closing" : ""}`}>
       <section className={`developer-policy-modal${policyPopup.closing ? " is-closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="developer-policy-title">
-        <span className="beta-popup-media" aria-hidden="true"><Icon name="file" size={22} /></span>
+        <span className="popup-media" aria-hidden="true"><Icon name="file" size={22} /></span>
         <span className="developer-policy-kicker">Before your first key</span>
         <h2 id="developer-policy-title">Read the developer guidelines</h2>
         <p>API access is a responsibility. The full developer policies live in the developer documentation, beside the endpoint reference.</p>

@@ -2,22 +2,22 @@
    header, a tinted footer band for its actions, and the same blur-and-turn
    rise. */
 
-html:root .beta-popup-media {
+html:root .popup-media {
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
   flex: 0 0 auto;
   margin-bottom: 6px;
-  color: var(--beta-muted);
-  background: var(--beta-card-muted);
+  color: var(--theme-muted);
+  background: var(--theme-card-muted);
   border-radius: 9px;
 }
 
 /* ── Backdrops ─────────────────────────────────────────────────────────────── */
 
 html:root body :is(
-  .beta-confirm-backdrop,
+  .confirm-dialog-backdrop,
   .ai-experiment-backdrop,
   .profile-editor-backdrop,
   .developer-form-backdrop,
@@ -25,7 +25,7 @@ html:root body :is(
   .modal-backdrop,
   .command-dialog-backdrop
 ) {
-  background: color-mix(in srgb, var(--beta-canvas) 86%, #000) !important;
+  background: color-mix(in srgb, var(--theme-canvas) 86%, #000) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
@@ -33,7 +33,7 @@ html:root body :is(
 /* Every popup layer follows the visible viewport, including on phones whose
    browser bars grow and shrink, and can scroll if the space is very short. */
 html:root body :is(
-  .beta-confirm-backdrop,
+  .confirm-dialog-backdrop,
   .ai-experiment-backdrop,
   .profile-editor-backdrop,
   .developer-form-backdrop,
@@ -49,17 +49,17 @@ html:root body :is(
 
 /* ── Shared popup motion ─────────────────────────────────────────────────── */
 
-@keyframes beta-popup-fade {
+@keyframes popup-fade {
   from { opacity: 0; }
   to { opacity: 1; }
 }
 
-@keyframes beta-popup-fade-out {
+@keyframes popup-fade-out {
   from { opacity: 1; }
   to { opacity: 0; }
 }
 
-@keyframes beta-popup-in {
+@keyframes popup-in {
   from {
     opacity: 0;
     filter: blur(10px);
@@ -72,7 +72,7 @@ html:root body :is(
   }
 }
 
-@keyframes beta-popup-out {
+@keyframes popup-out {
   from {
     opacity: 1;
     filter: blur(0);
@@ -86,7 +86,7 @@ html:root body :is(
 }
 
 html:root body :is(
-  .beta-confirm-backdrop,
+  .confirm-dialog-backdrop,
   .ai-experiment-backdrop,
   .profile-editor-backdrop,
   .developer-form-backdrop,
@@ -94,11 +94,11 @@ html:root body :is(
   .modal-backdrop,
   .command-dialog-backdrop
 ) {
-  animation: beta-popup-fade .2s ease-out both !important;
+  animation: popup-fade .2s ease-out both !important;
 }
 
 html:root body :is(
-  .beta-confirm,
+  .confirm-dialog,
   .ai-experiment-dialog,
   .profile-editor-dialog,
   .developer-form-dialog,
@@ -107,11 +107,11 @@ html:root body :is(
   .command-dialog
 ) {
   transform-style: preserve-3d;
-  animation: beta-popup-in .45s cubic-bezier(.17, .67, .51, 1) both !important;
+  animation: popup-in .45s cubic-bezier(.17, .67, .51, 1) both !important;
 }
 
 html:root body :is(
-  .beta-confirm-backdrop,
+  .confirm-dialog-backdrop,
   .ai-experiment-backdrop,
   .profile-editor-backdrop,
   .developer-form-backdrop,
@@ -119,12 +119,12 @@ html:root body :is(
   .modal-backdrop,
   .command-dialog-backdrop
 ).is-closing {
-  animation: beta-popup-fade-out .3s ease-in both !important;
+  animation: popup-fade-out .3s ease-in both !important;
   pointer-events: none;
 }
 
 html:root body :is(
-  .beta-confirm,
+  .confirm-dialog,
   .ai-experiment-dialog,
   .profile-editor-dialog,
   .developer-form-dialog,
@@ -132,13 +132,13 @@ html:root body :is(
   .modal-card,
   .command-dialog
 ).is-closing {
-  animation: beta-popup-out .3s cubic-bezier(.67, .17, .62, .64) both !important;
+  animation: popup-out .3s cubic-bezier(.67, .17, .62, .64) both !important;
   pointer-events: none;
 }
 
 /* ── Confirmation prompt ─────────────────────────────────────────────────── */
 
-html:root .beta-confirm-backdrop {
+html:root .confirm-dialog-backdrop {
   position: fixed;
   inset: 0;
   z-index: 2200;
@@ -147,7 +147,7 @@ html:root .beta-confirm-backdrop {
   padding: 20px;
 }
 
-html:root .beta-confirm {
+html:root .confirm-dialog {
   display: grid;
   width: min(100%, 27rem);
   max-height: calc(100vh - 40px);
@@ -155,82 +155,82 @@ html:root .beta-confirm {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 24px;
-  color: var(--beta-ink);
-  background: var(--beta-card) !important;
+  color: var(--theme-ink);
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
-html:root .beta-confirm-header {
+html:root .confirm-dialog-header {
   display: grid;
   justify-items: center;
   gap: 6px;
   text-align: center;
 }
 
-html:root .beta-confirm-media {
+html:root .confirm-dialog-media {
   display: grid;
   place-items: center;
   width: 40px;
   height: 40px;
   margin-bottom: 6px;
-  color: var(--beta-muted);
-  background: var(--beta-card-muted);
+  color: var(--theme-muted);
+  background: var(--theme-card-muted);
   border-radius: 9px;
 }
 
-html:root .beta-confirm.is-danger .beta-confirm-media {
-  color: var(--beta-error);
-  background: color-mix(in srgb, var(--beta-error) 16%, var(--beta-card));
+html:root .confirm-dialog.is-danger .confirm-dialog-media {
+  color: var(--theme-error);
+  background: color-mix(in srgb, var(--theme-error) 16%, var(--theme-card));
 }
 
-html:root .beta-confirm-title {
+html:root .confirm-dialog-title {
   margin: 0;
-  color: var(--beta-ink);
+  color: var(--theme-ink);
   font-size: 17px;
   letter-spacing: -.02em;
 }
 
-html:root .beta-confirm-text {
+html:root .confirm-dialog-text {
   margin: 0;
-  color: var(--beta-muted);
+  color: var(--theme-muted);
   font-size: 11.5px;
   line-height: 1.7;
   text-wrap: balance;
 }
 
-html:root .beta-confirm-footer {
+html:root .confirm-dialog-footer {
   display: flex;
   flex-direction: column-reverse;
   gap: 8px;
   margin: 18px -24px -24px;
   padding: 16px 24px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border-top: 0;
-  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius);
+  border-radius: 0 0 var(--theme-card-radius) var(--theme-card-radius);
 }
 
-html:root .beta-confirm-footer .button {
+html:root .confirm-dialog-footer .button {
   width: 100%;
   min-height: 40px;
 }
 
 @media (min-width: 480px) {
-  html:root .beta-confirm-footer {
+  html:root .confirm-dialog-footer {
     flex-direction: row;
     justify-content: flex-end;
   }
-  html:root .beta-confirm-footer .button {
+  html:root .confirm-dialog-footer .button {
     width: auto;
   }
 }
 
 @media (max-width: 640px) {
-  html:root .beta-confirm {
+  html:root .confirm-dialog {
     padding: 22px 18px;
   }
-  html:root .beta-confirm-footer {
+  html:root .confirm-dialog-footer {
     margin: 16px -18px -22px;
     padding: 14px 18px;
   }
@@ -244,15 +244,15 @@ html:root .profile-editor-close {
   right: 16px;
   width: 34px;
   height: 34px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
 }
 
 html:root .profile-editor-close:hover {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 /* ── AI experiment learn-more popup ───────────────────────────────────────── */
@@ -266,7 +266,7 @@ html:root .ai-experiment-dialog {
   overscroll-behavior: contain;
   padding: 24px;
   gap: 14px;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
 }
 
 html:root .ai-experiment-dialog > header {
@@ -288,8 +288,8 @@ html:root .ai-experiment-mark {
   width: 40px;
   height: 40px;
   margin-bottom: 6px;
-  color: var(--beta-muted);
-  background: var(--beta-card-muted);
+  color: var(--theme-muted);
+  background: var(--theme-card-muted);
   border: 0 !important;
   border-radius: 9px;
 }
@@ -309,7 +309,7 @@ html:root .ai-experiment-dialog header h2 {
 html:root .ai-experiment-lead {
   margin: 0;
   padding: 0;
-  color: var(--beta-ink);
+  color: var(--theme-ink);
   text-align: center;
   background: transparent !important;
   border: 0 !important;
@@ -319,7 +319,7 @@ html:root .ai-experiment-lead {
 }
 
 html:root .ai-experiment-copy {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   text-align: center;
   text-wrap: pretty;
   font-size: 11.5px;
@@ -333,9 +333,9 @@ html:root .ai-experiment-dialog > footer {
   gap: 12px;
   margin: 4px -24px -24px;
   padding: 16px 24px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+  border-radius: 0 0 var(--theme-card-radius) var(--theme-card-radius) !important;
 }
 
 /* ── Customization settings popups ────────────────────────────────────────── */
@@ -349,7 +349,7 @@ html:root .profile-editor-dialog {
   overscroll-behavior: contain;
   padding: 24px;
   gap: 14px;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
 }
 
 html:root .profile-editor-dialog > header {
@@ -381,9 +381,9 @@ html:root .profile-editor-dialog > footer {
   gap: 8px;
   margin: 4px -24px -24px;
   padding: 16px 24px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+  border-radius: 0 0 var(--theme-card-radius) var(--theme-card-radius) !important;
 }
 
 html:root .profile-editor-dialog > footer .button {
@@ -409,7 +409,7 @@ html:root .developer-form-dialog {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 24px;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
 }
 
 html:root .developer-key-dialog {
@@ -440,7 +440,7 @@ html:root .developer-form-head h2 {
 html:root .developer-form-head p {
   max-width: 42rem;
   margin: 0;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11.5px;
   line-height: 1.7;
   text-wrap: balance;
@@ -450,15 +450,15 @@ html:root .developer-form-close {
   position: absolute;
   top: 16px;
   right: 16px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
 }
 
 html:root .developer-form-close:hover {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root .developer-form-footer {
@@ -468,9 +468,9 @@ html:root .developer-form-footer {
   gap: 14px;
   margin: 4px -24px -24px;
   padding: 16px 24px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+  border-radius: 0 0 var(--theme-card-radius) var(--theme-card-radius) !important;
 }
 
 html:root .developer-form-actions {
@@ -492,20 +492,20 @@ html:root .developer-policy-modal {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 24px;
-  color: var(--beta-ink) !important;
-  background: var(--beta-card) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
 }
 
-html:root .developer-policy-modal > .beta-popup-media {
+html:root .developer-policy-modal > .popup-media {
   justify-self: center;
   margin-bottom: 0;
 }
 
 html:root .developer-policy-kicker {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   text-align: center;
 }
 
@@ -519,7 +519,7 @@ html:root .developer-policy-modal > h2 {
 
 html:root .developer-policy-modal > p {
   margin: 0;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   text-align: center;
   text-wrap: balance;
   font-size: 11.5px;
@@ -528,15 +528,15 @@ html:root .developer-policy-modal > p {
 
 html:root .developer-policy-modal > ul {
   margin: 0;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11px;
   line-height: 1.65;
 }
 
 html:root .developer-policy-agree {
   margin: 0;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 12px !important;
 }
@@ -544,7 +544,7 @@ html:root .developer-policy-agree {
 html:root .developer-policy-link {
   margin: 0;
   justify-self: start;
-  color: var(--beta-accent) !important;
+  color: var(--theme-accent) !important;
 }
 
 html:root .developer-policy-actions {
@@ -553,9 +553,9 @@ html:root .developer-policy-actions {
   gap: 8px;
   margin: 4px -24px -24px;
   padding: 16px 24px;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+  border-radius: 0 0 var(--theme-card-radius) var(--theme-card-radius) !important;
 }
 
 html:root .developer-policy-actions .button {
@@ -583,7 +583,7 @@ html:root body .modal-card {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 24px !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
 }
 
 /* Audit and lockdown cards scroll as one sheet on short screens. */
@@ -627,7 +627,7 @@ html:root body .modal-card > .honeypot-records-head > div {
 html:root body .modal-card > .panel-heading h3,
 html:root body .modal-card > .honeypot-records-head h3 {
   margin: 0 !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 17px !important;
   line-height: 1.3 !important;
   letter-spacing: -.02em !important;
@@ -637,7 +637,7 @@ html:root body .modal-card > .panel-heading p,
 html:root body .modal-card > .honeypot-records-head p {
   max-width: 56ch;
   margin: 0 !important;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11.5px !important;
   line-height: 1.7 !important;
   text-wrap: balance;
@@ -651,8 +651,8 @@ html:root body .modal-card > .honeypot-records-head > button {
   min-height: 34px;
   margin: 0 !important;
   padding: 8px 14px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
   font-size: 10.5px;
@@ -679,7 +679,7 @@ html:root .dashboard-layout .modal-card.honeypot-records-dialog .honeypot-record
 
 html:root .dashboard-layout .modal-card.honeypot-records-dialog .honeypot-records-head p {
   max-width: 56ch;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11.5px !important;
   line-height: 1.7 !important;
 }
@@ -704,9 +704,9 @@ html:root .broadcast-rename-actions {
   gap: 8px;
   margin: 18px -24px -24px !important;
   padding: 16px 24px !important;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+  border-radius: 0 0 var(--theme-card-radius) var(--theme-card-radius) !important;
 }
 
 html:root .broadcast-rename-actions .button {
@@ -758,27 +758,27 @@ html:root .site-content .command-dialog-title-group {
 html:root .site-content .command-dialog-kicker {
   justify-content: center;
   margin: 0;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
 }
 
 html:root .site-content .command-dialog-kicker i {
-  background: var(--beta-dim) !important;
+  background: var(--theme-dim) !important;
 }
 
 html:root .site-content .command-dialog-header h2 {
   margin: 0 !important;
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 19px !important;
   line-height: 1.3;
   letter-spacing: -.02em;
 }
 
 html:root .site-content .command-dialog-header h2 code {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .site-content .command-dialog-header .context-invocation {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
   font-size: 16px;
 }
 
@@ -788,19 +788,19 @@ html:root .site-content .command-dialog .dialog-close {
   right: 16px;
   width: 34px;
   height: 34px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
 }
 
 html:root .site-content .command-dialog .dialog-close:hover {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root .site-content .command-dialog .command-dialog-description {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   text-align: center;
   text-wrap: pretty;
   font-size: 12px;
@@ -817,10 +817,10 @@ html:root .site-content .command-dialog .command-dialog-footer {
 
 html:root .site-content .command-dialog .command-dialog-footer {
   padding: 16px 24px !important;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+  border-radius: 0 0 var(--theme-card-radius) var(--theme-card-radius) !important;
 }
 
 /* ── Small screens ────────────────────────────────────────────────────────── */
@@ -849,7 +849,7 @@ html:root .site-content .command-dialog .command-dialog-footer {
     max-height: calc(100vh - 32px);
     max-height: calc(100dvh - 32px);
     padding: 22px 18px calc(18px + env(safe-area-inset-bottom));
-    border-radius: var(--beta-card-radius) !important;
+    border-radius: var(--theme-card-radius) !important;
   }
 
   html:root .developer-form-footer,
@@ -880,7 +880,7 @@ html:root .site-content .command-dialog .command-dialog-footer {
 
 @media (max-width: 720px) {
   html:root .site-content .command-dialog.command-dialog {
-    border-radius: var(--beta-card-radius) !important;
+    border-radius: var(--theme-card-radius) !important;
   }
 }
 
@@ -931,18 +931,18 @@ html:root .site-content .command-dialog .command-dialog-footer {
 /* ── Add blocked word popup ───────────────────────────────────────────────── */
 
 html:root .blocked-word-backdrop {
-  background: color-mix(in srgb, var(--beta-canvas) 86%, #000) !important;
+  background: color-mix(in srgb, var(--theme-canvas) 86%, #000) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   height: 100vh;
   height: 100dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  animation: beta-popup-fade .2s ease-out both !important;
+  animation: popup-fade .2s ease-out both !important;
 }
 
 html:root .blocked-word-backdrop.is-closing {
-  animation: beta-popup-fade-out .3s ease-in both !important;
+  animation: popup-fade-out .3s ease-in both !important;
   pointer-events: none;
 }
 
@@ -954,34 +954,34 @@ html:root .blocked-word-dialog {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 24px;
-  color: var(--beta-ink) !important;
-  background: var(--beta-card) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card) !important;
   border: 0 !important;
-  border-radius: var(--beta-card-radius) !important;
+  border-radius: var(--theme-card-radius) !important;
   box-shadow: none !important;
   transform-style: preserve-3d;
-  animation: beta-popup-in .45s cubic-bezier(.17, .67, .51, 1) both !important;
+  animation: popup-in .45s cubic-bezier(.17, .67, .51, 1) both !important;
 }
 
 html:root .blocked-word-dialog.is-closing {
-  animation: beta-popup-out .3s cubic-bezier(.67, .17, .62, .64) both !important;
+  animation: popup-out .3s cubic-bezier(.67, .17, .62, .64) both !important;
   pointer-events: none;
 }
 
 html:root .blocked-word-dialog-media {
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 9px !important;
 }
 
 html:root .blocked-word-dialog-head h2 {
-  color: var(--beta-ink) !important;
+  color: var(--theme-ink) !important;
 }
 
 html:root .blocked-word-dialog-head p {
   max-width: 46ch;
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   font-size: 11.5px;
   line-height: 1.7;
 }
@@ -992,19 +992,19 @@ html:root .blocked-word-dialog-close {
   right: 16px;
   width: 34px;
   height: 34px;
-  color: var(--beta-muted) !important;
-  background: var(--beta-card-muted) !important;
+  color: var(--theme-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
   border-radius: 999px !important;
 }
 
 html:root .blocked-word-dialog-close:hover {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 html:root .blocked-word-dialog-field small {
-  color: var(--beta-dim) !important;
+  color: var(--theme-dim) !important;
 }
 
 html:root .blocked-word-dialog-field .blocked-word-dialog-error {
@@ -1016,9 +1016,9 @@ html:root .blocked-word-dialog-footer {
   gap: 8px;
   margin: 2px -24px -24px !important;
   padding: 16px 24px !important;
-  background: var(--beta-card-muted) !important;
+  background: var(--theme-card-muted) !important;
   border: 0 !important;
-  border-radius: 0 0 var(--beta-card-radius) var(--beta-card-radius) !important;
+  border-radius: 0 0 var(--theme-card-radius) var(--theme-card-radius) !important;
 }
 
 html:root .blocked-word-dialog-footer .button {
@@ -1027,14 +1027,14 @@ html:root .blocked-word-dialog-footer .button {
 }
 
 html:root .blocked-word-dialog-footer .button-muted {
-  color: var(--beta-muted) !important;
+  color: var(--theme-muted) !important;
   background: transparent !important;
   border: 0 !important;
 }
 
 html:root .blocked-word-dialog-footer .button-muted:hover {
-  color: var(--beta-ink) !important;
-  background: var(--beta-card-raised) !important;
+  color: var(--theme-ink) !important;
+  background: var(--theme-card-raised) !important;
 }
 
 @media (min-width: 480px) {
@@ -1068,7 +1068,7 @@ html:root .blocked-word-dialog-footer .button-muted:hover {
 
 @media (prefers-reduced-motion: reduce) {
   html:root body :is(
-    .beta-confirm-backdrop,
+    .confirm-dialog-backdrop,
     .ai-experiment-backdrop,
     .profile-editor-backdrop,
     .developer-form-backdrop,
@@ -1077,7 +1077,7 @@ html:root .blocked-word-dialog-footer .button-muted:hover {
     .command-dialog-backdrop
   ),
   html:root body :is(
-    .beta-confirm,
+    .confirm-dialog,
     .ai-experiment-dialog,
     .profile-editor-dialog,
     .developer-form-dialog,

@@ -167,25 +167,25 @@ export function appearanceVars(value?: Partial<AppearanceSettings> | null): Reco
     /* Stable beta roles: a page or layout that declares its own legacy token
        names cannot replace these, so the flat beta sheets always find the
        owner's palette. */
-    "--beta-canvas": p.surfaceContainerLowest,
-    "--beta-sidebar": dark ? p.surfaceContainerLowest : p.surfaceContainerLow,
-    "--beta-card": p.surfaceContainerLow,
-    "--beta-card-muted": p.surfaceContainer,
-    "--beta-card-raised": p.surfaceContainerHigh,
-    "--beta-field": p.surfaceContainer,
-    "--beta-ink": p.onSurface,
-    "--beta-on-primary": p.onPrimary,
-    "--beta-muted": p.onSurfaceVariant,
-    "--beta-dim": p.outline,
-    "--beta-line": p.outlineVariant,
-    "--beta-accent": p.primary,
-    "--beta-sage": p.tertiary,
-    "--beta-callout": p.surfaceContainerLow,
-    "--beta-nav-active": p.surfaceContainerHigh,
-    "--beta-error": p.error,
-    "--beta-on-error": p.onError,
-    "--beta-error-container": p.errorContainer,
-    "--beta-on-error-container": p.onErrorContainer,
+    "--theme-canvas": p.surfaceContainerLowest,
+    "--theme-sidebar": dark ? p.surfaceContainerLowest : p.surfaceContainerLow,
+    "--theme-card": p.surfaceContainerLow,
+    "--theme-card-muted": p.surfaceContainer,
+    "--theme-card-raised": p.surfaceContainerHigh,
+    "--theme-field": p.surfaceContainer,
+    "--theme-ink": p.onSurface,
+    "--theme-on-primary": p.onPrimary,
+    "--theme-muted": p.onSurfaceVariant,
+    "--theme-dim": p.outline,
+    "--theme-line": p.outlineVariant,
+    "--theme-accent": p.primary,
+    "--theme-sage": p.tertiary,
+    "--theme-callout": p.surfaceContainerLow,
+    "--theme-nav-active": p.surfaceContainerHigh,
+    "--theme-error": p.error,
+    "--theme-on-error": p.onError,
+    "--theme-error-container": p.errorContainer,
+    "--theme-on-error-container": p.onErrorContainer,
   };
 }
 
@@ -200,7 +200,7 @@ export function applyAppearance(value?: Partial<AppearanceSettings> | null): App
   root.style.colorScheme = settings.mode;
   root.dataset.appearance = settings.mode;
   document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-    meta.setAttribute("content", vars["--beta-canvas"]);
+    meta.setAttribute("content", vars["--theme-canvas"]);
   });
   return settings;
 }

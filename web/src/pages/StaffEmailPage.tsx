@@ -164,7 +164,7 @@ function StatusDialog({ message, domain, onClose }: { message: StaffEmailMessage
     >
       <div className="panel-heading">
         <div>
-          <span className="beta-popup-media" aria-hidden="true"><Icon name="mail" size={22} /></span>
+          <span className="popup-media" aria-hidden="true"><Icon name="mail" size={22} /></span>
           <span className="panel-kicker">{t("dialog.kicker")}</span>
           <h3 id="staff-email-status-title">{message.subject || t("dialog.noSubject")}</h3>
           <p>{statusLabel(message, t)} · {message.to_address}</p>

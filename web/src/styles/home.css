@@ -1,6 +1,6 @@
-/* The landing page: mostly plain rules and hairlines, with glass kept for the
+/* The landing page: mostly plain rules and hairlines, with translucency kept for the
    two surfaces that end the page — the four systems and the closing card. Those
-   use the same blurred pane as glass-landing.css, just without its gradient
+   use the same blurred pane as landing.css, just without its gradient
    flourish, so they read as part of the same site without turning the page into
    a stack of floating cards.
    The bot's own panel is the only "art" on the page, and it sits in the
@@ -91,7 +91,7 @@
 }
 .home-inside-head h2 { margin: 0 0 12px; font-size: 30px; line-height: 1.12; letter-spacing: -.04em; }
 .home-inside-head > p:last-child { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.8; }
-/* The same pane as glass-landing.css: a blurred near-black surface, one hairline
+/* The same pane as landing.css: a blurred near-black surface, one hairline
    and one inset highlight along the top edge. Both panels on this page share it,
    so the page closes on the site's own material instead of two unrelated cards. */
 .home-rows,
@@ -124,7 +124,7 @@
 .home-row > a:hover { color: var(--accent-dark); }
 
 /* The closing card: the statement on the left, the two ways in stacked on the
-   right. One glass pane, no ornament.
+   right. One pane, no ornament.
 
    The spacing is set on `.shell.home-cta`, not on `.home-cta`: `.shell` in
    styles.css resets `margin: 0 auto` and, because the imported sheets are
@@ -197,13 +197,13 @@
   box-shadow: var(--shadow-soft);
 }
 /* The list opens downwards from the trigger and closes back into it. */
-.select-menu-list { transform-origin: top right; animation: beta-menu-in .16s cubic-bezier(.17, .67, .51, 1) both; }
-.select-menu-list.is-closing { animation: beta-menu-out .16s ease-in both; pointer-events: none; }
-@keyframes beta-menu-in {
+.select-menu-list { transform-origin: top right; animation: menu-in .16s cubic-bezier(.17, .67, .51, 1) both; }
+.select-menu-list.is-closing { animation: menu-out .16s ease-in both; pointer-events: none; }
+@keyframes menu-in {
   from { opacity: 0; filter: blur(5px); transform: scale(.96) translateY(-3px); }
   to { opacity: 1; filter: blur(0); transform: none; }
 }
-@keyframes beta-menu-out {
+@keyframes menu-out {
   from { opacity: 1; filter: blur(0); transform: none; }
   to { opacity: 0; filter: blur(5px); transform: scale(.97) translateY(-3px); }
 }

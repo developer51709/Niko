@@ -1,10 +1,10 @@
 /* The reload notice for a tab that is running an older build than the site.
 
-   Styled as one of the site's own glass cards — the same translucent fill,
+   Styled as one of the site's own cards — the same translucent fill,
    hairline border, soft shadow and backdrop blur as the dashboard panels and
    the update page's area cards — rather than an opaque slab floating over the
    page. Because it sits above arbitrary content instead of on the canvas, the
-   gradient rides on a light scrim: with the blur it reads as glass, and without
+   gradient rides on a light scrim: with the blur it reads as translucent, and without
    it (or with transparency turned down) the text stays legible. */
 
 .update-prompt {

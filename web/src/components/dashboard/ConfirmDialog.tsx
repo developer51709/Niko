@@ -63,7 +63,7 @@ export function ConfirmDialog({
 
   return createPortal(
     <div
-      className={`beta-confirm-backdrop${closing ? " is-closing" : ""}`}
+      className={`confirm-dialog-backdrop${closing ? " is-closing" : ""}`}
       onMouseDown={(event) => {
         // Only a click that starts and ends on the backdrop dismisses: a drag
         // out of the card must not cancel it.
@@ -71,20 +71,20 @@ export function ConfirmDialog({
       }}
     >
       <div
-        className={`beta-confirm${danger ? " is-danger" : ""}${closing ? " is-closing" : ""}`}
+        className={`confirm-dialog${danger ? " is-danger" : ""}${closing ? " is-closing" : ""}`}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby={headingId}
         aria-describedby={bodyId}
       >
-        <header className="beta-confirm-header">
-          <span className="beta-confirm-media" aria-hidden="true">
+        <header className="confirm-dialog-header">
+          <span className="confirm-dialog-media" aria-hidden="true">
             <Icon name={danger ? "alert" : "check"} size={22} />
           </span>
-          <h2 id={headingId} className="beta-confirm-title">{title}</h2>
-          <p id={bodyId} className="beta-confirm-text">{body}</p>
+          <h2 id={headingId} className="confirm-dialog-title">{title}</h2>
+          <p id={bodyId} className="confirm-dialog-text">{body}</p>
         </header>
-        <footer className="beta-confirm-footer">
+        <footer className="confirm-dialog-footer">
           <button
             ref={cancelRef}
             type="button"

@@ -1,5 +1,5 @@
 /* Staff update page.
-   The same pane of glass as the public pages — blurred near-black surface, one
+   The same pane as the public pages — blurred near-black surface, one
    hairline, an inset highlight and a soft corner sheen — arranged as a list of
    release areas beside a sticky apply card. Below 1080px the card moves under
    the list, and on a phone every row reflows instead of squeezing. */
@@ -68,7 +68,7 @@
 .updates-layout { display: grid; gap: 14px; }
 
 /* Every panel here is the same .staff-guild-card the other staff tabs use, so
-   the glass, border, radius, shadow and hover come from one place. Only the
+   the fill, border, radius, shadow and hover come from one place. Only the
    inner rhythm is set here. */
 .updates-panel {
   position: relative;

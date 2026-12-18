@@ -67,7 +67,7 @@
   outline-offset: 3px;
 }
 
-/* The panel is the same sheet of frosted glass as dashboard cards and menus,
+/* The panel is the same surface as dashboard cards and menus,
    with the same top accent rule as the dashboard's dialogs. */
 .owner-devtools-panel {
   position: absolute;

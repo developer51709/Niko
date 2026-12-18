@@ -19,9 +19,9 @@
   -webkit-backdrop-filter: blur(18px) saturate(140%);
   backdrop-filter: blur(18px) saturate(140%);
   transform-origin: top right;
-  animation: beta-menu-in .17s cubic-bezier(.17, .67, .51, 1) both;
+  animation: menu-in .17s cubic-bezier(.17, .67, .51, 1) both;
 }
-.dashboard-menu-popover.is-closing { animation: beta-menu-out .17s ease-in both; pointer-events: none; }
+.dashboard-menu-popover.is-closing { animation: menu-out .17s ease-in both; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) {
   .dashboard-menu-popover, .dashboard-menu-popover.is-closing { animation: none; }
 }
@@ -303,7 +303,7 @@
 .profile-editor-dialog header h2 { margin: 6px 0 0; font-size: 19px; letter-spacing: -.04em; }
 .profile-editor-dialog footer { justify-content: flex-end; padding-top: 6px; }
 .profile-editor-close { display: grid; place-items: center; width: 34px; height: 34px; color: var(--muted); background: rgba(255,255,255,.05); border: 1px solid var(--line); border-radius: 9px; cursor: pointer; }
-/* AI experiment learn-more sheet: the dashboard's glass panel, floating over a
+/* AI experiment learn-more sheet: the dashboard's panel, floating over a
    dimmed and blurred page instead of the old flat card. */
 .ai-experiment-backdrop { position: fixed; z-index: 1000; inset: 0; display: grid; place-items: center; padding: 20px; background: rgba(4, 5, 6, .66); backdrop-filter: blur(10px) saturate(120%); -webkit-backdrop-filter: blur(10px) saturate(120%); animation: dialog-fade-in .16s ease-out; }
 .ai-experiment-dialog { display: grid; gap: 16px; width: min(468px, 100%); max-height: min(680px, calc(100vh - 40px)); overflow-y: auto; padding: 22px; color: var(--ink); background: rgba(16, 18, 21, .84); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-soft), 0 30px 90px rgba(0, 0, 0, .55); backdrop-filter: blur(26px) saturate(150%); -webkit-backdrop-filter: blur(26px) saturate(150%); animation: dialog-rise-in .18s ease-out; }
@@ -725,7 +725,7 @@
   z-index: 1;
 }
 /* The rail wears the header's own tint and blur, so the sidebar and the navbar
-   read as one continuous sheet of glass down the left edge of the workspace.
+   read as one continuous surface down the left edge of the workspace.
    Below 900px the sliding drawer keeps its darker overlay tint instead. */
 .dashboard-layout .dash-sidebar {
   background: rgba(5, 6, 7, .82);
@@ -834,7 +834,7 @@
 }
 
 /* Keep the tint but drop the blur when transparency effects are turned off,
-   like the rest of the dashboard's glass. */
+   like the rest of the dashboard. */
 @media (prefers-reduced-transparency: reduce) {
   .dashboard-layout .dash-sidebar { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .ai-experiment-backdrop { background: rgba(4, 5, 6, .86); backdrop-filter: none; -webkit-backdrop-filter: none; }
@@ -848,7 +848,7 @@
 
 :root .dashboard-layout .dash-sidebar {
   padding: 26px 16px 18px;
-  background: var(--beta-sidebar);
+  background: var(--theme-sidebar);
   border-right: 0;
   box-shadow: none;
   backdrop-filter: none;
@@ -862,7 +862,7 @@
 :root .dashboard-layout .side-rail-heading { margin: 26px 8px 10px; }
 :root .dashboard-layout .side-label,
 :root .dashboard-layout .side-settings-caption {
-  color: var(--beta-dim);
+  color: var(--theme-dim);
   letter-spacing: .15em;
   font-size: 9px;
 }
@@ -881,7 +881,7 @@
   padding: 8px 10px 8px 12px;
   border: 0;
   border-radius: 999px;
-  color: var(--beta-muted);
+  color: var(--theme-muted);
   background: transparent;
   box-shadow: none;
   font-size: 12px;
@@ -894,45 +894,45 @@
   transition: color .18s ease, opacity .18s ease, transform .18s ease;
 }
 :root .dashboard-layout .dash-nav button:hover {
-  color: var(--beta-ink);
-  background: var(--beta-card-muted);
+  color: var(--theme-ink);
+  background: var(--theme-card-muted);
   transform: none;
 }
 :root .dashboard-layout .dash-nav button:hover .icon { opacity: 1; }
 :root .dashboard-layout .dash-nav button.active {
-  color: var(--beta-on-primary);
-  background: var(--beta-accent);
+  color: var(--theme-on-primary);
+  background: var(--theme-accent);
   border: 0;
   box-shadow: none;
   transform: none;
 }
-:root .dashboard-layout .dash-nav button.active .icon { color: var(--beta-on-primary); opacity: 1; }
+:root .dashboard-layout .dash-nav button.active .icon { color: var(--theme-on-primary); opacity: 1; }
 :root .dashboard-layout .dash-nav button.active::before { content: none; display: none; }
 :root .dashboard-layout .dash-nav button .nav-badge {
   margin-left: auto;
   padding: 1px 6px;
   border-radius: 99px;
-  background: var(--beta-card-raised);
-  color: var(--beta-ink);
+  background: var(--theme-card-raised);
+  color: var(--theme-ink);
   font-size: 9px;
   font-weight: 700;
 }
 :root .dashboard-layout .dash-nav button.active .nav-badge {
-  background: color-mix(in srgb, var(--beta-on-primary) 18%, transparent);
-  color: var(--beta-on-primary);
+  background: color-mix(in srgb, var(--theme-on-primary) 18%, transparent);
+  color: var(--theme-on-primary);
 }
 
 :root .dashboard-layout .side-guild {
   margin: 2px 2px 12px;
   padding: 11px 12px;
-  background: var(--beta-card);
+  background: var(--theme-card);
   border: 0;
   border-radius: 14px;
   box-shadow: none;
   transition: background .18s ease;
 }
 :root .dashboard-layout .side-guild:hover {
-  background: var(--beta-card-raised);
+  background: var(--theme-card-raised);
 }
 :root .dashboard-layout .side-guild .avatar,
 :root .dashboard-layout .side-guild .guild-avatar {
@@ -941,38 +941,38 @@
   box-shadow: none;
 }
 :root .dashboard-layout .side-guild strong { font-size: 12px; }
-:root .dashboard-layout .side-guild small { color: var(--beta-dim); opacity: 1; }
+:root .dashboard-layout .side-guild small { color: var(--theme-dim); opacity: 1; }
 :root .dashboard-layout .side-settings-caption { border-top: 0; padding: 14px 8px 6px; }
-:root .dashboard-layout .side-settings-caption small { color: var(--beta-dim); }
+:root .dashboard-layout .side-settings-caption small { color: var(--theme-dim); }
 
 :root .dashboard-layout .sidebar-bottom {
   padding: 16px 8px 2px;
   border-top: 0;
 }
-:root .dashboard-layout .sidebar-bottom .online-label { color: var(--beta-muted); font-size: 10px; }
-:root .dashboard-layout .sidebar-bottom small { color: var(--beta-dim); font-size: 9.5px; }
+:root .dashboard-layout .sidebar-bottom .online-label { color: var(--theme-muted); font-size: 10px; }
+:root .dashboard-layout .sidebar-bottom small { color: var(--theme-dim); font-size: 9.5px; }
 :root .dashboard-layout .sidebar-bottom a {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   margin-top: 2px;
   padding: 7px 11px;
-  color: var(--beta-ink);
-  background: var(--beta-card);
+  color: var(--theme-ink);
+  background: var(--theme-card);
   border: 0;
   border-radius: 999px;
   font-size: 11px;
   transition: color .18s ease, background .18s ease, gap .18s ease;
 }
 :root .dashboard-layout .sidebar-bottom a:hover {
-  color: var(--beta-ink);
-  background: var(--beta-card-raised);
+  color: var(--theme-ink);
+  background: var(--theme-card-raised);
   gap: 9px;
 }
 
 @media (max-width: 900px) {
   :root .dashboard-layout .dash-sidebar {
-    background: var(--beta-sidebar);
+    background: var(--theme-sidebar);
     border-right: 0;
     box-shadow: none;
     transform: translateX(-102%) scale(.99);
@@ -994,7 +994,7 @@
   :root .dashboard-sidebar-backdrop.is-visible { transition-delay: 0s; }
   /* Rows land one after another as the drawer settles. */
   :root .dashboard-layout .dash-sidebar.is-open .dash-nav button {
-    animation: beta-rail-row-in .36s cubic-bezier(.16, .84, .44, 1) backwards;
+    animation: rail-row-in .36s cubic-bezier(.16, .84, .44, 1) backwards;
   }
   :root .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(1) { animation-delay: .07s; }
   :root .dashboard-layout .dash-sidebar.is-open .dash-nav button:nth-child(2) { animation-delay: .10s; }
@@ -1006,10 +1006,10 @@
   :root .dashboard-layout .dash-sidebar.is-open .side-rail-heading,
   :root .dashboard-layout .dash-sidebar.is-open .dash-mobile-controls,
   :root .dashboard-layout .dash-sidebar.is-open .sidebar-bottom {
-    animation: beta-rail-row-in .36s cubic-bezier(.16, .84, .44, 1) both;
+    animation: rail-row-in .36s cubic-bezier(.16, .84, .44, 1) both;
   }
 }
-@keyframes beta-rail-row-in {
+@keyframes rail-row-in {
   from { opacity: 0; transform: translateX(-10px); }
   to { opacity: 1; transform: translateX(0); }
 }
@@ -1028,7 +1028,7 @@
 /* ── Menu glyph ─────────────────────────────────────────────────────────────
    The menu button's bars fold into an X. Both states are the same three bars,
    so the change is a transform rather than a swap of two icons: the outer bars
-   slide to the middle and cross, the middle bar fades. The beta header renders
+   slide to the middle and cross, the middle bar fades. The site header renders
    this glyph (``MenuGlyph``); every other header keeps the plain icon. */
 
 .menu-glyph {

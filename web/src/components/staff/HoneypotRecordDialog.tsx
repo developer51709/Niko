@@ -73,7 +73,7 @@ export function HoneypotRecordDialog({
       >
         <header className="honeypot-records-head">
           <div>
-            <span className="beta-popup-media" aria-hidden="true"><Icon name="shield" size={22} /></span>
+            <span className="popup-media" aria-hidden="true"><Icon name="shield" size={22} /></span>
             <span className="panel-kicker">{t("honeypot.recordDialogKicker")}</span>
             <h3 id="honeypot-records-title">{t("honeypot.recordDialogTitle", { ip })}</h3>
             <p>{t("honeypot.recordDialogBody")}</p>

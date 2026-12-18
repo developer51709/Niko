@@ -926,7 +926,7 @@ export function BroadcastStudioView({ csrfToken }: BroadcastStudioProps) {
           >
             <div className="panel-heading">
               <div>
-                <span className="beta-popup-media" aria-hidden="true"><Icon name="image" size={22} /></span>
+                <span className="popup-media" aria-hidden="true"><Icon name="image" size={22} /></span>
                 <span className="panel-kicker">{t("broadcast.renameKicker")}</span>
                 <h3 id="broadcast-rename-title">{t("broadcast.renameTitle")}</h3>
               </div>

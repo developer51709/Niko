@@ -1,6 +1,6 @@
 /* Material Design 3 switch used by the dashboard settings toggles.
    Geometry and motion are ported from the 21st.dev M3 switch; colours use the
-   dashboard tokens so the control matches the surrounding glass panels. */
+   dashboard tokens so the control matches the surrounding panels. */
 
 .m3-switch {
   --m3-spring: cubic-bezier(0.175, 0.885, 0.32, 1.275);

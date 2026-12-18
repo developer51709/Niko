@@ -1,5 +1,5 @@
 /* Owner-only owner controls: the locale sync and the update page.
-   Same sheet of glass as the rest of the staff workspace, with a two-column
+   Same panel treatment as the rest of the staff workspace, with a two-column
    facts row and a compact table that stays readable on a phone. */
 
 .owner-view { display: grid; gap: 14px; }

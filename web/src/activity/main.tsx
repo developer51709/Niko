@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { LanguageProvider } from "../i18n";
 import { applyAppearance, loadSiteAppearance } from "../appearance";
 import "../styles.css";
-import "../styles/beta-flat.css";
+import "../styles/flat.css";
 import "./activity.css";
 import { ActivityApp } from "./ActivityApp";
 

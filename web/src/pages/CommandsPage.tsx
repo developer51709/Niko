@@ -228,7 +228,7 @@ function CommandDetailDialog({ command, onClose }: { command: Command; onClose: 
       <section className={`command-dialog${exiting ? " is-closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="command-dialog-title" aria-describedby="command-dialog-description" ref={dialogRef}>
         <header className="command-dialog-header">
           <div className="command-dialog-heading">
-            <span className="beta-popup-media" aria-hidden="true"><Icon name="terminal" size={22} /></span>
+            <span className="popup-media" aria-hidden="true"><Icon name="terminal" size={22} /></span>
             <div className="command-dialog-title-group">
               <div className="command-dialog-kicker">
                 <span>{categoryLabel(command.category)}</span>

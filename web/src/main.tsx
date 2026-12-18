@@ -15,11 +15,11 @@ import "./styles/discord-name-effects.css";
 import "./styles/devtools.css";
 import "./styles/team-applications.css";
 import "./styles/test-fonts.css";
-import "./styles/beta-font.css";
-import "./styles/beta-appearance.css";
-import "./styles/beta-cards.css";
-import "./styles/beta-flat.css";
-import "./styles/beta-popups.css";
+import "./styles/typography.css";
+import "./styles/appearance.css";
+import "./styles/cards.css";
+import "./styles/flat.css";
+import "./styles/popups.css";
 import { applyAppearance } from "./appearance";
 import { installFontTester } from "./fontTester";
 

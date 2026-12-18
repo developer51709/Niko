@@ -113,7 +113,7 @@
 
 .site-content .commands-page .commands-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
 
-/* The same glass sheet as the toolbar, dialog, and other page cards. The
+/* The same panel surface as the toolbar, dialog, and other page cards. The
    content stays minimal, but the surface belongs to the rest of the site. */
 .site-content .commands-page .command-card {
   display: flex;
@@ -408,7 +408,7 @@
   .site-content .commands-page .command-card-description { margin: 11px 0 12px; font-size: 12px; -webkit-line-clamp: 2; }
 
   /* Keep the popup centered at phone widths too, with enough room around it
-     for the glass edge and the home indicator. */
+     for the panel edge and the home indicator. */
   .site-content .command-dialog-backdrop { align-items: center; padding: 16px; }
   .site-content .command-dialog { max-height: calc(100vh - 32px); border-radius: 16px; }
   .site-content .command-dialog-header { padding: 18px 18px 16px; }

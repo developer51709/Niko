@@ -5,7 +5,7 @@
 @import "./styles/bot-analytics.css";
 @import "./styles/proxy-workers.css";
 @import "./styles/lavalink.css";
-@import "./styles/glass-landing.css";
+@import "./styles/landing.css";
 @import "./styles/voice-panel.css";
 @import "./styles/home.css";
 @import "./styles/partnership.css";
@@ -335,7 +335,7 @@ a.discord-server-tag-invite.is-join:hover { background: #4752c4; }
    because native option elements cannot hold channel icons or role dots. The
    trigger keeps the form-field look of every other input. */
 .dash-select { position: relative; width: 100%; }
-/* Glass controls: the trigger and the popup carry the same translucent fill
+/* Dropdown controls: the trigger and the popup carry the same translucent fill
    and blur as the dashboard cards. */
 .dash-select-trigger { display: flex; width: 100%; min-height: 42px; align-items: center; gap: 9px; padding: 9px 12px; color: var(--ink); background: rgba(255, 255, 255, .035); border: 1px solid var(--line); border-radius: 10px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .05), 0 8px 22px rgba(0, 0, 0, .12); font: inherit; font-size: 12px; text-align: left; backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%); transition: background .18s, border-color .18s, box-shadow .18s; }
 .dash-select-trigger:hover { background: rgba(255, 255, 255, .07); border-color: rgba(213, 220, 229, .28); }
@@ -862,13 +862,13 @@ em { color: var(--accent); font-style: normal; }
 .dashboard-layout .staff-guild-status.is-active { color: #9ec4e8; background: rgba(110, 160, 210, .1); border-color: rgba(110, 160, 210, .28); }
 .dashboard-layout .staff-guild-status.is-testing { color: #c6b0ea; background: rgba(150, 120, 205, .1); border-color: rgba(150, 120, 205, .28); }
 /* Panel and dialog entrance motion. */
-:root .dash-panel { animation: beta-panel-in .3s cubic-bezier(.17, .67, .51, 1) both; }
-:root .developer-form-dialog { animation: beta-dialog-in .3s cubic-bezier(.17, .67, .51, 1) both; }
-@keyframes beta-panel-in {
+:root .dash-panel { animation: panel-in .3s cubic-bezier(.17, .67, .51, 1) both; }
+:root .developer-form-dialog { animation: dialog-in .3s cubic-bezier(.17, .67, .51, 1) both; }
+@keyframes panel-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes beta-dialog-in {
+@keyframes dialog-in {
   from { opacity: 0; filter: blur(6px); transform: translateY(8px) scale(.985); }
   to { opacity: 1; filter: blur(0); transform: none; }
 }
@@ -1323,9 +1323,9 @@ em { color: var(--accent); font-style: normal; }
 }
 
 
-/* Unified midnight glass theme */
+/* Unified midnight theme */
 
-/* Unified midnight glass theme */
+/* Unified midnight theme */
 :root {
   color-scheme: dark;
   color: #f4f6fa;
@@ -1653,7 +1653,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* ── Economy standing tab ─────────────────────────────────────────────────── */
 
-/* Panels on these tabs keep the shared `.dash-panel` padding, radius and glass
+/* Panels on these tabs keep the shared `.dash-panel` padding, radius and surface
    treatment so they sit in the same rhythm as every other dashboard page. */
 .dashboard-layout .economy-layout,
 .dashboard-layout .achievement-layout { display: grid; gap: 12px; }

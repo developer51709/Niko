@@ -1,5 +1,5 @@
 /* Owner-only Lavalink pool controls.
-   Surfaces use the same glass tokens as the rest of the dashboard
+   Surfaces use the same surface tokens as the rest of the dashboard
    (`rgba(255, 255, 255, .035)`, 1px `--line`, `--shadow-soft`,
    `blur(18px) saturate(140%)`) so this tab reads as part of the page rather
    than a darker panel dropped into it. */
@@ -22,10 +22,10 @@
   font: 11px "Space Mono", monospace;
 }
 
-/* ── Glass surfaces ─────────────────────────────────────────────────────── */
+/* ── Surfaces ───────────────────────────────────────────────────────────── */
 
 /* The headline and each section carry `.staff-panel`, which already supplies
-   the dashboard glass; these rules only adjust the layout inside it. */
+   the dashboard surface; these rules only adjust the layout inside it. */
 .dashboard-layout .lavalink-headline {
   display: flex;
   align-items: flex-start;
@@ -269,7 +269,7 @@
 
 /* ── Add form ───────────────────────────────────────────────────────────── */
 
-/* Same inner-card glass as `.staff-links-section`. */
+/* Same inner-card surface as `.staff-links-section`. */
 .dashboard-layout .lavalink-add {
   display: grid;
   gap: 14px;
@@ -336,7 +336,7 @@
   }
 }
 
-/* Same opt-out the shared glass rules honour. */
+/* Same opt-out the shared surface rules honour. */
 @media (prefers-reduced-transparency: reduce) {
   .lavalink-node,
   .lavalink-pool-badge,

@@ -1,5 +1,5 @@
 /* Colour picker popover: saturation canvas, hue/alpha rails, and value fields.
-   Tokens come from styles.css, so the panel matches the dashboard glass. */
+   Tokens come from styles.css, so the panel matches the dashboard panels. */
 
 .color-picker { position: relative; min-width: 0; }
 

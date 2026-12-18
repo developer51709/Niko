@@ -1,6 +1,6 @@
 /* The API host's page: it is an index of what the host serves, not a 404.
-   No ghosted numeral and no "not found" copy — the panel is the site's glass
-   card, but the content is the endpoint list, so the page reads as an API. */
+   No ghosted numeral and no "not found" copy — the panel is the site's card,
+   but the content is the endpoint list, so the page reads as an API. */
 
 .api-host-page {
   display: grid;

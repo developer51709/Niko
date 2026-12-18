@@ -1,7 +1,7 @@
 /* The 404 page, in its two variants: a page missing on a used host, and a host
    that serves no site at all.
 
-   The card is one of the site's glass panels (same translucent fill, hairline
+   The card is one of the site's panels (same translucent fill, hairline
    border and backdrop blur as the dashboard cards) with a ghosted 404 behind
    the copy, so a dead end still looks like part of the product. Everything is
    sized from the viewport so it fits a phone without scrolling. */

@@ -208,7 +208,7 @@ export function DeveloperApplicationsView({ auth, me }: { auth: AuthStatus; me: 
         >
           <section className={`developer-form-dialog${formPopup.closing ? " is-closing" : ""}`} role="dialog" aria-modal="true" aria-labelledby="developer-application-form-title">
             <header className="developer-form-head">
-              <span className="beta-popup-media" aria-hidden="true"><Icon name="file" size={22} /></span>
+              <span className="popup-media" aria-hidden="true"><Icon name="file" size={22} /></span>
               <div>
                 <span className="panel-kicker">New submission</span>
                 <h2 id="developer-application-form-title">Register your bot</h2>

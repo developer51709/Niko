@@ -233,7 +233,7 @@ export function DeveloperKeyDialog({
         aria-labelledby="developer-key-dialog-title"
       >
         <header className="developer-form-head">
-          <span className="beta-popup-media" aria-hidden="true"><Icon name={mode === "create" ? "plus" : "settings"} size={22} /></span>
+          <span className="popup-media" aria-hidden="true"><Icon name={mode === "create" ? "plus" : "settings"} size={22} /></span>
           <div>
             <span className="panel-kicker">{mode === "create" ? "New credential" : "Credential settings"}</span>
             <h2 id="developer-key-dialog-title">{heading}</h2>
@@ -344,7 +344,7 @@ export function DeveloperSecretDialog({
         aria-labelledby="developer-secret-title"
       >
         <header className="developer-form-head">
-          <span className="beta-popup-media" aria-hidden="true"><Icon name="copy" size={22} /></span>
+          <span className="popup-media" aria-hidden="true"><Icon name="copy" size={22} /></span>
           <div>
             <span className="panel-kicker">Copy this now</span>
             <h2 id="developer-secret-title">{title}</h2>

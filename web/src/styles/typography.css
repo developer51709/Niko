@@ -19,7 +19,7 @@
 }
 
 /* One token drives the whole site: every rule that reads `--font-sans` picks
-   the beta face up, and the monospace accent faces stay as they are. ROND 100
+   the site face up, and the monospace accent faces stay as they are. ROND 100
    keeps the rounder letter shapes the portfolio draws. */
 html:root {
   --font-sans: "Google Sans Flex", "Roboto Flex Cyrillic", "Plus Jakarta Sans", sans-serif;

@@ -1,8 +1,8 @@
 /* The page behind the "learn more" link on a placeholder image in a message
-   log. It exists to answer one question, so it is a single glass panel of plain
+   log. It exists to answer one question, so it is a single panel of plain
    text — heading, one paragraph, the flag, then what the log still kept. The
-   glass fill, hairline and blur come from the shared treatment in
-   glass-landing.css; everything here is spacing and type. */
+   panel fill, hairline and blur come from the shared treatment in
+   landing.css; everything here is spacing and type. */
 
 .flagged-page {
   padding: 64px 0 104px;

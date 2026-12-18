@@ -45,7 +45,7 @@
 /* ── Cog cards ────────────────────────────────────────────────────────────── */
 .maintenance-cards { display: grid; gap: 9px; }
 
-/* Same sheet of glass as `.staff-guild-card`, so this tab sits in the same
+/* Same panel treatment as `.staff-guild-card`, so this tab sits in the same
    rhythm as the other staff pages. */
 .maintenance-cog-card {
   overflow: hidden;
