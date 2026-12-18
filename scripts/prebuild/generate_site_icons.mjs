@@ -23,6 +23,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
 
+sharp.cache(false);
+sharp.concurrency(1);
+
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const PUBLIC_DIR = path.join(ROOT, "web", "public");
 const ICON_DIR = path.join(PUBLIC_DIR, "icons");
@@ -91,4 +94,5 @@ for (const [index, icon] of ICONS.entries()) {
     path.join(MIRROR_DIR, "icons", icon.name),
   ], png);
   report(index + 1, ICONS.length, `${icon.name} ${icon.size}x${icon.size}`);
+  png.fill(0);
 }

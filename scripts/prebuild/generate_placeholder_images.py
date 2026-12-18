@@ -208,9 +208,12 @@ def generate(
     for done, flag in enumerate(flags, start=1):
         card = render(flag)
         file_name = f"{flag}.png"
-        card.save(out_dir / file_name, format="PNG", optimize=True)
-        written.append(out_dir / file_name)
-        card.save(mirror_dir / file_name, format="PNG", optimize=True)
-        written.append(mirror_dir / file_name)
+        try:
+            card.save(out_dir / file_name, format="PNG", optimize=True)
+            written.append(out_dir / file_name)
+            card.save(mirror_dir / file_name, format="PNG", optimize=True)
+            written.append(mirror_dir / file_name)
+        finally:
+            card.close()
         emit(done, len(flags), file_name)
     return written

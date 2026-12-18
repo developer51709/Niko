@@ -18,6 +18,7 @@ finished, and which artifact the running generator is writing:
 
 from __future__ import annotations
 
+import gc
 import json
 import os
 import shutil
@@ -91,6 +92,27 @@ def _site_icons(report: Report | None = None) -> list[Path]:
     if process.wait() != 0:
         raise RuntimeError(error or "node could not generate the site icons")
     return [ROOT / "web" / "public" / "favicon.svg"]
+
+
+def _release_image_caches() -> None:
+    """Drop cached image objects after each generator writes its files."""
+    for module_name in ("utils.image.spotify_card", "utils.image.lastfm_card", "utils.image.pil_tools"):
+        module = sys.modules.get(module_name)
+        if module is None:
+            continue
+        for attribute in ("_LOGO_CACHE", "_WORDMARK_CACHE", "_EMOJI_CACHE", "_PLACEHOLDER_CACHE"):
+            cache = getattr(module, attribute, None)
+            if not isinstance(cache, dict):
+                continue
+            for image in list(cache.values()):
+                close = getattr(image, "close", None)
+                if callable(close):
+                    try:
+                        close()
+                    except Exception:
+                        pass
+            cache.clear()
+    gc.collect()
 
 
 def _step(generate):
@@ -206,6 +228,8 @@ def main() -> int:
                 sys.stdout.flush()
             print(f"{paint(LABEL, 'Prebuild')}  {paint(ERROR, 'failed')}  {paint(LABEL, label)}  {paint(TRACK, '·')}  {paint(LABEL, _elapsed(started))}")
             raise
+        finally:
+            _release_image_caches()
         line = progress.finished()
         if interactive:
             sys.stdout.write(f"\r\x1b[2K{line}")

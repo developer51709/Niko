@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import v8 from "node:v8";
+import vm from "node:vm";
 import { Resvg } from "@resvg/resvg-js";
 import * as fontkit from "fontkit";
 import sharp from "sharp";
@@ -594,6 +596,44 @@ function createRasterTextPaths(texts: CardText[]) {
   return texts.map((item) => pathForText(fonts[item.weight], item.value, item.x, item.baseline, item.size, item.fill, item.anchor ?? "start", item.tracking ?? 0)).join("");
 }
 
+const CARD_MEMORY_RELEASE_INTERVAL = 4;
+let gcForCards: (() => void) | null | undefined;
+
+// resvg keeps each rendered RGBA buffer in native memory until its wrapper is
+// finalized. Finalizers run on the event loop after a GC, so release cards in
+// small batches instead of holding every rendered image in memory.
+async function releaseCardMemory() {
+  if (gcForCards === undefined) {
+    gcForCards = null;
+    try {
+      v8.setFlagsFromString("--expose-gc");
+      const gc = vm.runInNewContext("gc");
+      if (typeof gc === "function") gcForCards = gc as () => void;
+    } catch {
+      gcForCards = null;
+    }
+  }
+  gcForCards?.();
+  await new Promise<void>((resolve) => setImmediate(resolve));
+}
+
+function writeOgCardFiles(svgPath: string, pngPath: string, metadata: PageMetadata, avatar: string | null) {
+  const layout = cardLayout(metadata, Boolean(avatar));
+  const svg = createOgCardSvg(layout, avatar);
+  fs.mkdirSync(path.dirname(svgPath), { recursive: true });
+  fs.writeFileSync(svgPath, svg);
+  // Remove native SVG text before adding outlined glyph paths so the PNG
+  // contains each label only once. The SVG card retains its native text.
+  const rasterSvg = svg
+    .replace(/<text[^>]*>.*?<\/text>/gs, "")
+    .replace("</svg>", `${createRasterTextPaths(layout)}</svg>`);
+  const png = new Resvg(rasterSvg, {
+    fitTo: { mode: "width", value: 1200 },
+    font: { loadSystemFonts: false },
+  }).render().asPng();
+  fs.writeFileSync(pngPath, png);
+}
+
 function staticMetadataPlugin(): Plugin {
   let buildStarted = false;
   let buildFailed = false;
@@ -633,20 +673,11 @@ function staticMetadataPlugin(): Plugin {
         const assetPath = route || "home";
         const svgPath = path.join(dist, "og", `${assetPath}.svg`);
         const pngPath = path.join(dist, "og", `${assetPath}.png`);
-        const layout = cardLayout(metadata, Boolean(avatar));
-        const svg = createOgCardSvg(layout, avatar);
-        fs.mkdirSync(path.dirname(svgPath), { recursive: true });
-        fs.writeFileSync(svgPath, svg);
-        // Remove native SVG text before adding outlined glyph paths so the PNG
-        // contains each label only once. The SVG card retains its native text.
-        const rasterSvg = svg
-          .replace(/<text[^>]*>.*?<\/text>/gs, "")
-          .replace("</svg>", `${createRasterTextPaths(layout)}</svg>`);
-        const raster = new Resvg(rasterSvg, {
-          fitTo: { mode: "width", value: 1200 },
-        }).render();
-        fs.writeFileSync(pngPath, raster.asPng());
+        writeOgCardFiles(svgPath, pngPath, metadata, avatar);
         const completed = index + 1;
+        if (completed % CARD_MEMORY_RELEASE_INTERVAL === 0 || completed === totalPages) {
+          await releaseCardMemory();
+        }
         const ratio = completed / Math.max(1, totalPages);
         const percent = Math.round(ratio * 100);
         const filled = completed === totalPages

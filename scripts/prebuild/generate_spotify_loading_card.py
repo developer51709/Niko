@@ -20,6 +20,7 @@ The prebuild entry point runs it with:
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -127,16 +128,19 @@ _DRAWERS = {
 
 def _loading_frame(base: Image.Image, width: int, height: int, card_type: str, t: float) -> Image.Image:
     canvas = base.copy()
-    _wordmark(canvas, width)
-    _DRAWERS[card_type](canvas, width, height, t)
-    _footer(canvas, width, height, CARD_LAYOUTS[card_type][2], t)
+    try:
+        _wordmark(canvas, width)
+        _DRAWERS[card_type](canvas, width, height, t)
+        _footer(canvas, width, height, CARD_LAYOUTS[card_type][2], t)
 
-    # Keep the rounded corners transparent: the shared GIF saver writes the
-    # frame alpha into the palette's transparency slot so the card floats on
-    # whatever background Discord shows it on, exactly like the economy cards.
-    frame = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    frame.alpha_composite(canvas)
-    return frame
+        # Keep the rounded corners transparent: the shared GIF saver writes the
+        # frame alpha into the palette's transparency slot so the card floats on
+        # whatever background Discord shows it on, exactly like the economy cards.
+        frame = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        frame.alpha_composite(canvas)
+        return frame
+    finally:
+        canvas.close()
 
 
 def generate(out_dir: Path = OUT_DIR, report: Report | None = None) -> list[Path]:
@@ -146,17 +150,24 @@ def generate(out_dir: Path = OUT_DIR, report: Report | None = None) -> list[Path
     total = len(CARD_LAYOUTS)
     for done, (card_type, (width, height, _label)) in enumerate(CARD_LAYOUTS.items(), start=1):
         base = _make_canvas(width, height, radius=28)
-        frames = [
-            _loading_frame(base, width, height, card_type, index / FRAME_COUNT)
-            for index in range(FRAME_COUNT)
-        ]
+        try:
+            frames = [
+                _loading_frame(base, width, height, card_type, index / FRAME_COUNT)
+                for index in range(FRAME_COUNT)
+            ]
+        finally:
+            base.close()
         path = out_dir / CARD_FILE
-        _save_gif(frames, path)
+        try:
+            _save_gif(frames, path)
+        finally:
+            for frame in frames:
+                frame.close()
         written.append(path)
 
         if DIST_DIR.parent.is_dir():
             mirror = DIST_DIR / CARD_FILE
             mirror.parent.mkdir(parents=True, exist_ok=True)
-            mirror.write_bytes(path.read_bytes())
+            shutil.copyfile(path, mirror)
         emit(done, total, f"{CARD_FILE} {width}x{height}")
     return written

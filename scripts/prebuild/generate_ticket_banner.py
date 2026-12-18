@@ -328,7 +328,14 @@ def generate(
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     mirror_path.parent.mkdir(parents=True, exist_ok=True)
-    canvas.convert("RGB").save(out_path, format="PNG", optimize=True)
-    canvas.convert("RGB").save(mirror_path, format="PNG", optimize=True)
+    rgb = None
+    try:
+        rgb = canvas.convert("RGB")
+        rgb.save(out_path, format="PNG", optimize=True)
+        rgb.save(mirror_path, format="PNG", optimize=True)
+    finally:
+        if rgb is not None:
+            rgb.close()
+        canvas.close()
     emit(1, 1, out_path.name)
     return [out_path, mirror_path]

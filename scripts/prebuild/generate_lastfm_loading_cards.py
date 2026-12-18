@@ -22,6 +22,7 @@ The prebuild entry point runs it with:
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -197,11 +198,14 @@ CARD_LAYOUTS = {
 
 def _frame(base: Image.Image, width: int, height: int, drawer, t: float) -> Image.Image:
     canvas = base.copy()
-    _wordmark(canvas, t)
-    drawer(canvas, width, height, t)
-    frame = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    frame.alpha_composite(canvas)
-    return frame
+    try:
+        _wordmark(canvas, t)
+        drawer(canvas, width, height, t)
+        frame = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        frame.alpha_composite(canvas)
+        return frame
+    finally:
+        canvas.close()
 
 
 def _render_card(name: str, width: int, height: int, drawer, out_dir: Path) -> Path:
@@ -210,17 +214,24 @@ def _render_card(name: str, width: int, height: int, drawer, out_dir: Path) -> P
     # instead of drawing the skeletons — it roughly doubles every GIF. The
     # placeholder therefore warms to the finished card's tint on swap.
     base = _make_canvas(width, height, radius=28)
-    frames = [
-        _frame(base, width, height, drawer, index / FRAME_COUNT)
-        for index in range(FRAME_COUNT)
-    ]
+    try:
+        frames = [
+            _frame(base, width, height, drawer, index / FRAME_COUNT)
+            for index in range(FRAME_COUNT)
+        ]
+    finally:
+        base.close()
     path = out_dir / f"{name}.gif"
-    _save_gif(frames, path)
+    try:
+        _save_gif(frames, path)
+    finally:
+        for frame in frames:
+            frame.close()
 
     if DIST_DIR.parent.is_dir():
         mirror = DIST_DIR / f"{name}.gif"
         mirror.parent.mkdir(parents=True, exist_ok=True)
-        mirror.write_bytes(path.read_bytes())
+        shutil.copyfile(path, mirror)
     return path
 
 

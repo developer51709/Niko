@@ -356,15 +356,17 @@ def generate(out_dir: Path = OUT_DIR, report: Report | None = None) -> list[Path
     for done, language in enumerate(CARD_COPY, start=1):
         # RGBA on purpose: the corners outside the card stay transparent.
         card = render(language)
+        try:
+            path = out_dir / f"{language}.png"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            card.save(path, format="PNG", optimize=True)
+            written.append(path)
 
-        path = out_dir / f"{language}.png"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        card.save(path, format="PNG", optimize=True)
-        written.append(path)
-
-        mirror = DIST_DIR / f"{language}.png"
-        mirror.parent.mkdir(parents=True, exist_ok=True)
-        card.save(mirror, format="PNG", optimize=True)
-        written.append(mirror)
+            mirror = DIST_DIR / f"{language}.png"
+            mirror.parent.mkdir(parents=True, exist_ok=True)
+            card.save(mirror, format="PNG", optimize=True)
+            written.append(mirror)
+        finally:
+            card.close()
         emit(done, total, f"{language}.png")
     return written

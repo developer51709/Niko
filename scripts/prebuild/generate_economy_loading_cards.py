@@ -30,6 +30,7 @@ The prebuild entry point runs it with:
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
@@ -392,47 +393,64 @@ _DRAWERS = {
 
 def _loading_frame(base: Image.Image, width: int, height: int, card_type: str, t: float) -> Image.Image:
     canvas = base.copy()
-    _wordmark(canvas, width, card_type)
-    _DRAWERS[card_type](canvas, width, height, t)
-    _footer(
-        canvas,
-        width,
-        height,
-        CARD_LAYOUTS[card_type][2],
-        t,
-        FOOTER_TEXT.get(card_type),
-    )
+    try:
+        _wordmark(canvas, width, card_type)
+        _DRAWERS[card_type](canvas, width, height, t)
+        _footer(
+            canvas,
+            width,
+            height,
+            CARD_LAYOUTS[card_type][2],
+            t,
+            FOOTER_TEXT.get(card_type),
+        )
 
-    frame = Image.new("RGBA", (width, height), (0, 0, 0, 0))
-    frame.alpha_composite(canvas)
-    return frame
+        frame = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+        frame.alpha_composite(canvas)
+        return frame
+    finally:
+        canvas.close()
 
 
 def _to_palette(frame: Image.Image, palette: Image.Image) -> Image.Image:
     """Map an RGBA frame onto the shared palette, keeping its alpha as a key."""
-    quantized = frame.convert("RGB").quantize(palette=palette, dither=Image.NONE)
+    rgb = frame.convert("RGB")
+    try:
+        quantized = rgb.quantize(palette=palette, dither=Image.NONE)
+    finally:
+        rgb.close()
     transparent = frame.getchannel("A").point(lambda value: 255 if value < 128 else 0)
-    quantized.paste(TRANSPARENT_INDEX, mask=transparent)
+    try:
+        quantized.paste(TRANSPARENT_INDEX, mask=transparent)
+    finally:
+        transparent.close()
     return quantized
 
 
 def _save_gif(frames: list[Image.Image], path: Path) -> None:
     """Write a shared-palette GIF so the size stays reasonable."""
-    palette = frames[0].convert("RGB").quantize(
-        colors=TRANSPARENT_INDEX, method=Image.MEDIANCUT
-    )
+    first = frames[0].convert("RGB")
+    try:
+        palette = first.quantize(colors=TRANSPARENT_INDEX, method=Image.MEDIANCUT)
+    finally:
+        first.close()
     paletted = [_to_palette(frame, palette) for frame in frames]
     path.parent.mkdir(parents=True, exist_ok=True)
-    paletted[0].save(
-        path,
-        save_all=True,
-        append_images=paletted[1:],
-        duration=FRAME_MS,
-        loop=0,
-        optimize=True,
-        disposal=2,
-        transparency=TRANSPARENT_INDEX,
-    )
+    try:
+        paletted[0].save(
+            path,
+            save_all=True,
+            append_images=paletted[1:],
+            duration=FRAME_MS,
+            loop=0,
+            optimize=True,
+            disposal=2,
+            transparency=TRANSPARENT_INDEX,
+        )
+    finally:
+        for image in paletted:
+            image.close()
+        palette.close()
 
 
 def _shop_files() -> dict[str, int]:
@@ -452,17 +470,24 @@ def _shop_files() -> dict[str, int]:
 
 def _render_card(card_type: str, width: int, height: int, file_name: str, out_dir: Path) -> Path:
     base = _make_canvas(width, height, radius=28)
-    frames = [
-        _loading_frame(base, width, height, card_type, index / FRAME_COUNT)
-        for index in range(FRAME_COUNT)
-    ]
+    try:
+        frames = [
+            _loading_frame(base, width, height, card_type, index / FRAME_COUNT)
+            for index in range(FRAME_COUNT)
+        ]
+    finally:
+        base.close()
     path = out_dir / file_name
-    _save_gif(frames, path)
+    try:
+        _save_gif(frames, path)
+    finally:
+        for frame in frames:
+            frame.close()
 
     if DIST_DIR.parent.is_dir():
         mirror = DIST_DIR / file_name
         mirror.parent.mkdir(parents=True, exist_ok=True)
-        mirror.write_bytes(path.read_bytes())
+        shutil.copyfile(path, mirror)
     return path
 
 
