@@ -663,6 +663,49 @@ def revoke_key(user_id: str, key_id: str, *, allow_any: bool = False) -> bool:
     return True
 
 
+def revoke_leaked_key(raw_key: str, *, reason: str = "leaked_in_discord") -> dict | None:
+    """Revoke the key whose raw value was exposed in a public message.
+
+    Returns the key details needed for the security notice, including
+    ``revoked`` to show whether this call stopped an active key. Returns None
+    when the token does not match any stored key.
+    """
+    token = str(raw_key or "").strip()
+    if not token:
+        return None
+    digest = _hash_key(token)
+    with _LOCK:
+        store = _load()
+        matched_id = ""
+        key = None
+        for key_id, candidate in store["keys"].items():
+            if not isinstance(candidate, dict):
+                continue
+            stored = str(candidate.get("hash") or "")
+            if stored and hmac.compare_digest(stored, digest):
+                matched_id = str(key_id)
+                key = candidate
+                break
+        if key is None:
+            return None
+        info = {
+            "id": str(key.get("id") or matched_id),
+            "user_id": str(key.get("user_id") or ""),
+            "name": str(key.get("name") or "API key"),
+            "prefix": str(key.get("prefix") or ""),
+            "application_id": str(key.get("application_id") or "") or None,
+            "already_revoked": bool(key.get("revoked_at")),
+            "revoked": False,
+        }
+        if info["already_revoked"]:
+            return info
+        key["revoked_at"] = _now()
+        key["revoked_reason"] = str(reason or "leaked_in_discord")
+        _save(store)
+        info["revoked"] = True
+        return info
+
+
 def _own_key(store: dict, key_id: str, user_id: str, *, allow_any: bool) -> dict:
     """The key this account may change, or LookupError when it holds none."""
     key = store["keys"].get(str(key_id or "").strip())
