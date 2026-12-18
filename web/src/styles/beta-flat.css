@@ -289,9 +289,7 @@ html:root body :is(
   .auth-card,
   .changelog-change-group,
   .changelog-commit,
-  .status-node,
-  .status-host-card,
-  .status-locale-card,
+  .status-notices,
   .status-section,
   .status-metric,
   .status-verdict,
@@ -362,7 +360,6 @@ html:root body :is(
   .changelog-highlight-mini,
   .changelog-metric,
   .changelog-chart-container .chart-metric,
-  .status-section-body,
   .docs-page .search-results-footer,
   .docs-page .search-result-item,
   .docs-page .docs-category-filters,
@@ -672,6 +669,11 @@ html:root body :is(
   .search-results-header,
   .search-results-footer,
   .status-section-body,
+  .status-shard-figures,
+  .status-node-figures,
+  .status-shard-figures span + span,
+  .status-node-figures span + span,
+  .status-host-facts,
   .not-found-links,
   .legal-copy section,
   .owner-catalogue-langs li,
@@ -1040,11 +1042,11 @@ html:root body :is(
   .status-section-icon,
   .status-cog,
   .status-shard,
+  .status-node,
   .status-locale-block,
   .status-locale-code,
   .status-incident,
-  .status-maintenance-row,
-  .status-maintenance-kind
+  .status-maintenance-row
 ) {
   background: var(--beta-card-muted) !important;
   border: 0 !important;
@@ -1063,14 +1065,32 @@ html:root .status-incident-timeline {
 html:root .status-cog::before,
 html:root .status-shard::before,
 html:root .status-node::before {
-  background: var(--beta-card-raised) !important;
+  background: color-mix(in srgb, var(--beta-ink) 22%, var(--beta-card)) !important;
   box-shadow: none !important;
+}
+
+html:root .status-cog-ok::before,
+html:root .status-shard-ok::before,
+html:root .status-node-ok::before {
+  background: var(--beta-sage) !important;
+}
+
+html:root .status-cog-warn::before,
+html:root .status-shard-warn::before,
+html:root .status-node-warn::before {
+  background: #e9c877 !important;
+}
+
+html:root .status-cog-bad::before,
+html:root .status-shard-bad::before,
+html:root .status-node-bad::before {
+  background: var(--beta-error) !important;
 }
 
 html:root .status-cog-wait::before,
 html:root .status-shard-wait::before,
 html:root .status-node-wait::before {
-  background: color-mix(in srgb, #e9c877 55%, var(--beta-card)) !important;
+  background: var(--beta-accent) !important;
 }
 
 html:root .status-meter.is-near > span {
@@ -1079,6 +1099,27 @@ html:root .status-meter.is-near > span {
 
 html:root .status-meter.is-partial > span {
   background-color: var(--beta-error) !important;
+}
+
+/* Translation coverage is a progress bar, not an error: keep partial rows on
+   the accent tone while host pressure still uses the error tone above. */
+html:root .site-content .status-page .status-locale-card .status-meter.is-partial > span {
+  background-color: color-mix(in srgb, var(--beta-accent) 65%, var(--beta-card)) !important;
+}
+
+/* Status page tiles sit one surface step above the section card. */
+html:root .site-content .status-page .status-locale-card {
+  background: var(--beta-card-raised) !important;
+  border: 0 !important;
+  border-radius: var(--beta-tile-radius) !important;
+}
+
+html:root .site-content .status-page .status-locale-card:hover {
+  background: color-mix(in srgb, var(--beta-card-raised) 90%, var(--beta-ink)) !important;
+}
+
+html:root .site-content .status-page :is(.status-cog, .status-shard, .status-node):hover {
+  background: var(--beta-card-raised) !important;
 }
 
 /* ── Staff analytics: invocation mix ────────────────────────────────────── */
