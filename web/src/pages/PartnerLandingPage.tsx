@@ -4,6 +4,7 @@ import { Footer } from "../components/Footer";
 import { Icon } from "../components/Icon";
 import { PublicHeader } from "../components/PublicHeader";
 import { useBotConfig } from "../hooks/useBotConfig";
+import { useStrings } from "../i18n";
 import { siteHref } from "../router";
 import type { PartnerPublic } from "../types";
 
@@ -14,6 +15,7 @@ import type { PartnerPublic } from "../types";
  */
 export function PartnerLandingPage({ slug }: { slug: string }) {
   const config = useBotConfig();
+  const { t } = useStrings("partner-landing");
   const [partner, setPartner] = useState<PartnerPublic | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -28,7 +30,11 @@ export function PartnerLandingPage({ slug }: { slug: string }) {
         if (active) setPartner(result.partner);
       })
       .catch((reason) => {
-        if (active) setError(reason instanceof Error ? reason.message : "Partner not found.");
+        if (!active) return;
+        // The API says "Partner not found." for a missing or inactive link;
+        // the catalogue carries the translated wording for that case.
+        const message = reason instanceof Error ? reason.message : "";
+        setError(message && message !== "Partner not found." ? message : "");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -45,41 +51,37 @@ export function PartnerLandingPage({ slug }: { slug: string }) {
         {loading ? (
           <div className="partner-landing-state">
             <span className="loading-ring" />
-            <p>Loading partner page…</p>
+            <p>{t("loading")}</p>
           </div>
         ) : error || !partner ? (
           <div className="partner-landing-state">
-            <span className="eyebrow">Partner not found</span>
-            <h1>That partner link is not active.</h1>
-            <p>{error || "This partner page does not exist or is no longer active."}</p>
-            <a className="button button-primary" href={siteHref("/")}>Back to Niko</a>
+            <span className="eyebrow">{t("error.eyebrow")}</span>
+            <h1>{t("error.title")}</h1>
+            <p>{error || t("error.body")}</p>
+            <a className="button button-primary" href={siteHref("/")}>{t("error.back")}</a>
           </div>
         ) : (
           <>
             <section className="partner-hero partner-landing-hero">
               <div className="partner-hero-copy">
-                <div className="eyebrow">Official Niko partner</div>
+                <div className="eyebrow">{t("hero.eyebrow")}</div>
                 <h1>
                   {partner.guild_name}
                   <br />
-                  <em>is an official Niko partner.</em>
+                  <em>{t("hero.titleEm")}</em>
                 </h1>
-                <p>
-                  {partner.guild_name} uses Niko for moderation, tickets, leveling, music and
-                  more. If you run a Discord server and want the same tools, you can add Niko
-                  with the button below.
-                </p>
+                <p>{t("hero.body", { name: partner.guild_name })}</p>
                 <div className="partner-actions">
                   <a className="button button-primary" href={inviteUrl} target="_blank" rel="noreferrer">
-                    Add Niko to your server <Icon name="external" />
+                    {t("hero.add")} <Icon name="external" />
                   </a>
                   <a className="button button-muted" href={siteHref("/discord")}>
-                    Join the support server <Icon name="arrow" />
+                    {t("hero.support")} <Icon name="arrow" />
                   </a>
                 </div>
               </div>
 
-              <div className="partner-card partner-card-official" aria-label="Official partner">
+              <div className="partner-card partner-card-official" aria-label={t("card.aria")}>
                 <div className="partner-card-inner">
                   <div className="partner-card-head">
                     {partner.guild_icon_url ? (
@@ -89,66 +91,60 @@ export function PartnerLandingPage({ slug }: { slug: string }) {
                     )}
                     <div>
                       <strong>{partner.guild_name}</strong>
-                      <small>Official Niko partner</small>
+                      <small>{t("card.subtitle")}</small>
                     </div>
                   </div>
-                  <p className="partner-card-lead">
-                    A quick look at what Niko handles on a Discord server.
-                  </p>
+                  <p className="partner-card-lead">{t("card.lead")}</p>
                   <div className="partner-card-section">
-                    <p className="partner-card-heading">What Niko covers</p>
+                    <p className="partner-card-heading">{t("card.heading")}</p>
                     <ul>
-                      <li><b>Moderation:</b> warnings, timeouts and AutoMod with clear reasons</li>
-                      <li><b>Community:</b> levels, coins, games and music</li>
-                      <li><b>Support:</b> private tickets, a help forum and a web dashboard</li>
+                      <li><b>{t("card.moderation")}</b> {t("card.moderation.body")}</li>
+                      <li><b>{t("card.community")}</b> {t("card.community.body")}</li>
+                      <li><b>{t("card.support")}</b> {t("card.support.body")}</li>
                     </ul>
                   </div>
                 </div>
-                <span className="partner-card-caption">One of our partner servers</span>
+                <span className="partner-card-caption">{t("card.caption")}</span>
               </div>
             </section>
 
             <section className="partner-section">
               <div className="partner-section-heading">
-                <div className="section-kicker">About Niko</div>
-                <h2>A Discord bot for moderation, tickets and more.</h2>
-                <p>
-                  Niko handles moderation, tickets, levels, music and other server tools from one
-                  bot. You set it up from the web dashboard, so your staff does not need to learn
-                  a long list of commands.
-                </p>
+                <div className="section-kicker">{t("section.kicker")}</div>
+                <h2>{t("section.title")}</h2>
+                <p>{t("section.body")}</p>
               </div>
               <div className="partner-grid">
                 <article className="partner-tile">
                   <span className="partner-tile-icon"><Icon name="shield" /></span>
-                  <h3>Moderation with clear reasons</h3>
-                  <p>Warnings, timeouts and AutoMod show the reason for each action, so members know what went wrong.</p>
+                  <h3>{t("tile.moderation.title")}</h3>
+                  <p>{t("tile.moderation.body")}</p>
                 </article>
                 <article className="partner-tile">
                   <span className="partner-tile-icon"><Icon name="chart" /></span>
-                  <h3>More to do between chats</h3>
-                  <p>Members can earn levels and coins, play games, listen to music and enter the weekly lottery.</p>
+                  <h3>{t("tile.fun.title")}</h3>
+                  <p>{t("tile.fun.body")}</p>
                 </article>
                 <article className="partner-tile">
                   <span className="partner-tile-icon"><Icon name="message" /></span>
-                  <h3>Tickets and a help forum</h3>
-                  <p>Private tickets keep sensitive issues out of public chat, and the help forum lets members ask questions that others can answer.</p>
+                  <h3>{t("tile.support.title")}</h3>
+                  <p>{t("tile.support.body")}</p>
                 </article>
               </div>
             </section>
 
             <section className="partner-cta">
               <div>
-                <div className="section-kicker">Supported by {partner.guild_name}</div>
-                <h2>Want Niko on your server?</h2>
-                <p>Add it with the button below. If you have questions, ask in the support server.</p>
+                <div className="section-kicker">{t("cta.kicker", { name: partner.guild_name })}</div>
+                <h2>{t("cta.title")}</h2>
+                <p>{t("cta.body")}</p>
               </div>
               <div className="partner-cta-actions">
                 <a className="button button-primary" href={inviteUrl} target="_blank" rel="noreferrer">
-                  Add Niko to your server <Icon name="external" />
+                  {t("hero.add")} <Icon name="external" />
                 </a>
                 <a className="button button-muted" href={siteHref("/discord")}>
-                  Join the support server <Icon name="arrow" />
+                  {t("hero.support")} <Icon name="arrow" />
                 </a>
               </div>
             </section>
