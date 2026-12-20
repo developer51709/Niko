@@ -3864,4 +3864,22 @@ html:root body:has(.staff-page) .owner-devtools[data-side="right"] .owner-devtoo
   }
 }
 
+/* On the narrowest phones there is no empty space between the logo and the
+   menu button, so keep the devtools pill inside that gap instead of over it. */
+@media (max-width: 380px) {
+  html:root body:has(.staff-page) .owner-devtools,
+  html:root body:has(.staff-page) .owner-devtools[data-side="right"] {
+    left: 132px;
+    right: 84px;
+  }
+}
+
+/* A desktop scrollbar eats into a 320px window; let the dashboard shrink to the
+   space that is actually left instead of keeping a horizontal scrollbar. */
+@media (max-width: 335px) {
+  html:root body:has(.dashboard-layout) {
+    min-width: 0;
+  }
+}
+
 

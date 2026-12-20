@@ -82,7 +82,7 @@ function Fold({
         </>
       )}
     >
-      {children}
+      <div className="owner-fold-body">{children}</div>
     </Disclosure>
   );
 }
@@ -192,6 +192,7 @@ function LocaleDetailDialog({
 }) {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const modalRef = useRef<HTMLElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const [detail, setDetail] = useState<OwnerLocaleDetail | null>(null);
@@ -218,15 +219,44 @@ function LocaleDetailDialog({
   }, [target.kind, target.page, target.language, reloadKey]);
 
   useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const handle = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
         onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const root = modalRef.current;
+      if (!root) return;
+      const focusable = Array.from(root.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => element.getClientRects().length > 0);
+      if (!focusable.length) {
+        event.preventDefault();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
       }
     };
     document.addEventListener("keydown", handle);
     closeRef.current?.focus({ preventScroll: true });
-    return () => document.removeEventListener("keydown", handle);
+    return () => {
+      document.removeEventListener("keydown", handle);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+    };
   }, []);
 
   return createPortal(
@@ -238,6 +268,7 @@ function LocaleDetailDialog({
       }}
     >
       <section
+        ref={modalRef}
         className={`modal-card owner-locale-modal${closing ? " is-closing" : ""}`}
         role="dialog"
         aria-modal="true"
@@ -257,8 +288,15 @@ function LocaleDetailDialog({
             </h3>
             <p>{t("owner.locales.detail.body")}</p>
           </div>
-          <button ref={closeRef} type="button" className="button button-muted" onClick={onClose}>
-            {t("owner.locales.detail.close")}
+          <button
+            ref={closeRef}
+            type="button"
+            className="dialog-close"
+            onClick={onClose}
+            aria-label={t("owner.locales.detail.close")}
+            title={t("owner.locales.detail.close")}
+          >
+            <Icon name="close" />
           </button>
         </div>
 

@@ -363,11 +363,12 @@
 }
 .owner-catalogue-lang:hover .owner-catalogue-lang-arrow { transform: translateX(2px); opacity: 1; color: var(--accent-dark); }
 
-/* The language details popup. */
-.owner-locale-backdrop {
+/* The language details popup. It sits above the owner devtools button, and
+   its header stays in place while a long missing-key list scrolls below it. */
+html:root body .modal-backdrop.owner-locale-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 2200;
+  z-index: 5000;
   display: grid;
   place-items: center;
   padding: 24px;
@@ -375,14 +376,33 @@
   height: 100dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
+  background: color-mix(in srgb, var(--theme-canvas) 76%, transparent) !important;
 }
-.owner-locale-modal {
+html:root body .modal-card.owner-locale-modal {
+  display: flex;
+  flex-direction: column;
   width: min(660px, 100%) !important;
   max-height: min(760px, calc(100vh - 48px));
   max-height: min(760px, calc(100dvh - 48px));
-  overflow-y: auto;
+  padding: 24px !important;
+  overflow: hidden;
   overscroll-behavior: contain;
   text-align: left;
+}
+html:root body .modal-card.owner-locale-modal > .panel-heading {
+  flex: 0 0 auto;
+}
+html:root body .modal-card.owner-locale-modal .owner-locale-body,
+html:root body .modal-card.owner-locale-modal .owner-locale-loading {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+html:root body .modal-card.owner-locale-modal .owner-locale-body {
+  align-content: start;
+  padding-right: 4px;
 }
 .owner-locale-modal .panel-heading p { max-width: 52ch; }
 .owner-locale-body { display: grid; gap: 18px; }
@@ -610,6 +630,9 @@
 }
 
 @media (max-width: 520px) {
+  html:root body .modal-backdrop.owner-locale-backdrop { padding: 12px; }
+  html:root body .modal-card.owner-locale-modal { padding: 18px !important; }
+  html:root body .modal-card.owner-locale-modal > .panel-heading { margin-bottom: 14px !important; }
   .owner-card { padding: 12px; border-radius: 13px; }
   .owner-card-actions { width: 100%; }
   .owner-card-actions .button {
