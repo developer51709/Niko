@@ -1,6 +1,21 @@
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
-import { useReducedMotion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import { Activity, BarChart3, Hash, Users } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  LabelList,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+  type DotItemDotProps,
+} from "recharts";
 import Tabs, { type TabItem } from "../ui/tabs";
 import type { ServerStats } from "../../types";
 import { formatNumber } from "../../utils/format";
@@ -12,6 +27,12 @@ type Props = { stats: ServerStats };
 
 function dayLabel(date: string) {
   return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(`${date}T12:00:00`));
+}
+
+function axisTick(value: number) {
+  if (value < 1000) return String(value);
+  const compact = value / 1000;
+  return `${Number.isInteger(compact) ? compact : compact.toFixed(1)}k`;
 }
 
 function reportingWindow(activity: ServerStats["activity"], t: Translate) {
@@ -62,8 +83,8 @@ function weeklyTrend(activity: ServerStats["activity"], t: Translate) {
 /**
  * The one day a chart is inspecting. Touch screens have no hover state, so a
  * tap (or a drag across the plot) selects a day and its readout stays visible;
- * mouse users still get the old hover preview, and the arrow keys walk the
- * range for keyboards.
+ * mouse users still get the hover tooltip, and the arrow keys walk the range
+ * for keyboards.
  */
 function useDayScrub(count: number) {
   const [selected, setSelected] = useState<number | null>(null);
@@ -101,45 +122,98 @@ function handleDayKeyDown(event: ReactKeyboardEvent<HTMLElement>, move: (delta: 
   move(delta);
 }
 
+function indexFromPointer(box: DOMRect, clientX: number, left: number, right: number, count: number) {
+  if (!box.width || !count) return 0;
+  const usable = Math.max(1, box.width - left - right);
+  const ratio = Math.min(1, Math.max(0, (clientX - box.left - left) / usable));
+  return ratio * Math.max(0, count - 1);
+}
+
+type MessagePoint = {
+  date: string;
+  label: string;
+  messages: number;
+};
+
+type MemberPoint = {
+  date: string;
+  label: string;
+  joins: number;
+  leaves: number;
+};
+
+type LayoutPoint = {
+  label: string;
+  value: number;
+  color: string;
+};
+
+function MessageTooltip({ active, payload, t }: {
+  active?: boolean;
+  payload?: readonly { value?: number | string; payload?: MessagePoint }[];
+  t: Translate;
+}) {
+  const point = payload?.[0]?.payload;
+  if (!active || !point) return null;
+  return <div className="server-chart-tooltip">
+    <strong>{dayLabel(point.date)}</strong>
+    <span>{t("stats.messageCount", { count: formatNumber(point.messages) })}</span>
+  </div>;
+}
+
+function MemberTooltip({ active, payload, t }: {
+  active?: boolean;
+  payload?: readonly { payload?: MemberPoint }[];
+  t: Translate;
+}) {
+  const point = payload?.[0]?.payload;
+  if (!active || !point) return null;
+  return <div className="server-chart-tooltip">
+    <strong>{dayLabel(point.date)}</strong>
+    <div className="server-tooltip-row"><span><i className="join-key" />{t("stats.joined")}</span><b>{formatNumber(point.joins)}</b></div>
+    <div className="server-tooltip-row"><span><i className="leave-key" />{t("stats.left")}</span><b>{formatNumber(point.leaves)}</b></div>
+  </div>;
+}
+
+function LayoutTooltip({ active, payload }: {
+  active?: boolean;
+  payload?: readonly { payload?: LayoutPoint }[];
+}) {
+  const point = payload?.[0]?.payload;
+  if (!active || !point) return null;
+  return <div className="server-chart-tooltip">
+    <strong>{point.label}</strong>
+    <span>{formatNumber(point.value)}</span>
+  </div>;
+}
+
 function MessageChart({ stats }: Props) {
   const { t } = useStrings("dashboard");
-  const values = stats.activity.map((day) => day.messages);
-  const total = values.reduce((sum, value) => sum + value, 0);
-  const busiest = stats.activity.reduce((best, day) => day.messages > best.messages ? day : best, stats.activity[0] || { date: "", messages: 0, joins: 0, leaves: 0 });
-  const max = Math.max(1, ...values);
-  const plotLeft = 40;
-  const plotRight = 322;
-  const plotTop = 14;
-  const plotBottom = 106;
-  const xAt = (index: number) => values.length > 1 ? plotLeft + (index * (plotRight - plotLeft)) / (values.length - 1) : (plotLeft + plotRight) / 2;
-  const yAt = (value: number) => plotBottom - (value / max) * (plotBottom - plotTop);
-  const points = values.map((value, index) => `${xAt(index)},${yAt(value)}`).join(" ");
-  const area = values.length ? `${plotLeft},${plotBottom} ${points} ${plotRight},${plotBottom}` : "";
-  const ticks = [0, 0.33, 0.66, 1].map((fraction) => ({
-    y: plotBottom - fraction * (plotBottom - plotTop),
-    value: Math.round(max * fraction),
-  }));
-  const chartRef = useRef<SVGSVGElement>(null);
-  const { selected, select, move, clear } = useDayScrub(values.length);
-  const selectedDay = selected === null ? null : stats.activity[selected] || null;
-  // Map the pointer through the SVG's own coordinate system, so a tap lands on
-  // the same day whether the plot is letterboxed on a wide panel or squeezed
-  // onto a phone.
+  const reduceMotion = useReducedMotion();
+  const points = useMemo<MessagePoint[]>(() => stats.activity.map((day) => ({
+    date: day.date,
+    label: dayLabel(day.date),
+    messages: day.messages,
+  })), [stats.activity]);
+  const total = points.reduce((sum, point) => sum + point.messages, 0);
+  const busiest = points.reduce((best, point) => point.messages > best.messages ? point : best, points[0] || { date: "", label: "", messages: 0 });
+  const chartRef = useRef<HTMLDivElement>(null);
+  const { selected, select, move, clear } = useDayScrub(points.length);
+  const selectedDay = selected === null ? null : points[selected] || null;
   const pick = (clientX: number) => {
-    const svg = chartRef.current;
-    const matrix = svg?.getScreenCTM();
-    if (!svg || !matrix || !values.length) return;
-    const point = svg.createSVGPoint();
-    point.x = clientX;
-    point.y = 0;
-    const localX = point.matrixTransform(matrix.inverse()).x;
-    const step = values.length > 1 ? (plotRight - plotLeft) / (values.length - 1) : 0;
-    select(step ? Math.round((localX - plotLeft) / step) : 0);
+    const box = chartRef.current?.getBoundingClientRect();
+    if (box) select(indexFromPointer(box, clientX, 42, 10, points.length));
   };
 
   return <div className="server-chart-wrap">
-    <div className="server-chart-heading"><div><span>{t("stats.messagesAcrossPeriod")}</span><strong>{formatNumber(total)}</strong></div><small>{reportingWindow(stats.activity, t)}</small></div>
-    <div className="server-chart-insights"><span>{t("stats.dailyAverage")} <strong>{formatNumber(stats.activity.length ? Math.round(total / stats.activity.length) : 0)}</strong></span><span>{t("stats.busiestDay")} <strong>{busiest.date ? `${formatNumber(busiest.messages)} · ${dayLabel(busiest.date)}` : t("stats.noData")}</strong></span></div>
+    <div className="server-chart-heading">
+      <div><span>{t("stats.messagesAcrossPeriod")}</span><strong>{formatNumber(total)}</strong></div>
+      <small>{reportingWindow(stats.activity, t)}</small>
+    </div>
+    <div className="server-chart-insights">
+      <span>{t("stats.dailyAverage")} <strong>{formatNumber(points.length ? Math.round(total / points.length) : 0)}</strong></span>
+      <span>{t("stats.busiestDay")} <strong>{busiest.date ? `${formatNumber(busiest.messages)} · ${dayLabel(busiest.date)}` : t("stats.noData")}</strong></span>
+    </div>
     {total > 0 ? <>
       <div className={`server-chart-readout${selectedDay ? " is-active" : ""}`} aria-live="polite" aria-atomic="true">
         {selectedDay
@@ -147,57 +221,118 @@ function MessageChart({ stats }: Props) {
           : <span>{t("stats.tapForCounts")}</span>}
       </div>
       <div
+        ref={chartRef}
         className="server-chart-interactive"
         role="group"
         tabIndex={0}
         aria-label={t("stats.messageChartAria")}
         onKeyDown={(event) => handleDayKeyDown(event, move)}
+        onPointerDown={(event) => { capturePointer(event); pick(event.clientX); }}
+        onPointerMove={(event) => { if (event.pointerType === "mouse" || event.buttons) pick(event.clientX); }}
+        onPointerLeave={(event) => { if (event.pointerType === "mouse" && !event.buttons) clear(); }}
       >
-        <svg
-          ref={chartRef}
-          className="server-line-chart is-interactive"
-          viewBox="0 0 336 122"
-          aria-hidden="true"
-          onPointerDown={(event) => { capturePointer(event); pick(event.clientX); }}
-          onPointerMove={(event) => { if (event.pointerType === "mouse" || event.buttons) pick(event.clientX); }}
-          onPointerLeave={(event) => { if (event.pointerType === "mouse" && !event.buttons) clear(); }}
-        >
-          <defs><linearGradient id="message-area-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="var(--accent)" stopOpacity=".24" /><stop offset="100%" stopColor="var(--accent)" stopOpacity="0" /></linearGradient></defs>
-          {ticks.map((tick, index) => <g key={index}><line x1={plotLeft} x2={plotRight} y1={tick.y} y2={tick.y} className="server-chart-gridline" /><text x="34" y={tick.y + 3} textAnchor="end" className="server-chart-axis-label">{formatNumber(tick.value)}</text></g>)}
-          {selected !== null && stats.activity[selected] && <line x1={xAt(selected)} x2={xAt(selected)} y1={plotTop} y2={plotBottom} className="server-chart-guide" />}
-          <polygon points={area} fill="url(#message-area-fill)" />
-          <polyline points={points} className="server-chart-line" />
-          {stats.activity.map((day, index) => <circle key={day.date} cx={xAt(index)} cy={yAt(day.messages)} r={index === selected ? 4.5 : 3} className={`server-chart-point${index === selected ? " is-selected" : ""}`} />)}
-        </svg>
+        <ResponsiveContainer width="100%" height={168}>
+          <AreaChart
+            accessibilityLayer={false}
+            data={points}
+            margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
+          >
+            <defs>
+              <linearGradient id="server-message-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.34} />
+                <stop offset="100%" stopColor="var(--accent)" stopOpacity={0.02} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid vertical={false} stroke="var(--line-soft)" strokeDasharray="3 5" />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              minTickGap={14}
+              interval="preserveStartEnd"
+              tick={{ fill: "var(--dim)", fontSize: 9 }}
+            />
+            <YAxis
+              width={40}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={6}
+              allowDecimals={false}
+              tickFormatter={(value) => axisTick(Number(value))}
+              tick={{ fill: "var(--dim)", fontSize: 9 }}
+            />
+            <Tooltip
+              cursor={{ stroke: "var(--line)", strokeDasharray: "3 3" }}
+              wrapperStyle={{ outline: "none" }}
+              content={<MessageTooltip t={t} />}
+            />
+            {selectedDay && <ReferenceLine
+              x={selectedDay.label}
+              className="server-chart-guide"
+              stroke="var(--accent)"
+              strokeDasharray="3 3"
+              strokeOpacity={0.45}
+            />}
+            <Area
+              type="monotone"
+              dataKey="messages"
+              stroke="var(--accent)"
+              strokeWidth={2.5}
+              fill="url(#server-message-fill)"
+              activeDot={false}
+              isAnimationActive={!reduceMotion}
+              animationDuration={650}
+              animationEasing="ease-out"
+              dot={(props: DotItemDotProps) => {
+                const active = props.index === selected;
+                return <circle
+                  cx={props.cx}
+                  cy={props.cy}
+                  r={active ? 4.5 : 2.6}
+                  className={`server-chart-point${active ? " is-selected" : ""}`}
+                />;
+              }}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
       </div>
-      <div className="server-chart-days">{stats.activity.filter((_, index) => index % 2 === 0 || index === stats.activity.length - 1).map((day) => <span key={day.date}>{dayLabel(day.date)}</span>)}</div>
     </> : <div className="server-chart-empty">{t("stats.noMessages")}</div>}
   </div>;
 }
 
 function MemberChart({ stats }: Props) {
   const { t } = useStrings("dashboard");
-  const joined = stats.activity.reduce((sum, day) => sum + day.joins, 0);
-  const left = stats.activity.reduce((sum, day) => sum + day.leaves, 0);
+  const reduceMotion = useReducedMotion();
+  const points = useMemo<MemberPoint[]>(() => stats.activity.map((day) => ({
+    date: day.date,
+    label: dayLabel(day.date),
+    joins: day.joins,
+    leaves: day.leaves,
+  })), [stats.activity]);
+  const joined = points.reduce((sum, point) => sum + point.joins, 0);
+  const left = points.reduce((sum, point) => sum + point.leaves, 0);
   const net = joined - left;
-  const busiestJoin = stats.activity.reduce((best, day) => day.joins > best.joins ? day : best, stats.activity[0] || { date: "", messages: 0, joins: 0, leaves: 0 });
-  const max = Math.max(1, ...stats.activity.flatMap((day) => [day.joins, day.leaves]));
+  const busiestJoin = points.reduce((best, point) => point.joins > best.joins ? point : best, points[0] || { date: "", label: "", joins: 0, leaves: 0 });
   const chartRef = useRef<HTMLDivElement>(null);
-  const { selected, select, move, clear } = useDayScrub(stats.activity.length);
-  const selectedDay = selected === null ? null : stats.activity[selected] || null;
-  // One column per day, so the pointer's horizontal position picks the day and
-  // a drag scrubs the range the same way the line chart does.
+  const { selected, select, move, clear } = useDayScrub(points.length);
+  const selectedDay = selected === null ? null : points[selected] || null;
   const pick = (clientX: number) => {
     const box = chartRef.current?.getBoundingClientRect();
-    if (!box || !box.width || !stats.activity.length) return;
-    select(((clientX - box.left) / box.width) * stats.activity.length - 0.5);
+    if (box) select(indexFromPointer(box, clientX, 34, 6, points.length));
   };
 
   return <div className="server-chart-wrap">
-    <div className="server-chart-heading"><div><span>{t("stats.memberMovement")}</span><strong>{net > 0 ? "+" : ""}{formatNumber(net)} {t("stats.netMembers")}</strong></div><small>{reportingWindow(stats.activity, t)}</small></div>
+    <div className="server-chart-heading">
+      <div><span>{t("stats.memberMovement")}</span><strong>{net > 0 ? "+" : ""}{formatNumber(net)} {t("stats.netMembers")}</strong></div>
+      <small>{reportingWindow(stats.activity, t)}</small>
+    </div>
     <p className="server-chart-description">{t("stats.memberChartDescription")}</p>
     {(joined || left) ? <>
-      <div className="server-chart-insights"><span>{t("stats.dailyAverage")} <strong>{net > 0 ? "+" : ""}{formatNumber(Math.round(net / stats.activity.length))}</strong></span><span>{t("stats.mostJoins")} <strong>{formatNumber(busiestJoin.joins)} · {dayLabel(busiestJoin.date)}</strong></span></div>
+      <div className="server-chart-insights">
+        <span>{t("stats.dailyAverage")} <strong>{net > 0 ? "+" : ""}{formatNumber(points.length ? Math.round(net / points.length) : 0)}</strong></span>
+        <span>{t("stats.mostJoins")} <strong>{formatNumber(busiestJoin.joins)} · {dayLabel(busiestJoin.date)}</strong></span>
+      </div>
       <div className={`server-chart-readout${selectedDay ? " is-active" : ""}`} aria-live="polite" aria-atomic="true">
         {selectedDay
           ? <><strong>{dayLabel(selectedDay.date)}</strong><span>{t("stats.joinedCount", { count: formatNumber(selectedDay.joins) })}</span><span>{t("stats.leftCount", { count: formatNumber(selectedDay.leaves) })}</span></>
@@ -206,7 +341,6 @@ function MemberChart({ stats }: Props) {
       <div
         ref={chartRef}
         className="server-member-chart"
-        style={{ gridTemplateColumns: `repeat(${Math.max(1, stats.activity.length)}, minmax(0, 1fr))` }}
         role="group"
         tabIndex={0}
         aria-label={t("stats.memberChartAria")}
@@ -215,19 +349,80 @@ function MemberChart({ stats }: Props) {
         onPointerMove={(event) => { if (event.pointerType === "mouse" || event.buttons) pick(event.clientX); }}
         onPointerLeave={(event) => { if (event.pointerType === "mouse" && !event.buttons) clear(); }}
       >
-        {stats.activity.map((day, index) => <button
-          type="button"
-          tabIndex={-1}
-          className={`server-member-day${index === selected ? " is-selected" : ""}`}
-          key={day.date}
-          onClick={() => select(index)}
-          aria-label={t("stats.dayAria", { date: dayLabel(day.date), joined: formatNumber(day.joins), left: formatNumber(day.leaves) })}
-        >
-          <div className="server-member-bars" aria-hidden="true"><i className="join-bar" style={{ height: `${Math.max(day.joins ? 5 : 0, (day.joins / max) * 76)}%` }} /><i className="leave-bar" style={{ height: `${Math.max(day.leaves ? 5 : 0, (day.leaves / max) * 76)}%` }} /></div>
-          <span aria-hidden="true">{index % 3 === 0 || index === stats.activity.length - 1 || index === selected ? dayLabel(day.date) : ""}</span>
-        </button>)}
+        <ResponsiveContainer width="100%" height={168}>
+          <BarChart
+            accessibilityLayer={false}
+            data={points}
+            margin={{ top: 10, right: 6, left: 0, bottom: 0 }}
+            barGap={2}
+            barCategoryGap="22%"
+          >
+            <CartesianGrid vertical={false} stroke="var(--line-soft)" strokeDasharray="3 5" />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              minTickGap={14}
+              interval="preserveStartEnd"
+              tick={{ fill: "var(--dim)", fontSize: 9 }}
+            />
+            <YAxis
+              width={30}
+              tickLine={false}
+              axisLine={false}
+              tickMargin={6}
+              allowDecimals={false}
+              tickFormatter={(value) => axisTick(Number(value))}
+              tick={{ fill: "var(--dim)", fontSize: 9 }}
+            />
+            <Tooltip
+              cursor={{ fill: "rgba(255, 255, 255, .04)" }}
+              wrapperStyle={{ outline: "none" }}
+              content={<MemberTooltip t={t} />}
+            />
+            {selectedDay && <ReferenceLine
+              x={selectedDay.label}
+              className="server-chart-guide"
+              stroke="var(--accent)"
+              strokeDasharray="3 3"
+              strokeOpacity={0.45}
+            />}
+            <Bar
+              dataKey="joins"
+              radius={[4, 4, 0, 0]}
+              maxBarSize={18}
+              isAnimationActive={!reduceMotion}
+              animationDuration={650}
+              animationEasing="ease-out"
+            >
+              {points.map((point, index) => <Cell
+                key={point.date}
+                fill="var(--sage)"
+                fillOpacity={selected === null || selected === index ? 1 : 0.35}
+              />)}
+            </Bar>
+            <Bar
+              dataKey="leaves"
+              radius={[4, 4, 0, 0]}
+              maxBarSize={18}
+              isAnimationActive={!reduceMotion}
+              animationDuration={650}
+              animationEasing="ease-out"
+            >
+              {points.map((point, index) => <Cell
+                key={point.date}
+                fill="var(--accent)"
+                fillOpacity={selected === null || selected === index ? 0.82 : 0.25}
+              />)}
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
       </div>
-      <div className="server-chart-legend"><span><i className="join-key" /> {t("stats.joined")} <b>{formatNumber(joined)}</b></span><span><i className="leave-key" /> {t("stats.left")} <b>{formatNumber(left)}</b></span></div>
+      <div className="server-chart-legend">
+        <span><i className="join-key" /> {t("stats.joined")} <b>{formatNumber(joined)}</b></span>
+        <span><i className="leave-key" /> {t("stats.left")} <b>{formatNumber(left)}</b></span>
+      </div>
     </> : <div className="server-chart-empty">{t("stats.noMembers")}</div>}
   </div>;
 }
@@ -242,48 +437,118 @@ function serverAge(createdAt: string | null, t: Translate) {
 
 function LayoutChart({ stats }: Props) {
   const { t } = useStrings("dashboard");
-  const max = Math.max(stats.member_count, stats.channel_count, stats.role_count, 1);
-  const items = [
-    { label: t("stats.members"), value: stats.member_count, color: "members" },
-    { label: t("stats.channels"), value: stats.channel_count, color: "channels" },
-    { label: t("stats.roles"), value: stats.role_count, color: "roles" },
+  const reduceMotion = useReducedMotion();
+  const displayTotal = useCountUp(stats.member_count, !reduceMotion);
+  const items: LayoutPoint[] = [
+    { label: t("stats.members"), value: stats.member_count, color: "var(--accent)" },
+    { label: t("stats.channels"), value: stats.channel_count, color: "var(--sage)" },
+    { label: t("stats.roles"), value: stats.role_count, color: "#b58a68" },
   ];
+  const max = Math.max(...items.map((item) => item.value), 1);
+
   return <div className="server-layout-chart">
-    <div className="server-layout-total"><span>{t("stats.communitySize")}</span><strong>{formatNumber(stats.member_count)}</strong><small>{t("stats.membersCurrently")}</small><small>{serverAge(stats.created_at, t)}</small></div>
-    <div className="server-layout-bars"><p className="server-chart-description">{t("stats.barScaleNote")}</p>{items.map((item) => <div className="server-layout-row" key={item.label}>
-      <div><span>{item.label}</span><strong>{formatNumber(item.value)}</strong></div>
-      <div className="server-layout-track"><i className={`layout-${item.color}`} style={{ width: `${Math.max(item.value ? 4 : 0, (item.value / max) * 100)}%` }} /></div>
-    </div>)}</div>
+    <div className="server-layout-total">
+      <span>{t("stats.communitySize")}</span>
+      <motion.strong
+        key={stats.member_count}
+        initial={reduceMotion ? false : { opacity: 0.65, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={reduceMotion ? { duration: 0 } : { duration: 0.28, ease: "easeOut" }}
+      >{formatNumber(displayTotal)}</motion.strong>
+      <small>{t("stats.membersCurrently")}</small>
+      <small>{serverAge(stats.created_at, t)}</small>
+    </div>
+    <div className="server-layout-bars">
+      <p className="server-chart-description">{t("stats.barScaleNote")}</p>
+      <div className="server-layout-plot">
+        <ResponsiveContainer width="100%" height={132}>
+          <BarChart
+            accessibilityLayer={false}
+            layout="vertical"
+            data={items}
+            margin={{ top: 0, right: 48, bottom: 0, left: 0 }}
+          >
+            <XAxis type="number" hide domain={[0, max]} />
+            <YAxis
+              type="category"
+              dataKey="label"
+              width={82}
+              tickLine={false}
+              axisLine={false}
+              tick={{ fill: "var(--muted)", fontSize: 10 }}
+            />
+            <Tooltip
+              cursor={false}
+              wrapperStyle={{ outline: "none" }}
+              content={<LayoutTooltip />}
+            />
+            <Bar
+              dataKey="value"
+              radius={[0, 4, 4, 0]}
+              barSize={16}
+              background={{ fill: "rgba(255, 255, 255, .045)", radius: 4 }}
+              isAnimationActive={!reduceMotion}
+              animationDuration={650}
+              animationEasing="ease-out"
+            >
+              {items.map((item) => <Cell key={item.label} fill={item.color} />)}
+              <LabelList
+                dataKey="value"
+                position="right"
+                formatter={(value) => formatNumber(Number(value))}
+                fill="var(--ink)"
+                fontSize={10}
+              />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
   </div>;
 }
 
 /**
  * One metric tile. A live refresh counts the number up to its new value and
- * breathes the tile once, so movement is felt rather than just repainted.
+ * eases the tile into place, so movement is felt rather than just repainted.
  */
-function LiveMetric({ icon, label, value, note, signed = false, trend }: { icon: ReactNode; label: string; value: number; note: string; signed?: boolean; trend?: Trend }) {
+function LiveMetric({ icon, label, value, note, signed = false, trend, index }: {
+  icon: ReactNode;
+  label: string;
+  value: number;
+  note: string;
+  signed?: boolean;
+  trend?: Trend;
+  index: number;
+}) {
   const reduceMotion = useReducedMotion();
   const display = useCountUp(value, !reduceMotion);
   const fresh = useFreshSignal(String(value), 1_400) && !reduceMotion;
-  return <div className={fresh ? "is-fresh" : undefined}>
-    {icon}<span>{label}</span>
+  return <motion.div
+    className={fresh ? "is-fresh" : undefined}
+    initial={reduceMotion ? false : { opacity: 0, y: 10 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={reduceMotion ? { duration: 0 } : { type: "spring", stiffness: 340, damping: 30, delay: index * 0.045 }}
+    whileHover={reduceMotion ? undefined : { y: -2 }}
+  >
+    <span className="server-metric-icon">{icon}</span>
+    <span className="server-metric-label">{label}</span>
     <strong>{signed && display > 0 ? "+" : ""}{formatNumber(display)}</strong>
     <small>{note}</small>
     {trend && <em className={`server-metric-trend is-${trend.direction}`}>
       <i aria-hidden="true">{trend.direction === "up" ? "▲" : trend.direction === "down" ? "▼" : "—"}</i>{trend.text}
     </em>}
-  </div>;
+  </motion.div>;
 }
 
 export function ServerStatsCard({ stats }: Props) {
   const { t } = useStrings("dashboard");
+  const reduceMotion = useReducedMotion();
   const tabItems = useMemo<TabItem[]>(() => [
     { value: "messages", label: t("stats.tabMessages") },
     { value: "members", label: t("stats.tabMembers") },
     { value: "layout", label: t("stats.tabLayout") },
   ], [t]);
   const [tab, setTab] = useState("messages");
-  const reduceMotion = useReducedMotion();
   const totals = useMemo(() => ({
     messages: stats.activity.reduce((sum, day) => sum + day.messages, 0),
     joins: stats.activity.reduce((sum, day) => sum + day.joins, 0),
@@ -298,17 +563,26 @@ export function ServerStatsCard({ stats }: Props) {
   ) && !reduceMotion;
   const panel = tab === "members" ? <MemberChart stats={stats} /> : tab === "layout" ? <LayoutChart stats={stats} /> : <MessageChart stats={stats} />;
 
-  return <section className="dash-panel server-stats-card" aria-label={t("stats.cardAria")}>
-    <div className="panel-heading server-stats-heading"><div><span className="panel-kicker">{t("stats.kicker")}</span><h3>{t("stats.title")}</h3><p>{t("stats.subtitle", { window: reportingWindow(stats.activity, t) })}</p></div><span className="panel-icon"><Activity /></span></div>
+  return <motion.section
+    className="dash-panel server-stats-card"
+    aria-label={t("stats.cardAria")}
+    initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={reduceMotion ? { duration: 0 } : { duration: 0.42, ease: "easeOut" }}
+  >
+    <div className="panel-heading server-stats-heading">
+      <div><span className="panel-kicker">{t("stats.kicker")}</span><h3>{t("stats.title")}</h3><p>{t("stats.subtitle", { window: reportingWindow(stats.activity, t) })}</p></div>
+      <span className="panel-icon"><Activity /></span>
+    </div>
     <div className="server-stat-metrics">
-      <LiveMetric icon={<Users />} label={t("stats.membersNow")} value={stats.member_count} note={t("stats.membersNowNote")} />
-      <LiveMetric icon={<BarChart3 />} label={t("stats.messages")} value={totals.messages} note={t("stats.acrossPeriod")} trend={trend.messages} />
-      <LiveMetric icon={<Hash />} label={t("stats.joined")} value={totals.joins} note={t("stats.acrossPeriod")} trend={trend.joins} />
-      <LiveMetric icon={<Users />} label={t("stats.netMembersLabel")} value={net} note={t("stats.joinedMinusLeft")} signed trend={trend.net} />
+      <LiveMetric index={0} icon={<Users />} label={t("stats.membersNow")} value={stats.member_count} note={t("stats.membersNowNote")} />
+      <LiveMetric index={1} icon={<BarChart3 />} label={t("stats.messages")} value={totals.messages} note={t("stats.acrossPeriod")} trend={trend.messages} />
+      <LiveMetric index={2} icon={<Hash />} label={t("stats.joined")} value={totals.joins} note={t("stats.acrossPeriod")} trend={trend.joins} />
+      <LiveMetric index={3} icon={<Users />} label={t("stats.netMembersLabel")} value={net} note={t("stats.joinedMinusLeft")} signed trend={trend.net} />
     </div>
     <div className={chartFresh ? "server-live-panel is-fresh" : "server-live-panel"}>
       <Tabs items={tabItems} value={tab} onValueChange={setTab} label={t("stats.cardAria")} renderPanel={() => panel} />
     </div>
     <div className="server-stats-footnote">{t("stats.footnote")}</div>
-  </section>;
+  </motion.section>;
 }
