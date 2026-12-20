@@ -28,6 +28,7 @@ from .views import (
     RulesAcknowledgeView,
     RulesModal,
     WelcomeMessageModal,
+    _message_preview,
     _mode_label,
     _t,
     feedback_view,
@@ -256,40 +257,30 @@ class OnboardingWizard(discord.ui.LayoutView):
 
     def _welcome_summary(self) -> str:
         cfg = self.cfg
-        message = (
-            _t(self.guild, "wizard_set")
-            if (cfg.welcome_title or cfg.welcome_description or cfg.welcome_image)
-            else _t(self.guild, "wizard_not_set")
-        )
         color = format_hex_color(cfg.welcome_color) or _t(self.guild, "wizard_not_set")
         return _t(
             self.guild, "wizard_welcome_summary",
             channel=self._channel_text(self.state.welcome_channel),
-            message=message,
+            message=_message_preview(
+                self.guild, cfg.welcome_title, cfg.welcome_description, cfg.welcome_image
+            ),
             color=color,
         )
 
     def _goodbye_summary(self) -> str:
         cfg = self.cfg
-        message = (
-            _t(self.guild, "wizard_set")
-            if (cfg.goodbye_title or cfg.goodbye_description or cfg.goodbye_image)
-            else _t(self.guild, "wizard_not_set")
-        )
         color = format_hex_color(cfg.goodbye_color) or _t(self.guild, "wizard_not_set")
         return _t(
             self.guild, "wizard_goodbye_summary",
             channel=self._channel_text(self.state.goodbye_channel),
-            message=message,
+            message=_message_preview(
+                self.guild, cfg.goodbye_title, cfg.goodbye_description, cfg.goodbye_image
+            ),
             color=color,
         )
 
     def _rules_summary(self) -> str:
         cfg = self.cfg
-        text = (
-            _t(self.guild, "wizard_set") if cfg.rules_text
-            else _t(self.guild, "wizard_not_set")
-        )
         posted = (
             _t(self.guild, "wizard_posted", channel=f"<#{cfg.rules_channel}>")
             if cfg.rules_channel and cfg.rules_message_id
@@ -297,7 +288,7 @@ class OnboardingWizard(discord.ui.LayoutView):
         )
         return _t(
             self.guild, "wizard_rules_summary",
-            text=text,
+            text=_message_preview(self.guild, None, cfg.rules_text, None),
             role=self._role_text(self.state.rules_role_id),
             posted=posted,
         )

@@ -319,6 +319,10 @@
     "wizard_done_body": "{report}\n\nDu kannst diese Einstellungen jederzeit mit `/onboarding` oder im Dashboard ändern.",
     "wizard_done_empty": "Es wurden keine Änderungen gespeichert.",
     "wizard_done_next": "-# Hilfe nötig? Lies die [Dokumentation]({docs}) oder frag im [Support-Server]({support}).",
-    "wizard_dashboard": "Dashboard öffnen"
+    "wizard_dashboard": "Dashboard öffnen",
+    "welcome_channel_select_body": "Wähle den Kanal, in dem Willkommensnachrichten veröffentlicht werden.",
+    "goodbye_channel_select_body": "Wähle den Kanal, in dem Abschiedsnachrichten veröffentlicht werden.",
+    "btn_send_test_welcome": "Test-Willkommensnachricht senden",
+    "btn_send_test_goodbye": "Test-Abschiedsnachricht senden"
   }
 }

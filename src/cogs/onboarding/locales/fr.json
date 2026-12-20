@@ -301,7 +301,11 @@
     "wizard_done_body": "{report}\n\nTu peux modifier ces réglages à tout moment avec `/onboarding` ou depuis le tableau de bord.",
     "wizard_done_empty": "Aucune modification n'a été enregistrée.",
     "wizard_done_next": "-# Besoin d'aide ? Lis la [documentation]({docs}) ou demande dans le [serveur de support]({support}).",
-    "wizard_dashboard": "Ouvrir le tableau de bord"
+    "wizard_dashboard": "Ouvrir le tableau de bord",
+    "welcome_channel_select_body": "Choisis le salon où les messages de bienvenue sont publiés.",
+    "goodbye_channel_select_body": "Choisis le salon où les messages de départ sont publiés.",
+    "btn_send_test_welcome": "Envoyer un message de bienvenue test",
+    "btn_send_test_goodbye": "Envoyer un message de départ test"
   },
   "commands": {
     "onboarding.autoroles.help": "Configurer les rôles automatiquement attribués aux nouveaux membres à leur arrivée.",

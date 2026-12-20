@@ -64,6 +64,21 @@ def _mode_description(locale, mode: str) -> str:
     return _t(locale, f"mode_{mode}_description")
 
 
+def _message_preview(locale, title, description, image) -> str:
+    """Short preview of a welcome or goodbye message for setup summaries."""
+    if not (title or description or image):
+        return _t(locale, "wizard_not_set")
+    parts = []
+    if title:
+        parts.append(f"**{title}**")
+    if description:
+        parts.append(" ".join(str(description).split()))
+    if not parts:
+        return _t(locale, "wizard_set")
+    text = " — ".join(parts)
+    return text if len(text) <= 180 else text[:179].rstrip() + "…"
+
+
 _pending_verifications: dict[int, dict] = {}
 
 BUTTON_STYLE_MAP = {
@@ -160,13 +175,15 @@ async def _resolve_prefix(bot: commands.Bot, ctx_or_interaction) -> str:
 # -------------------- MODALS --------------------
 
 class WelcomeMessageModal(Modal, title="Set Welcome Message"):
-    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None, *, wizard=None):
+    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None, *,
+                 wizard=None, panel_cls=None):
         super().__init__()
         # A modal's title is class-level on Modal, so it is set per instance to
         # follow the guild's language.
         self.title = _t(locale, "welcome_modal_title")
         self.guild_id = guild_id
         self.wizard = wizard
+        self.panel_cls = panel_cls
 
         self.title_input = TextInput(
             label=_t(locale, "field_title"),
@@ -215,6 +232,10 @@ class WelcomeMessageModal(Modal, title="Set Welcome Message"):
         await update_config(self.guild_id, cfg)
         if self.wizard is not None:
             return await self.wizard.refresh(interaction, reload_config=True)
+        if self.panel_cls is not None:
+            return await interaction.response.edit_message(
+                view=self.panel_cls(self.guild_id, interaction.user, cfg, locale=interaction)
+            )
         view = discord.ui.LayoutView()
         container = discord.ui.Container(
             discord.ui.TextDisplay(
@@ -227,11 +248,13 @@ class WelcomeMessageModal(Modal, title="Set Welcome Message"):
 
 
 class RulesModal(Modal, title="Set Rules Text"):
-    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None, *, wizard=None):
+    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None, *,
+                 wizard=None, panel_cls=None):
         super().__init__()
         self.title = _t(locale, "rules_modal_title")
         self.guild_id = guild_id
         self.wizard = wizard
+        self.panel_cls = panel_cls
 
         self.rules_input = TextInput(
             label=_t(locale, "field_rules"),
@@ -256,6 +279,10 @@ class RulesModal(Modal, title="Set Rules Text"):
                 pass
         if self.wizard is not None:
             return await self.wizard.refresh(interaction, reload_config=True)
+        if self.panel_cls is not None:
+            return await interaction.response.edit_message(
+                view=self.panel_cls(self.guild_id, interaction.user, cfg, locale=interaction)
+            )
         view = discord.ui.LayoutView()
         container = discord.ui.Container(
             discord.ui.TextDisplay(
@@ -538,12 +565,13 @@ class EditMenuInfoModal(Modal, title="Edit Role Menu Info"):
 # ------------ ONBOARDING SETUP BUTTONS ------------
 
 class SetWelcomeMsgBtn(discord.ui.Button):
-    def __init__(self, guild_id: int, author: discord.Member, locale=None):
+    def __init__(self, guild_id: int, author: discord.Member, locale=None, *, panel_cls=None):
         super().__init__(
             label=_t(locale, "btn_set_welcome_message"), style=discord.ButtonStyle.primary
         )
         self.guild_id = guild_id
         self.author = author
+        self.panel_cls = panel_cls
 
     async def callback(self, interaction: discord.Interaction):
         # author check
@@ -558,51 +586,63 @@ class SetWelcomeMsgBtn(discord.ui.Button):
             view.add_item(container)
             return await interaction.response.send_message(view=view, ephemeral=True)
         await interaction.response.send_modal(
-            WelcomeMessageModal(self.guild_id, await get_config(self.guild_id), locale=interaction)
+            WelcomeMessageModal(
+                self.guild_id, await get_config(self.guild_id),
+                locale=interaction, panel_cls=self.panel_cls,
+            )
         )
 
 
-class SetWelcomeChannelBtn(discord.ui.Button):
+class SendWelcomeTestBtn(discord.ui.Button):
     def __init__(self, guild_id: int, author: discord.Member, locale=None):
         super().__init__(
-            label=_t(locale, "btn_set_welcome_channel"), style=discord.ButtonStyle.secondary
+            label=_t(locale, "btn_send_test_welcome"), style=discord.ButtonStyle.secondary
         )
         self.guild_id = guild_id
         self.author = author
 
     async def callback(self, interaction: discord.Interaction):
-        # author check
-        if interaction.user != self.author:
-            view = discord.ui.LayoutView()
-            container = discord.ui.Container(
-                discord.ui.TextDisplay(
-                    content=_t(interaction, "not_allowed")
-                ),
-                accent_colour=discord.Color.red()
-            )
-            view.add_item(container)
-            return await interaction.response.send_message(view=view, ephemeral=True)
+        if not await check_author(interaction, self.author):
+            return
         cfg = await get_config(self.guild_id)
-        cfg.welcome_channel = interaction.channel.id
-        await update_config(self.guild_id, cfg)
-        view = discord.ui.LayoutView()
-        container = discord.ui.Container(
-            discord.ui.TextDisplay(
-                content=f"{get_emoji('tick')} "
-                + _t(interaction, "welcome_channel_set", channel=interaction.channel.mention)
-            ),
-            accent_colour=discord.Color.green()
+        view = build_welcome_view(cfg, interaction.user, interaction.guild)
+        await interaction.response.send_message(
+            view=view,
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
         )
-        view.add_item(container)
-        await interaction.response.send_message(view=view, ephemeral=True)
+
+
+class SetWelcomeChannelBtn(discord.ui.Button):
+    def __init__(self, guild_id: int, author: discord.Member, locale=None, *, panel_cls=None):
+        super().__init__(
+            label=_t(locale, "btn_set_welcome_channel"), style=discord.ButtonStyle.secondary
+        )
+        self.guild_id = guild_id
+        self.author = author
+        self.panel_cls = panel_cls
+
+    async def callback(self, interaction: discord.Interaction):
+        if not await check_author(interaction, self.author):
+            return
+        await interaction.response.send_message(
+            view=ChannelSelectSetupView(
+                "welcome", self.guild_id, self.author,
+                getattr(interaction, "message", None), self.panel_cls, interaction,
+            ),
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
 
 
 class GoodbyeMessageModal(Modal, title="Set Goodbye Message"):
-    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None, *, wizard=None):
+    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None, *,
+                 wizard=None, panel_cls=None):
         super().__init__()
         self.title = _t(locale, "goodbye_modal_title")
         self.guild_id = guild_id
         self.wizard = wizard
+        self.panel_cls = panel_cls
 
         self.title_input = TextInput(
             label=_t(locale, "field_title"),
@@ -650,6 +690,10 @@ class GoodbyeMessageModal(Modal, title="Set Goodbye Message"):
         await update_config(self.guild_id, cfg)
         if self.wizard is not None:
             return await self.wizard.refresh(interaction, reload_config=True)
+        if self.panel_cls is not None:
+            return await interaction.response.edit_message(
+                view=self.panel_cls(self.guild_id, interaction.user, cfg, locale=interaction)
+            )
         await interaction.response.send_message(
             view=feedback_view(_t(interaction, "goodbye_updated")),
             ephemeral=True,
@@ -657,25 +701,29 @@ class GoodbyeMessageModal(Modal, title="Set Goodbye Message"):
 
 
 class SetGoodbyeMsgBtn(discord.ui.Button):
-    def __init__(self, guild_id: int, author: discord.Member, locale=None):
+    def __init__(self, guild_id: int, author: discord.Member, locale=None, *, panel_cls=None):
         super().__init__(
             label=_t(locale, "btn_set_goodbye_message"), style=discord.ButtonStyle.primary
         )
         self.guild_id = guild_id
         self.author = author
+        self.panel_cls = panel_cls
 
     async def callback(self, interaction: discord.Interaction):
         if not await check_author(interaction, self.author):
             return
         await interaction.response.send_modal(
-            GoodbyeMessageModal(self.guild_id, await get_config(self.guild_id), locale=interaction)
+            GoodbyeMessageModal(
+                self.guild_id, await get_config(self.guild_id),
+                locale=interaction, panel_cls=self.panel_cls,
+            )
         )
 
 
-class SetGoodbyeChannelBtn(discord.ui.Button):
+class SendGoodbyeTestBtn(discord.ui.Button):
     def __init__(self, guild_id: int, author: discord.Member, locale=None):
         super().__init__(
-            label=_t(locale, "btn_set_goodbye_channel"), style=discord.ButtonStyle.secondary
+            label=_t(locale, "btn_send_test_goodbye"), style=discord.ButtonStyle.secondary
         )
         self.guild_id = guild_id
         self.author = author
@@ -684,23 +732,44 @@ class SetGoodbyeChannelBtn(discord.ui.Button):
         if not await check_author(interaction, self.author):
             return
         cfg = await get_config(self.guild_id)
-        cfg.goodbye_channel = interaction.channel.id
-        await update_config(self.guild_id, cfg)
+        view = build_goodbye_view(cfg, interaction.user, interaction.guild)
         await interaction.response.send_message(
-            view=feedback_view(
-                _t(interaction, "goodbye_channel_set", channel=interaction.channel.mention)
+            view=view,
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+
+class SetGoodbyeChannelBtn(discord.ui.Button):
+    def __init__(self, guild_id: int, author: discord.Member, locale=None, *, panel_cls=None):
+        super().__init__(
+            label=_t(locale, "btn_set_goodbye_channel"), style=discord.ButtonStyle.secondary
+        )
+        self.guild_id = guild_id
+        self.author = author
+        self.panel_cls = panel_cls
+
+    async def callback(self, interaction: discord.Interaction):
+        if not await check_author(interaction, self.author):
+            return
+        await interaction.response.send_message(
+            view=ChannelSelectSetupView(
+                "goodbye", self.guild_id, self.author,
+                getattr(interaction, "message", None), self.panel_cls, interaction,
             ),
             ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
         )
 
 
 class SetRulesTextBtn(discord.ui.Button):
-    def __init__(self, guild_id: int, author: discord.Member, locale=None):
+    def __init__(self, guild_id: int, author: discord.Member, locale=None, *, panel_cls=None):
         super().__init__(
             label=_t(locale, "btn_set_rules_text"), style=discord.ButtonStyle.primary
         )
         self.guild_id = guild_id
         self.author = author
+        self.panel_cls = panel_cls
 
     async def callback(self, interaction: discord.Interaction):
         # author check
@@ -715,7 +784,10 @@ class SetRulesTextBtn(discord.ui.Button):
             view.add_item(container)
             return await interaction.response.send_message(view=view, ephemeral=True)
         await interaction.response.send_modal(
-            RulesModal(self.guild_id, await get_config(self.guild_id), locale=interaction)
+            RulesModal(
+                self.guild_id, await get_config(self.guild_id),
+                locale=interaction, panel_cls=self.panel_cls,
+            )
         )
 
 
@@ -2920,6 +2992,69 @@ class OpenRoleMenusMenuItem(discord.ui.MenuActionItem):
         )
 
 
+class _SetupChannelSelect(discord.ui.ChannelSelect):
+    """Channel picker inside the ephemeral Set channel prompt."""
+
+    def __init__(self, parent: "ChannelSelectSetupView"):
+        super().__init__(
+            placeholder=_t(parent.locale, "wizard_channel_placeholder"),
+            channel_types=[discord.ChannelType.text, discord.ChannelType.news],
+            min_values=1,
+            max_values=1,
+        )
+        self.parent_view = parent
+
+    async def callback(self, interaction: discord.Interaction):
+        await self.parent_view.save_channel(interaction, self.values[0])
+
+
+class ChannelSelectSetupView(discord.ui.LayoutView):
+    """Ephemeral Components V2 prompt opened by the Set channel buttons."""
+
+    def __init__(self, kind: str, guild_id: int, author: discord.Member,
+                 command_message=None, panel_cls=None, locale=None):
+        super().__init__(timeout=300)
+        self.kind = kind
+        self.guild_id = guild_id
+        self.author = author
+        self.command_message = command_message
+        self.panel_cls = panel_cls
+        self.locale = locale
+        label_key = (
+            "btn_set_welcome_channel" if kind == "welcome"
+            else "btn_set_goodbye_channel"
+        )
+        container = discord.ui.Container(
+            discord.ui.TextDisplay(content=f"### {_t(locale, label_key)}"),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(content=_t(locale, f"{kind}_channel_select_body")),
+            discord.ui.ActionRow(_SetupChannelSelect(self)),
+            accent_colour=discord.Colour(0x5865F2),
+        )
+        self.add_item(container)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await check_author(interaction, self.author)
+
+    async def save_channel(self, interaction: discord.Interaction, channel):
+        cfg = await get_config(self.guild_id)
+        setattr(cfg, f"{self.kind}_channel", channel.id)
+        await update_config(self.guild_id, cfg)
+        confirmation = feedback_view(_t(
+            interaction, f"{self.kind}_channel_set", channel=f"<#{channel.id}>",
+        ))
+        await interaction.response.edit_message(view=confirmation)
+        if self.command_message is None or self.panel_cls is None:
+            return
+        try:
+            await self.command_message.edit(
+                view=self.panel_cls(self.guild_id, interaction.user, cfg, locale=interaction),
+                allowed_mentions=discord.AllowedMentions.none(),
+            )
+        except (discord.HTTPException, AttributeError):
+            pass
+
+
 class WelcomeSetupView(discord.ui.LayoutView):
     """Focused ``/onboarding welcome`` panel."""
 
@@ -2927,15 +3062,12 @@ class WelcomeSetupView(discord.ui.LayoutView):
         super().__init__(timeout=None)
         self.guild_id = guild_id
         self.author = author
-        message = (
-            _t(locale, "wizard_set")
-            if (cfg.welcome_title or cfg.welcome_description or cfg.welcome_image)
-            else _t(locale, "wizard_not_set")
-        )
         summary = _t(
             locale, "wizard_welcome_summary",
             channel=f"<#{cfg.welcome_channel}>" if cfg.welcome_channel else _t(locale, "wizard_not_set"),
-            message=message,
+            message=_message_preview(
+                locale, cfg.welcome_title, cfg.welcome_description, cfg.welcome_image
+            ),
             color=format_hex_color(cfg.welcome_color) or _t(locale, "wizard_not_set"),
         )
         container = discord.ui.Container(
@@ -2945,8 +3077,9 @@ class WelcomeSetupView(discord.ui.LayoutView):
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(content=summary),
             discord.ui.ActionRow(
-                SetWelcomeMsgBtn(guild_id, author, locale),
-                SetWelcomeChannelBtn(guild_id, author, locale),
+                SetWelcomeMsgBtn(guild_id, author, locale, panel_cls=WelcomeSetupView),
+                SetWelcomeChannelBtn(guild_id, author, locale, panel_cls=WelcomeSetupView),
+                SendWelcomeTestBtn(guild_id, author, locale),
             ),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(
@@ -2967,15 +3100,12 @@ class GoodbyeSetupView(discord.ui.LayoutView):
         super().__init__(timeout=None)
         self.guild_id = guild_id
         self.author = author
-        message = (
-            _t(locale, "wizard_set")
-            if (cfg.goodbye_title or cfg.goodbye_description or cfg.goodbye_image)
-            else _t(locale, "wizard_not_set")
-        )
         summary = _t(
             locale, "wizard_goodbye_summary",
             channel=f"<#{cfg.goodbye_channel}>" if cfg.goodbye_channel else _t(locale, "wizard_not_set"),
-            message=message,
+            message=_message_preview(
+                locale, cfg.goodbye_title, cfg.goodbye_description, cfg.goodbye_image
+            ),
             color=format_hex_color(cfg.goodbye_color) or _t(locale, "wizard_not_set"),
         )
         container = discord.ui.Container(
@@ -2985,8 +3115,9 @@ class GoodbyeSetupView(discord.ui.LayoutView):
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(content=summary),
             discord.ui.ActionRow(
-                SetGoodbyeMsgBtn(guild_id, author, locale),
-                SetGoodbyeChannelBtn(guild_id, author, locale),
+                SetGoodbyeMsgBtn(guild_id, author, locale, panel_cls=GoodbyeSetupView),
+                SetGoodbyeChannelBtn(guild_id, author, locale, panel_cls=GoodbyeSetupView),
+                SendGoodbyeTestBtn(guild_id, author, locale),
             ),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(
@@ -3014,7 +3145,7 @@ class RulesSetupView(discord.ui.LayoutView):
         )
         summary = _t(
             locale, "wizard_rules_summary",
-            text=_t(locale, "wizard_set") if cfg.rules_text else _t(locale, "wizard_not_set"),
+            text=_message_preview(locale, None, cfg.rules_text, None),
             role=f"<@&{cfg.rules_role_id}>" if cfg.rules_role_id else _t(locale, "wizard_not_set"),
             posted=posted,
         )
@@ -3025,7 +3156,7 @@ class RulesSetupView(discord.ui.LayoutView):
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(content=summary),
             discord.ui.ActionRow(
-                SetRulesTextBtn(guild_id, author, locale),
+                SetRulesTextBtn(guild_id, author, locale, panel_cls=RulesSetupView),
                 SetRulesRoleBtn(guild_id, author, locale),
                 PostRulesBtn(guild_id, author, locale),
             ),

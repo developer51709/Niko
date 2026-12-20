@@ -319,6 +319,10 @@
     "wizard_done_body": "{report}\n\nPuedes cambiar estos ajustes cuando quieras con `/onboarding` o desde el panel.",
     "wizard_done_empty": "No se guardó ningún cambio.",
     "wizard_done_next": "-# ¿Necesitas ayuda? Lee la [documentación]({docs}) o pregunta en el [servidor de soporte]({support}).",
-    "wizard_dashboard": "Abrir panel"
+    "wizard_dashboard": "Abrir panel",
+    "welcome_channel_select_body": "Elige el canal donde se publican los mensajes de bienvenida.",
+    "goodbye_channel_select_body": "Elige el canal donde se publican los mensajes de despedida.",
+    "btn_send_test_welcome": "Enviar mensaje de bienvenida de prueba",
+    "btn_send_test_goodbye": "Enviar mensaje de despedida de prueba"
   }
 }

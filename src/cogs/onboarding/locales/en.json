@@ -319,6 +319,10 @@
     "wizard_done_body": "{report}\n\nYou can change these settings any time with `/onboarding` or from the dashboard.",
     "wizard_done_empty": "No changes were saved.",
     "wizard_done_next": "-# Need help? Read the [documentation]({docs}) or ask in the [support server]({support}).",
-    "wizard_dashboard": "Open dashboard"
+    "wizard_dashboard": "Open dashboard",
+    "welcome_channel_select_body": "Choose the channel where welcome messages are posted.",
+    "goodbye_channel_select_body": "Choose the channel where goodbye messages are posted.",
+    "btn_send_test_welcome": "Send Test Welcome Message",
+    "btn_send_test_goodbye": "Send Test Goodbye Message"
   }
 }
