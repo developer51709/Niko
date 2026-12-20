@@ -235,8 +235,8 @@
     "note_dice": "a fait {roll} (cible {target}+)"
   },
   "leaderboard": {
-    "title": "🏆 Liste des plus riches",
-    "body": "Vois le classement en direct et paginé sur le site — les profils privés restent classés mais leur identité est protégée.\n\n[Ouvrir le classement]({url}/leaderboard)"
+    "title": "{trophy} Classement économique",
+    "body": "Vois le classement en direct et paginé sur le site.\n\n[Ouvrir le classement]({url}/leaderboard)"
   },
   "lottery": {
     "title": "🎰 Loterie",

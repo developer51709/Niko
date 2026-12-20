@@ -235,8 +235,8 @@
     "note_dice": "gewürfelt {roll} (Ziel {target}+)"
   },
   "leaderboard": {
-    "title": "🏆 Reichstenliste",
-    "body": "Sieh dir die Live-Rangliste auf der Website an — private Profile bleiben gelistet, ihre Identität bleibt geschützt.\n\n[Rangliste öffnen]({url}/leaderboard)"
+    "title": "{trophy} Wirtschafts-Rangliste",
+    "body": "Sieh dir die Live-Rangliste auf der Website an.\n\n[Rangliste öffnen]({url}/leaderboard)"
   },
   "lottery": {
     "title": "🎰 Lotterie",

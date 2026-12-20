@@ -19,6 +19,7 @@ from webapp import database, runtime  # noqa: E402
 from webapp import auth, runtime  # noqa: E402
 from webapp.server import get_runtime_leaderboard_page
 from cogs.economy.commands.leaderboard import LeaderboardMixin
+from config.emojis import get_emoji
 from database import MongoPool, SQLitePool
 
 
@@ -415,7 +416,7 @@ class EconomyLeaderboardPrivacyTests(unittest.TestCase):
             loop.run_until_complete(connection.close())
             loop.close()
 
-    def test_discord_leaderboard_command_links_to_public_page_with_privacy_note(self):
+    def test_discord_leaderboard_command_links_to_public_page(self):
         class Context:
             interaction = None
 
@@ -424,6 +425,9 @@ class EconomyLeaderboardPrivacyTests(unittest.TestCase):
 
         context = Context()
         asyncio.run(LeaderboardMixin.leaderboard.callback(LeaderboardMixin(), context))
-        text = context.view.children[0].children[-1].content
-        self.assertIn("private profiles stay ranked", text)
+        container = context.view.children[0]
+        title = container.children[0].content
+        text = container.children[-1].content
+        self.assertEqual(title, f"### {get_emoji('trophy')} Economy Leaderboard")
+        self.assertNotIn("private profiles", text.lower())
         self.assertIn("https://nikobot.cc/leaderboard", text)

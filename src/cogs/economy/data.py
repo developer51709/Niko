@@ -58,9 +58,10 @@ msg = make_flat_msg(MESSAGES)
 # Niko's own emojis are filled into catalogue `{cross}`-style tokens here, so a
 # re-uploaded emoji id never has to be baked into every translation file.
 _LOCALE_EMOJI = {
-    "cross": get_emoji("cross"),
-    "tick":  get_emoji("tick"),
-    "lock":  get_emoji("lock"),
+    "cross":  get_emoji("cross"),
+    "tick":   get_emoji("tick"),
+    "lock":   get_emoji("lock"),
+    "trophy": get_emoji("trophy"),
 }
 
 

@@ -235,8 +235,8 @@
     "note_dice": "rolled {roll} (target {target}+)"
   },
   "leaderboard": {
-    "title": "🏆 Rich List",
-    "body": "See the live, paginated leaderboard on the website — private profiles stay ranked while their identity is protected.\n\n[Open the leaderboard]({url}/leaderboard)"
+    "title": "{trophy} Economy Leaderboard",
+    "body": "See the live, paginated leaderboard on the website.\n\n[Open the leaderboard]({url}/leaderboard)"
   },
   "lottery": {
     "title": "🎰 Lottery",

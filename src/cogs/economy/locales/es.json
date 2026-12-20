@@ -235,8 +235,8 @@
     "note_dice": "tiró {roll} (objetivo {target}+)"
   },
   "leaderboard": {
-    "title": "🏆 Lista de ricos",
-    "body": "Mira la clasificación en vivo y paginada en el sitio web — los perfiles privados siguen clasificados con su identidad protegida.\n\n[Abrir la clasificación]({url}/leaderboard)"
+    "title": "{trophy} Clasificación de la economía",
+    "body": "Mira la clasificación en vivo y paginada en el sitio web.\n\n[Abrir la clasificación]({url}/leaderboard)"
   },
   "lottery": {
     "title": "🎰 Lotería",
