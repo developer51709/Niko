@@ -172,6 +172,25 @@ def api_owner_locales():
     return jsonify(_locale_payload())
 
 
+@app.route("/api/owner/locales/detail")
+@require_auth
+def api_owner_locales_detail():
+    """One catalogue in one language, with the English keys it still misses."""
+    error = _require_owner()
+    if error:
+        return error
+    detail = getattr(locale_feed, "catalogue_detail", None)
+    if detail is None:
+        return jsonify({"error": "This build cannot read catalogue details yet."}), 503
+    kind = (request.args.get("kind") or "").strip()
+    name = (request.args.get("name") or "").strip()
+    language = (request.args.get("language") or "").strip()
+    result = detail(kind, name, language)
+    if result is None:
+        return jsonify({"error": "That catalogue was not found."}), 404
+    return jsonify({"detail": result})
+
+
 @app.route("/api/owner/locales/panel", methods=["POST"])
 @require_auth
 @require_csrf

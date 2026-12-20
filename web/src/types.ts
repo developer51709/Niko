@@ -86,6 +86,27 @@ export type OwnerLocalePage = {
   languages: Record<string, number>;
 };
 
+/** One English key a language still misses, with the text it stands for. */
+export type OwnerLocaleMissingKey = {
+  key: string;
+  source: string;
+};
+
+/** One catalogue for one language, as the owner's details popup reads it. */
+export type OwnerLocaleDetail = {
+  kind: "site" | "bot";
+  page: string;
+  language: string;
+  label: string;
+  keys: number;
+  translated: number;
+  missing_count: number;
+  percent: number;
+  missing: OwnerLocaleMissingKey[];
+  files: string[];
+  has_file: boolean;
+};
+
 /** What the last bot-catalogue sync did, for the same page's source card. */
 export type OwnerBotSync = {
   packages: number;

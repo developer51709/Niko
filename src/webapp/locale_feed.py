@@ -153,6 +153,87 @@ def local_bot_catalogue(name: str, language: str) -> dict | None:
     return {"strings": strings, "hash": _digest(raw), "origin": "build"}
 
 
+def _leaf_map(value, prefix: str = "") -> dict[str, str]:
+    """Every non-empty leaf key in a catalogue, with the text it holds.
+
+    Mirrors :func:`webapp.status._leaf_keys` so the counts and the missing list
+    always agree: a string or a non-empty list counts as translated, and an
+    empty string counts as missing.
+    """
+    found: dict[str, str] = {}
+    if isinstance(value, dict):
+        for name, child in value.items():
+            found.update(_leaf_map(child, f"{prefix}.{name}" if prefix else str(name)))
+    elif isinstance(value, list):
+        texts = [item.strip() for item in value if isinstance(item, str) and item.strip()]
+        if texts:
+            found[prefix] = " / ".join(texts)
+    elif isinstance(value, str):
+        text = value.strip()
+        if text:
+            found[prefix] = text
+    return found
+
+
+def catalogue_detail(kind: str, name: str, language: str) -> dict | None:
+    """One catalogue in one language, with the English keys it still misses.
+
+    The owner's locale page opens this in a popup when a language row is
+    clicked: the counts match the coverage rows, and each missing key carries
+    the English text the translator still has to write.
+    """
+    if kind not in {"site", "bot"} or not _LANGUAGE.match(language or ""):
+        return None
+    status = _status()
+    if kind == "site":
+        if not _NAME.match(name or ""):
+            return None
+        folder = SITE_LOCALES / name
+        english, _ = status.site_catalogue(folder, "en")
+        existing = status.site_language_files(folder, language)
+        catalogue = english if language == "en" else status.site_catalogue(folder, language)[0]
+        files = [str(path) for path in existing]
+        if not files and language != "en":
+            files = [str(folder / f"{language}.json")]
+        has_file = bool(existing)
+    else:
+        if not _BOT_NAME.match(name or ""):
+            return None
+        folder = status._bot_catalogue_dirs().get(name)
+        if folder is None:
+            return None
+        english, _ = status.bot_catalogue(name, "en")
+        catalogue = english if language == "en" else status.bot_catalogue(name, language)[0]
+        path = folder / f"{language}.json"
+        files = [str(path)]
+        has_file = path.is_file()
+    if not english:
+        return None
+    english_map = _leaf_map(english)
+    if not english_map:
+        return None
+    translated_map = _leaf_map(catalogue)
+    missing = [
+        {"key": key, "source": english_map[key]}
+        for key in sorted(english_map)
+        if key not in translated_map
+    ]
+    translated = len(english_map) - len(missing)
+    return {
+        "kind": kind,
+        "page": name,
+        "language": language,
+        "label": status.LANGUAGE_LABELS.get(language, language.upper()),
+        "keys": len(english_map),
+        "translated": translated,
+        "missing_count": len(missing),
+        "percent": round((translated / len(english_map)) * 100, 1) if english_map else 0.0,
+        "missing": missing,
+        "files": files,
+        "has_file": has_file,
+    }
+
+
 def bot_sync_state() -> dict:
     """What the running bot is serving, for the owner's locale page."""
     document = local_snapshot()

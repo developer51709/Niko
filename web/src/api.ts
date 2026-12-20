@@ -53,6 +53,7 @@ import type {
   HoneypotResponse,
   HoneypotSettings,
   OwnerLocales,
+  OwnerLocaleDetail,
   OwnerLogsResponse,
   StatusPayload,
   TeamRecruitmentOpening,
@@ -124,6 +125,8 @@ export const setStaffMaintenance = (
 // ── Owner localization & updates (staff settings) ───────────────────────────
 /** Which languages the live site can render right now, and where they came from. */
 export const getOwnerLocales = () => api<OwnerLocales>("/api/owner/locales");
+export const getOwnerLocaleDetail = (kind: "site" | "bot", name: string, language: string) =>
+  api<{ detail: OwnerLocaleDetail }>(`/api/owner/locales/detail?kind=${kind}&name=${encodeURIComponent(name)}&language=${encodeURIComponent(language)}`);
 export const getOwnerLogs = (
   since: string,
   view: { process: string; level: string },

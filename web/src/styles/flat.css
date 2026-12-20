@@ -676,7 +676,7 @@ html:root body :is(
   .not-found-links,
   .legal-copy section,
   .owner-catalogue-langs li,
-  .owner-catalogue > summary,
+  .owner-catalogue-toggle,
   .team-recruitment-status-heading,
   .team-recruitment-review-actions,
   .docs-detail-page .doc-article-header,
@@ -960,7 +960,7 @@ html:root body :is(
   .owner-warning,
   .owner-results li,
   .owner-language-list li,
-  .owner-catalogue > summary,
+  .owner-catalogue-toggle,
   .owner-notice code,
   .data-removal-preserved,
   .data-removal-error,
@@ -3518,7 +3518,7 @@ html:root .dashboard-layout .owner-fold {
   box-shadow: none !important;
 }
 
-html:root .dashboard-layout .owner-fold > summary {
+html:root .dashboard-layout .owner-fold-toggle {
   padding: 14px 16px;
 }
 
@@ -3560,14 +3560,14 @@ html:root .dashboard-layout .owner-catalogue {
   box-shadow: none !important;
 }
 
-html:root .dashboard-layout .owner-catalogue > summary {
+html:root .dashboard-layout .owner-catalogue-toggle {
   padding: 12px 14px;
   background: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
 }
 
-html:root .dashboard-layout .owner-catalogue > summary:hover {
+html:root .dashboard-layout .owner-catalogue-toggle:hover {
   background: var(--theme-card-raised) !important;
 }
 
@@ -3589,7 +3589,7 @@ html:root .dashboard-layout .owner-catalogue-langs {
 }
 
 html:root .dashboard-layout .owner-catalogue-langs li {
-  padding: 7px 0;
+  padding: 0;
   background: transparent !important;
   border: 0 !important;
   border-top: 1px solid var(--theme-line) !important;
@@ -3599,6 +3599,30 @@ html:root .dashboard-layout .owner-catalogue-langs li {
 
 html:root .dashboard-layout .owner-catalogue-langs li:first-child {
   border-top: 0 !important;
+}
+
+html:root .dashboard-layout .owner-catalogue-lang {
+  padding: 7px 6px;
+  color: inherit;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 8px !important;
+}
+
+html:root .dashboard-layout .owner-catalogue-lang:hover {
+  background: var(--theme-card-raised) !important;
+}
+
+html:root .dashboard-layout .owner-catalogue-lang-arrow {
+  color: var(--theme-dim) !important;
+}
+
+html:root .dashboard-layout .owner-catalogue.is-open {
+  background: var(--theme-card-raised) !important;
+}
+
+html:root .dashboard-layout .owner-fold.is-open {
+  background: var(--theme-card-muted) !important;
 }
 
 html:root .dashboard-layout .owner-catalogue-code {
