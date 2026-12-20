@@ -16,7 +16,7 @@ from utils.prefix_alias import alias_of, is_prefix_alias
 #: (``web/src/data/changelog.ts``); bump both in the same change. It lives in this
 #: file, rather than a module of its own, because an update applies one area at a
 #: time — a new module an area imports is a module production may not have yet.
-VERSION = "2.30.0"
+VERSION = "2.33.0"
 
 
 def _command_package(record: dict, class_packages: dict[str, str]) -> str | None:

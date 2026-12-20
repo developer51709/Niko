@@ -1,0 +1,62 @@
+{
+  "slug": "new-components-and-onboarding-setup",
+  "title": "New Discord Components and a Guided Onboarding Setup",
+  "date": "2026-12-20",
+  "version": "2.33.0",
+  "tags": [
+    "discord",
+    "components",
+    "onboarding",
+    "setup",
+    "commands",
+    "added",
+    "improved"
+  ],
+  "summary": "Niko now supports Discord's December 2026 components, and onboarding has a guided setup wizard and focused commands. Admins can set up welcome and goodbye messages, rules, automatic roles, role menus and human verification in one place, with live previews and test messages.",
+  "highlights": [
+    {
+      "title": "A Guided Onboarding Setup",
+      "description": "Run `/onboarding setup` to walk through welcome, goodbye, rules, automatic roles, role menus and human verification in six short steps. Every step can be skipped, and a final card lists what was saved.",
+      "icon": "settings"
+    },
+    {
+      "title": "One Command for Each Feature",
+      "description": "`/onboarding welcome`, `goodbye`, `rules`, `role-menu`, `autoroles` and `captcha` open a focused panel for that part of onboarding. They work as slash commands and with the server prefix.",
+      "icon": "utility"
+    },
+    {
+      "title": "Larger Panels With Live Previews",
+      "description": "Message and rules modals update the command panel after you submit them. The channel buttons open an ephemeral Components V2 channel picker, and welcome and goodbye panels include a button that sends a test message preview.",
+      "icon": "message"
+    },
+    {
+      "title": "Discord's New Components Work",
+      "description": "Niko now handles Collapsible sections, Overflow Menus, Menu Action Items, Color Pickers and Thumbnail sizes from Discord's December 2026 component update, in both outgoing views and incoming interactions.",
+      "icon": "spark"
+    }
+  ],
+  "changes": [
+    {
+      "category": "added",
+      "items": [
+        "Runtime patch in `utils/runtime/components.py` for Collapsible, Overflow Menu, Menu Action Item, Color Picker and Thumbnail sizes",
+        "`/onboarding setup` wizard with six steps: welcome, goodbye, rules, automatic roles, role menus and human verification",
+        "Focused `/onboarding` commands: `setup`, `welcome`, `goodbye`, `rules`, `role-menu`, `autoroles` and `captcha`",
+        "Ephemeral Components V2 channel selector when an admin clicks **Set Welcome Channel** or **Set Goodbye Channel**",
+        "**Send Test Welcome Message** and **Send Test Goodbye Message** buttons that send an ephemeral preview with placeholders filled",
+        "Collapsible commands section in the `/onboarding` help card and an overflow menu in the setup wizard",
+        "Thumbnail sizes on the help menu and staff status panel"
+      ]
+    },
+    {
+      "category": "improved",
+      "items": [
+        "Submitting the welcome, goodbye or rules text modal updates the command message to show the new settings",
+        "Welcome, goodbye and rules summaries show previews of the saved text",
+        "Onboarding commands and panels now use **Manage Server** permission instead of **Administrator**",
+        "Onboarding command names and panel text are translated into English, German, Spanish, French and Russian"
+      ]
+    }
+  ],
+  "commits": []
+}

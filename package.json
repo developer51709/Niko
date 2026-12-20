@@ -1,7 +1,7 @@
 {
   "name": "niko-dashboard",
   "private": true,
-  "version": "2.30.0",
+  "version": "2.33.0",
   "type": "module",
   "scripts": {
     "dev": "vite --config web/vite.config.ts",
