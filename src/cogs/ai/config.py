@@ -6,7 +6,7 @@ from config.emojis import get_emoji
 from utils import logging
 from utils.ai.config import (
     MIN_AI_NAME_LENGTH,
-    PERSONALITIES,
+    PERSONALITY_CATEGORIES,
     load_config,
     preload_all,
     save_config,
@@ -207,13 +207,70 @@ class ExperimentsButton(discord.ui.Button):
         await interaction.response.send_message(view=view, ephemeral=True)
 
 
+DEFAULT_PERSONALITY_CATEGORY = next(iter(PERSONALITY_CATEGORIES))
+
+
+def _category_for_personality(personality: str) -> str:
+    for category, keys in PERSONALITY_CATEGORIES.items():
+        if personality in keys:
+            return category
+    return DEFAULT_PERSONALITY_CATEGORY
+
+
+def _personality_view(bot: commands.Bot, ctx, category: str, current: str) -> discord.ui.LayoutView:
+    """The personality picker: a category select directly above the personalities."""
+    view = discord.ui.LayoutView()
+    container = discord.ui.Container(
+        discord.ui.TextDisplay(content=msg(ctx, "personality_heading")),
+        discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+        discord.ui.TextDisplay(content=msg(ctx, "personality_prompt")),
+        discord.ui.ActionRow(BotPersonalityCategorySelect(bot, ctx, category)),
+        discord.ui.ActionRow(BotPersonalitySelect(bot, ctx, category, current)),
+        discord.ui.TextDisplay(content=msg(ctx, "personality_note")),
+    )
+    view.add_item(container)
+    return view
+
+
+class BotPersonalityCategorySelect(discord.ui.Select):
+    def __init__(self, bot: commands.Bot, ctx, selected: str):
+        super().__init__(
+            placeholder=msg(ctx, "personality_category_placeholder"),
+            options=[
+                discord.SelectOption(
+                    label=msg(ctx, f"personality_category_{key}"),
+                    value=key,
+                    default=(key == selected),
+                )
+                for key in PERSONALITY_CATEGORIES
+            ],
+        )
+        self.bot = bot
+        self.ctx = ctx
+
+    async def callback(self, interaction: discord.Interaction):
+        category = self.values[0]
+        config = await load_config(interaction.guild.id, fresh=True)
+        current = str(config.get("personality") or "")
+        await interaction.response.edit_message(
+            view=_personality_view(self.bot, interaction, category, current)
+        )
+
+
 class BotPersonalitySelect(discord.ui.Select):
-    def __init__(self, bot: commands.Bot, ctx):
+    def __init__(self, bot: commands.Bot, ctx, category: str, current: str = ""):
+        keys = PERSONALITY_CATEGORIES.get(category) or tuple(
+            key for group in PERSONALITY_CATEGORIES.values() for key in group
+        )
         super().__init__(
             placeholder=msg(ctx, "personality_placeholder"),
             options=[
-                discord.SelectOption(label=msg(ctx, f"personality_{key}"), value=key)
-                for key in PERSONALITIES
+                discord.SelectOption(
+                    label=msg(ctx, f"personality_{key}"),
+                    value=key,
+                    default=(key == current),
+                )
+                for key in keys
             ],
         )
         self.bot = bot
@@ -252,15 +309,11 @@ class BotPersonalityButton(discord.ui.Button):
             return await interaction.response.send_message(
                 msg(interaction, "error_permission"), ephemeral=True
             )
-        view = discord.ui.LayoutView()
-        container = discord.ui.Container(
-            discord.ui.TextDisplay(content=msg(interaction, "personality_heading")),
-            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
-            discord.ui.TextDisplay(content=msg(interaction, "personality_prompt")),
-            discord.ui.ActionRow(BotPersonalitySelect(self.bot, interaction)),
-            discord.ui.TextDisplay(content=msg(interaction, "personality_note")),
+        config = await load_config(interaction.guild.id, fresh=True)
+        current = str(config.get("personality") or "")
+        view = _personality_view(
+            self.bot, interaction, _category_for_personality(current), current
         )
-        view.add_item(container)
         await interaction.response.send_message(view=view, ephemeral=True)
 
 

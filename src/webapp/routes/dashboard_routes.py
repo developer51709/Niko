@@ -325,8 +325,15 @@ def api_guild_config(guild_id):
     # never be persisted alongside it.
     modcfg  = {**get_runtime_moderation_config(guild_id), "preset_filters": _preset_filter_catalog()}
     premium_cfg = _guild_premium_view(guild_id)
-    from utils.ai.config import PERSONALITIES
-    aicfg   = {**cached_ai_config(int(guild_id)), "personalities": list(PERSONALITIES)}
+    from utils.ai.config import PERSONALITIES, PERSONALITY_CATEGORIES
+    aicfg   = {
+        **cached_ai_config(int(guild_id)),
+        "personalities": list(PERSONALITIES),
+        "personality_categories": [
+            {"key": key, "personalities": list(keys)}
+            for key, keys in PERSONALITY_CATEGORIES.items()
+        ],
+    }
     level_cfg = get_runtime_level_config(guild_id)
 
     try:

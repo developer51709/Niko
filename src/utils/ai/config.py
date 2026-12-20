@@ -14,7 +14,7 @@ import time
 from typing import Optional, Union
 
 from utils import logging
-from utils.ai.prompts import PERSONALITY_KEYS
+from utils.ai.prompts import PERSONALITY_CATEGORIES, PERSONALITY_KEYS
 
 DEFAULT_CONFIG = {
     "personality": "cafe",

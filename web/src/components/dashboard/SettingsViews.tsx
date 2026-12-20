@@ -44,10 +44,23 @@ const NAME_EFFECTS = selectOptions([["1", "profile.effect.solid"], ["2", "profil
 // palette, one for the rest. The server enforces the same limits.
 const NAME_COLOR_SLOTS: Record<number, number> = { 2: 2, 6: 2, 7: 2, 8: 2 };
 const PERSONALITY_KEYWORDS: Record<string, string> = {
-  cafe: "coffee cosy cozy soft warm barista",
+  cafe: "default coffee cosy cozy soft warm barista",
   normal: "default assistant clear direct professional",
-  subject_delta: "bioshock big daddy rapture delta protector eleanor",
+  gandalf: "movie film lord of the rings tolkien wizard wise patient",
+  the_dude: "movie film big lebowski lebowski dude relaxed easygoing",
+  subject_delta: "game video game bioshock big daddy rapture delta protector eleanor",
+  glados: "game video game portal aperture science sarcastic clinical",
+  geralt: "game video game witcher rivia monster hunter blunt practical",
 };
+
+// Used only when the config response does not carry categories yet, so the
+// dropdown still shows the same grouping as the bot's personality panel.
+const FALLBACK_PERSONALITY_CATEGORIES: { key: string; personalities: string[] }[] = [
+  { key: "default", personalities: ["cafe", "normal"] },
+  { key: "movies", personalities: ["gandalf", "the_dude"] },
+  { key: "video_games", personalities: ["subject_delta", "glados", "geralt"] },
+];
+const FALLBACK_PERSONALITIES = FALLBACK_PERSONALITY_CATEGORIES.flatMap((category) => category.personalities);
 
 function channelsWithSelected(resources: GuildResources | null, selected: string | number | null | undefined) {
   const selectedId = selected ? String(selected) : "";
@@ -441,13 +454,21 @@ export function AiView({ guildId, config, csrfToken }: { guildId: string; config
   const [learnMore, setLearnMore] = useState<string | null>(null);
   const readBool = (value: unknown) => value === true || value === "True";
   const applyConfig = (ai: Record<string, any>) => setValues({ ai_name: ai.ai_name || "Niko", personality: String(ai.personality || "cafe"), enabled: ai.enabled !== "False" && ai.enabled !== false, ai_actions_experiment: readBool(ai.ai_actions_experiment), better_context_experiment: readBool(ai.better_context_experiment), multimodal_experiment: readBool(ai.multimodal_experiment) });
-  const personalityKeys = config?.ai?.personalities?.length ? config.ai.personalities : ["cafe", "normal", "subject_delta"];
-  const personalities = personalityKeys.map((key) => ({
+  const personalityKeys = config?.ai?.personalities?.length ? config.ai.personalities : FALLBACK_PERSONALITIES;
+  const personalityCategories = config?.ai?.personality_categories?.length ? config.ai.personality_categories : FALLBACK_PERSONALITY_CATEGORIES;
+  const groupedPersonalities = personalityCategories
+    .map((category) => ({ ...category, personalities: category.personalities.filter((key) => personalityKeys.includes(key)) }))
+    .filter((category) => category.personalities.length);
+  const groupedKeys = new Set(groupedPersonalities.flatMap((category) => category.personalities));
+  const ungroupedKeys = personalityKeys.filter((key) => !groupedKeys.has(key));
+  const personalityGroups = ungroupedKeys.length ? [...groupedPersonalities, { key: "", personalities: ungroupedKeys }] : groupedPersonalities;
+  const personalities = personalityGroups.flatMap((category, categoryIndex) => category.personalities.map((key, keyIndex) => ({
     value: key,
     label: t(`ai.personality.${key}`),
     description: t(`ai.personality.${key}.hint`),
     keywords: PERSONALITY_KEYWORDS[key] ?? "",
-  }));
+    separatorBefore: categoryIndex > 0 && keyIndex === 0,
+  })));
   useEffect(() => applyConfig(config?.ai || {}), [config]);
   const submit = (event: FormEvent) => { event.preventDefault(); setState({ saving: true }); notifyLoading(t("ai.saving"), "settings-save"); saveConfig(guildId, "ai", values, csrfToken).then((result) => { applyConfig(result.config || {}); setState({ saving: false }); notifySuccess(t("ai.saved"), "settings-save"); }).catch((error) => { setState({ saving: false }); notifyError(error instanceof Error ? error.message : t("ai.saveFailed"), "settings-save"); }); };
   // Titles, hints and explanations are catalogue keys; the dialog and the cards

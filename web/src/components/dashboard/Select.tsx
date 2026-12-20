@@ -1,4 +1,4 @@
-import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChevronDown, Search } from "lucide-react";
 import { useStrings } from "../../i18n";
@@ -12,6 +12,8 @@ export type SelectOption = {
   description?: string;
   /** Extra search terms that are not shown in the row. */
   keywords?: string;
+  /** Draw a simple separator above this row, splitting option categories. */
+  separatorBefore?: boolean;
 };
 
 const searchableText = (value: string) => value
@@ -278,24 +280,26 @@ export function Select({ options, value, onChange, placeholder, placeholderGlyph
       </div>}
       {visibleEntries.map((entry, index) => {
         const isSelected = entry.value === value;
-        return <button
-          type="button"
-          role="option"
-          aria-selected={isSelected}
-          tabIndex={-1}
-          data-index={index}
-          key={entry.value || "none"}
-          className={`dash-select-option${isSelected ? " is-selected" : ""}${index === highlighted ? " is-highlighted" : ""}`}
-          onMouseEnter={() => setHighlighted(index)}
-          onClick={() => choose(entry.value)}
-        >
-          {entry.glyph}
-          <span className="dash-select-option-copy">
-            <span className="dash-select-value">{entry.label}</span>
-            {entry.description && <small>{entry.description}</small>}
-          </span>
-          {isSelected && <span className="dash-select-check" aria-hidden="true">✓</span>}
-        </button>;
+        return <Fragment key={entry.value || "none"}>
+          {entry.separatorBefore && index > 0 && <div className="dash-select-separator" role="separator" />}
+          <button
+            type="button"
+            role="option"
+            aria-selected={isSelected}
+            tabIndex={-1}
+            data-index={index}
+            className={`dash-select-option${isSelected ? " is-selected" : ""}${index === highlighted ? " is-highlighted" : ""}`}
+            onMouseEnter={() => setHighlighted(index)}
+            onClick={() => choose(entry.value)}
+          >
+            {entry.glyph}
+            <span className="dash-select-option-copy">
+              <span className="dash-select-value">{entry.label}</span>
+              {entry.description && <small>{entry.description}</small>}
+            </span>
+            {isSelected && <span className="dash-select-check" aria-hidden="true">✓</span>}
+          </button>
+        </Fragment>;
       })}
     </div>, document.body)}
   </div>;

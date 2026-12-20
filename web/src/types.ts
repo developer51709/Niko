@@ -1188,6 +1188,7 @@ export type GuildConfig = {
   ai: {
     personality?: string;
     personalities?: string[];
+    personality_categories?: { key: string; personalities: string[] }[];
     enabled?: string | boolean;
     ai_actions_experiment?: string | boolean;
     better_context_experiment?: string | boolean;

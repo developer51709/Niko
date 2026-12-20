@@ -361,6 +361,7 @@ a.discord-server-tag-invite.is-join:hover { background: #4752c4; }
 .dash-select-option .channel-select-glyph { color: var(--dim); }
 .dash-select-option.is-highlighted .channel-select-glyph, .dash-select-option.is-selected .channel-select-glyph { color: var(--accent-dark); }
 .dash-select-check { flex: 0 0 auto; color: var(--accent-dark); font-size: 11px; }
+.dash-select-separator { height: 1px; margin: 4px 5px; background: var(--line-soft); }
 .discord-markdown .discord-md-task { display: inline; }
 .discord-markdown .discord-md-table-wrap { max-width: 100%; margin: 8px 0; overflow-x: auto; border: 1px solid var(--line-soft); border-radius: 7px; }
 .discord-markdown .discord-md-table { width: 100%; border-collapse: collapse; font-size: .9em; }

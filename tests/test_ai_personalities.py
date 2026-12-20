@@ -12,9 +12,15 @@ sys.path.insert(0, str(ROOT / "src"))
 import utils.ai.config as ai_config  # noqa: E402
 import utils.ai.reply as reply  # noqa: E402
 from utils.ai.prompts import (  # noqa: E402
+    PERSONALITY_CATEGORIES,
+    PERSONALITY_CATEGORY_KEYS,
     PERSONALITY_KEYS,
     PERSONALITY_PROMPTS,
+    SYSTEM_PROMPT_GANDALF,
+    SYSTEM_PROMPT_GERALT,
+    SYSTEM_PROMPT_GLADOS,
     SYSTEM_PROMPT_SUBJECT_DELTA,
+    SYSTEM_PROMPT_THE_DUDE,
 )
 
 
@@ -23,6 +29,31 @@ def test_subject_delta_is_in_the_personality_catalogue():
     assert PERSONALITY_PROMPTS["subject_delta"] is SYSTEM_PROMPT_SUBJECT_DELTA
     assert "Subject Delta" in SYSTEM_PROMPT_SUBJECT_DELTA
     assert "Rapture" in SYSTEM_PROMPT_SUBJECT_DELTA
+
+
+def test_categories_start_with_defaults_then_movies_and_games():
+    assert PERSONALITY_CATEGORY_KEYS == ("default", "movies", "video_games")
+    assert PERSONALITY_CATEGORIES["default"] == ("cafe", "normal")
+    assert PERSONALITY_CATEGORIES["movies"] == ("gandalf", "the_dude")
+    assert PERSONALITY_CATEGORIES["video_games"] == ("subject_delta", "glados", "geralt")
+
+
+def test_categories_cover_every_personality_exactly_once():
+    grouped = [key for keys in PERSONALITY_CATEGORIES.values() for key in keys]
+    assert grouped == list(PERSONALITY_KEYS)
+    assert len(grouped) == len(set(grouped))
+
+
+def test_new_inspired_personalities_have_their_own_prompts():
+    expected = {
+        "gandalf": (SYSTEM_PROMPT_GANDALF, "You are Gandalf"),
+        "the_dude": (SYSTEM_PROMPT_THE_DUDE, "You are The Dude"),
+        "glados": (SYSTEM_PROMPT_GLADOS, "You are GLaDOS"),
+        "geralt": (SYSTEM_PROMPT_GERALT, "You are Geralt"),
+    }
+    for key, (prompt, identity) in expected.items():
+        assert PERSONALITY_PROMPTS[key] is prompt
+        assert identity in prompt
 
 
 def test_every_personality_has_a_non_empty_prompt():
@@ -51,6 +82,10 @@ def test_dashboard_config_advertises_the_personality_catalogue():
 
     assert payload["ai"]["personalities"] == list(ai_config.PERSONALITIES)
     assert "subject_delta" in payload["ai"]["personalities"]
+    assert payload["ai"]["personality_categories"] == [
+        {"key": key, "personalities": list(keys)}
+        for key, keys in ai_config.PERSONALITY_CATEGORIES.items()
+    ]
 
 
 def test_subject_delta_prompt_is_used_for_replies(monkeypatch):
