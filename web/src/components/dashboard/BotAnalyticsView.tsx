@@ -1,16 +1,16 @@
-import { useMemo, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import { useMemo, useState } from "react";
 import { getStaffAnalytics } from "../../api";
 import { useLiveResource } from "../../hooks/useLiveResource";
-import type { StaffAnalytics, StaffAnalyticsDay } from "../../types";
+import type { StaffAnalytics } from "../../types";
 import { formatNumber } from "../../utils/format";
 import { Icon } from "../Icon";
 import { LoadingCard } from "../LoadingCard";
 import { useStrings } from "../../i18n";
+import { TrafficRangeSwitcher } from "./TrafficRangeSwitcher";
 
-/** The API always returns the long window; the toggle slices it client-side. */
-const WINDOWS = [7, 14, 30] as const;
-const FETCH_DAYS = 30;
+/** The API returns the long window; the range picker slices it client-side. */
+const RANGES = [7, 30, 90] as const;
+const FETCH_DAYS = 90;
 
 // Labels stay catalogue keys and are translated where the mix is rendered.
 const KIND_ROWS = [
@@ -18,10 +18,6 @@ const KIND_ROWS = [
   { key: "prefix", label: "analytics.kindPrefix" },
   { key: "context", label: "analytics.kindContext" },
 ] as const;
-
-function dayLabel(date: string) {
-  return new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" }).format(new Date(`${date}T12:00:00`));
-}
 
 function shareLabel(value: number) {
   return `${Math.round(value * 1000) / 10}%`;
@@ -35,153 +31,6 @@ function uptimeLabel(seconds: number | null) {
   if (days) return `${days}d ${hours}h`;
   if (hours) return `${hours}h ${minutes}m`;
   return `${minutes}m`;
-}
-
-function useDayScrub(count: number) {
-  const [selected, setSelected] = useState<number | null>(null);
-  const select = (index: number) => {
-    if (!count) return;
-    setSelected(Math.min(count - 1, Math.max(0, Math.round(index))));
-  };
-  const move = (delta: number) => {
-    setSelected((current) => {
-      if (!count) return null;
-      if (current === null) return delta > 0 ? 0 : count - 1;
-      return Math.min(count - 1, Math.max(0, current + delta));
-    });
-  };
-  const clear = () => setSelected(null);
-  return { selected, select, move, clear };
-}
-
-function capturePointer(event: ReactPointerEvent<SVGSVGElement>) {
-  // A pointer that already ended has nothing to capture; this is only an
-  // optimisation for drag scrubbing across the plot.
-  try {
-    event.currentTarget.setPointerCapture(event.pointerId);
-  } catch {
-    /* no active pointer to capture */
-  }
-}
-
-function handleDayKeyDown(event: ReactKeyboardEvent<HTMLElement>, move: (delta: number) => void) {
-  const delta = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
-    : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1
-      : 0;
-  if (!delta) return;
-  event.preventDefault();
-  move(delta);
-}
-
-function UsageChart({ days, windowDays, onWindowChange }: {
-  days: StaffAnalyticsDay[];
-  windowDays: number;
-  onWindowChange: (days: number) => void;
-}) {
-  const { t } = useStrings("dashboard");
-  const values = days.map((day) => day.total);
-  const total = values.reduce((sum, value) => sum + value, 0);
-  const busiest = days.length ? days.reduce((best, day) => (day.total > best.total ? day : best)) : null;
-  const max = Math.max(1, ...values);
-  const plotLeft = 34;
-  const plotRight = 326;
-  const plotTop = 14;
-  const plotBottom = 100;
-  const xAt = (index: number) => (values.length > 1
-    ? plotLeft + (index * (plotRight - plotLeft)) / (values.length - 1)
-    : (plotLeft + plotRight) / 2);
-  const yAt = (value: number) => plotBottom - (value / max) * (plotBottom - plotTop);
-  const points = values.map((value, index) => `${xAt(index)},${yAt(value)}`).join(" ");
-  const area = values.length ? `${plotLeft},${plotBottom} ${points} ${plotRight},${plotBottom}` : "";
-  const ticks = [0, 0.5, 1].map((fraction) => ({
-    y: plotBottom - fraction * (plotBottom - plotTop),
-    value: Math.round(max * fraction),
-  }));
-  const chartRef = useRef<SVGSVGElement>(null);
-  const { selected, select, move, clear } = useDayScrub(values.length);
-  const activeDay = selected === null ? null : days[selected] ?? null;
-  // Map the pointer through the SVG's own coordinates so a tap lands on the
-  // same day whether the plot is letterboxed or squeezed onto a phone.
-  const pick = (clientX: number) => {
-    const svg = chartRef.current;
-    const matrix = svg?.getScreenCTM();
-    if (!svg || !matrix || !values.length) return;
-    const point = svg.createSVGPoint();
-    point.x = clientX;
-    point.y = 0;
-    const localX = point.matrixTransform(matrix.inverse()).x;
-    const step = values.length > 1 ? (plotRight - plotLeft) / (values.length - 1) : 0;
-    select(step ? (localX - plotLeft) / step : 0);
-  };
-
-  return <div className="bot-analytics-chart">
-    <div className="bot-analytics-chart-head">
-      <div className="bot-analytics-chart-total"><span>{t("analytics.commandsPerDay")}</span><strong>{formatNumber(total)}</strong></div>
-      <div className="bot-analytics-range" role="group" aria-label={t("analytics.chartWindow")}>
-        {WINDOWS.map((value) => <button
-          type="button"
-          key={value}
-          className={value === windowDays ? "is-active" : ""}
-          aria-pressed={value === windowDays}
-          onClick={() => onWindowChange(value)}
-        >{value}d</button>)}
-      </div>
-    </div>
-    <div className="bot-analytics-chart-insights">
-      <span>{t("stats.dailyAverage")} <strong>{formatNumber(days.length ? Math.round(total / days.length) : 0)}</strong></span>
-      <span>{t("stats.busiestDay")} <strong>{busiest?.total ? `${formatNumber(busiest.total)} · ${dayLabel(busiest.date)}` : t("stats.noData")}</strong></span>
-    </div>
-    <div className={`bot-analytics-readout${activeDay ? " is-active" : ""}`} aria-live="polite" aria-atomic="true">
-      {activeDay
-        ? <><strong>{dayLabel(activeDay.date)}</strong><span>{t("analytics.dayReadout", { total: formatNumber(activeDay.total), slash: activeDay.slash, prefix: activeDay.prefix, context: activeDay.context, guilds: activeDay.guilds })}</span></>
-        : <span>{t("analytics.inspectDay")}</span>}
-    </div>
-    <div
-      className="bot-analytics-plot"
-      role="group"
-      tabIndex={0}
-      aria-label={t("analytics.chartAria")}
-      onKeyDown={(event) => handleDayKeyDown(event, move)}
-    >
-      <svg
-        ref={chartRef}
-        viewBox="0 0 340 120"
-        role="img"
-        aria-label={`Daily command counts for the last ${windowDays} days`}
-        onPointerDown={(event) => { capturePointer(event); pick(event.clientX); }}
-        onPointerMove={(event) => { if (event.pointerType === "mouse" || event.buttons) pick(event.clientX); }}
-        onPointerLeave={(event) => { if (event.pointerType === "mouse" && !event.buttons) clear(); }}
-      >
-        <defs>
-          <linearGradient id="bot-analytics-area-fill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="var(--accent)" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="var(--accent)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        {ticks.map((tick) => <g key={tick.y}>
-          <line className="bot-analytics-gridline" x1={plotLeft} y1={tick.y} x2={plotRight} y2={tick.y} />
-          <text className="bot-analytics-gridlabel" x={plotLeft - 7} y={tick.y + 3} textAnchor="end">{formatNumber(tick.value)}</text>
-        </g>)}
-        {values.length > 0 && <>
-          <polygon className="bot-analytics-area" points={area} />
-          <polyline className="bot-analytics-line" points={points} />
-        </>}
-        {values.map((value, index) => value > 0 && <circle
-          key={days[index].date}
-          className={`bot-analytics-dot${selected === index ? " is-selected" : ""}`}
-          cx={xAt(index)}
-          cy={yAt(value)}
-          r={selected === index ? 3.4 : 1.9}
-        />)}
-        {selected !== null && <line className="bot-analytics-guide" x1={xAt(selected)} y1={plotTop} x2={xAt(selected)} y2={plotBottom} />}
-      </svg>
-    </div>
-    <div className="bot-analytics-axis">
-      <span>{days.length ? dayLabel(days[0].date) : ""}</span>
-      <span>{days.length > 2 ? dayLabel(days[Math.floor((days.length - 1) / 2)].date) : ""}</span>
-      <span>{days.length ? dayLabel(days[days.length - 1].date) : ""}</span>
-    </div>
-  </div>;
 }
 
 function CommandMix({ byKind }: { byKind: StaffAnalytics["usage"]["by_kind"] }) {
@@ -301,7 +150,7 @@ export function BotAnalyticsView() {
           <div><span className="panel-kicker">{t("analytics.trafficKicker")}</span><h3>{t("analytics.trafficTitle")}</h3></div>
           <Icon name="chart" />
         </div>
-        <UsageChart days={days} windowDays={range} onWindowChange={setRange} />
+        <TrafficRangeSwitcher days={days} rangeDays={range} ranges={RANGES} onRangeChange={setRange} />
       </section>
 
       <section className="bot-analytics-card">
