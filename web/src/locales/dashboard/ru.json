@@ -82,6 +82,7 @@
   "shell.connectedServers": "{count} подключённых серверов · v{version}",
   "shell.backToSite": "Назад на публичный сайт",
   "shell.developerPortal": "Портал разработчика",
+  "shell.partnerPortal": "Партнёрский портал",
   "shell.developerTabs": "Портал разработчика",
   "settings.perServer": "Для сервера",
   "settings.footerNote": "Изменения применяются к этому серверу.",

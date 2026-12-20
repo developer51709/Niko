@@ -112,5 +112,6 @@
   "pickers.formatAria": "Format de couleur : {format}. Changer de format",
   "pickers.colorTriggerAria": "Couleur de {label}",
   "shell.developerPortal": "Portail développeurs",
+  "shell.partnerPortal": "Portail partenaire",
   "shell.developerTabs": "Portail développeurs"
 }
