@@ -84,7 +84,7 @@ html:root .dashboard-layout .dash-content {
 
 /* Hide every border and shadow on UI chrome. Border width stays so layout does
    not jump; only the content dividers below restore a hairline colour. */
-html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *),
+html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *):not(.loading-ring),
 html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *)::before,
 html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *)::after {
   border-color: transparent !important;
