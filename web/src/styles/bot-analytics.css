@@ -154,8 +154,7 @@
 .dashboard-layout .traffic-chart-range { flex: 0 0 auto; width: 132px; }
 .dashboard-layout .traffic-chart-range .dash-select { width: 100%; }
 .dashboard-layout .traffic-chart-plot { width: 100%; min-width: 0; height: 288px; }
-.dashboard-layout .traffic-chart-plot svg:focus-visible,
-.dashboard-layout .traffic-chart-plot .recharts-surface:focus-visible { outline: 2px solid rgba(154, 169, 185, .48); outline-offset: 2px; }
+html:root .dashboard-layout .traffic-chart-plot :is(svg, [tabindex], .recharts-wrapper, .recharts-surface):is(:focus, :focus-visible) { outline: none !important; }
 .dashboard-layout .traffic-tooltip {
   display: grid;
   gap: 6px;

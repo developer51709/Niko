@@ -16,9 +16,9 @@ import { Select } from "./Select";
 type Translate = ReturnType<typeof useStrings>["t"];
 
 const SERIES = [
-  { key: "slash", labelKey: "analytics.kindSlash", color: "var(--mix-slash)", dash: undefined },
-  { key: "prefix", labelKey: "analytics.kindPrefix", color: "var(--mix-prefix)", dash: "5 3" },
-  { key: "context", labelKey: "analytics.kindContext", color: "var(--mix-context)", dash: "2 3" },
+  { key: "slash", labelKey: "analytics.kindSlash", color: "var(--mix-slash)" },
+  { key: "prefix", labelKey: "analytics.kindPrefix", color: "var(--mix-prefix)" },
+  { key: "context", labelKey: "analytics.kindContext", color: "var(--mix-context)" },
 ] as const;
 
 type TrafficPoint = {
@@ -197,7 +197,6 @@ export function TrafficRangeSwitcher({ days, rangeDays, ranges, onRangeChange }:
             type="monotone"
             stroke={series.color}
             strokeWidth={2}
-            strokeDasharray={series.dash}
             fill={`url(#traffic-fill-${series.key})`}
             stackId={series.key}
             dot={false}
