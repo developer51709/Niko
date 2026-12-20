@@ -14,9 +14,8 @@ from cogs.staff.records import STAFF_ROLES, is_staff_member, role_for
 # Commands which are deliberately reserved for the bot owner, even when a
 # staff member has another role. Blacklist is relaxed below for Head Admins.
 OWNER_ONLY_COMMANDS = {
-    "setpfp", "setbanner", "setusername", "setstatus", "setactivity",
     "load", "unload", "reload", "restart", "shutdown", "sync", "eval", "exec",
-    "say", "dev01", "shardinfo", "shardstats", "shardhealth",
+    "dev01", "shardinfo", "shardstats", "shardhealth",
     # replaceemojis deletes and re-uploads every application emoji and rewrites
     # the ids the rest of the bot sends, so it stays with the owner.
     "replaceemojis",
@@ -52,7 +51,7 @@ def command_names_for_role(role: str) -> set[str]:
         return MODERATOR_COMMANDS | {"getreport"}
     if role == "support":
         return SUPPORT_COMMANDS
-    if role in {"event_coordinator", "partnerships_promotions_lead", "partnership_manager"}:
+    if role == "event_coordinator":
         return SUPPORT_COMMANDS
     return set()
 

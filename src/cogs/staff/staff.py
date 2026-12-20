@@ -18,7 +18,6 @@ from cogs.staff.commands.diagnostics import DiagnosticsCommands
 from cogs.staff.commands.emojis import EmojiCommands
 from cogs.staff.commands.moderation import ModerationCommands
 from cogs.staff.commands.panels import PanelCommands
-from cogs.staff.commands.profile import ProfileCommands
 from cogs.staff.commands.runtime import RuntimeCommands
 from cogs.staff.commands.support import SupportCommands
 from cogs.staff.help import HelpCommands
@@ -38,7 +37,6 @@ class StaffCog(
     StaffCommands,
     HelpCommands,
     ManageCommands,
-    ProfileCommands,
     RuntimeCommands,
     AdministrationCommands,
     ModerationCommands,

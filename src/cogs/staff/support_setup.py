@@ -346,7 +346,7 @@ async def _send_support_panels(bot, guild, roles, channels, *, invite_url: str |
             "- Encourage your members to add Niko and use it.\n"
             "- Keep your ad accurate and tell the team if your invite, server focus, or moderation standards change.\n\n"
             "## Partner portal\n"
-            "Partners are invited by a **Partnership Manager** or the **Partnerships & Promotions Lead**. Once approved, the server owner gets a private **Partner portal** page in their dashboard, shown only to approved partner owners and the partnerships team, to choose their ad message, copy their custom link, and republish their ad.\n\n"
+            "Partners are invited by the **Owner** or a **Head Admin**. Once approved, the server owner gets a private **Partner portal** page in their dashboard, shown only to approved partner owners, the Owner, and Head Admins, to choose their ad message, copy their custom link, and republish their ad.\n\n"
             "## Guidelines\n"
             "Keep advertisements accurate, respectful, and relevant. Do not post mass DMs, invite bait, or ads for scams, hate, or NSFW content. The Niko team may revoke a partnership if a server becomes inactive or no longer meets these standards."
         )),

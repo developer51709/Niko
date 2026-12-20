@@ -46,7 +46,7 @@
   "cta.kicker": "Partner portal",
   "cta.titleA": "Already invited?",
   "cta.titleB": "Open the partner portal.",
-  "cta.body": "Partner owners can open the Partner portal from their dashboard to edit the support-server ad, copy their partner link and check that the ad is posted. Only partner owners and the partnerships team can see it.",
+  "cta.body": "Partner owners can open the Partner portal from their dashboard to edit the support-server ad, copy their partner link and check that the ad is posted. Only partner owners, the bot Owner, and Head Admins can see it.",
   "cta.add": "Add Niko to your server",
   "cta.support": "Join the support server"
 }

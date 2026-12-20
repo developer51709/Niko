@@ -176,8 +176,3 @@ class RuntimeCommands:
             )
             view.add_item(container)
             await ctx.send(view=view)
-
-    @StaffCommands.staff.command(name="say", help=CMDS.help("devsay"), hidden=True)
-    async def say(self, ctx, *, message: str):
-        await ctx.message.delete()
-        await ctx.send(message)

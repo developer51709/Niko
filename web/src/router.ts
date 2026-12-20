@@ -170,7 +170,7 @@ export function pageFromPath(pathname = currentPath()): Page {
   if (path.startsWith("/docs/")) return "docs-detail";
   if (path === "/developers" || path.startsWith("/developers/")) return "developers";
   if (path === "/dashboard/developer" || path.startsWith("/dashboard/developer/")) return "developer";
-  // Hidden partner portal for invited partner owners and partnership staff.
+  // Hidden partner portal for invited partner owners, the owner, and Head Admins.
   if (path === "/dashboard/partner" || path.startsWith("/dashboard/partner/")) return "partner-portal";
   if (path === "/dashboard/staff") return "staff";
   // The hidden staff mailbox sits beside the workspace, never under its hash

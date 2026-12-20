@@ -391,7 +391,7 @@ export function PartnerPortalPage() {
         mark={<Icon name="lock" />}
         eyebrow="Partner portal"
         title={<>Invite-only <em>partners.</em></>}
-        description="This page is only for owners of official Niko partner servers and the partnerships team. Partnerships are invite-only, so there is no application form."
+        description="This page is only for owners of official Niko partner servers, the bot Owner, and Head Admins. Partnerships are invite-only, so there is no application form."
         back={{ label: t("auth.back"), onClick: () => navigate("/") }}
       >
         <a className="button button-primary full-width" href={siteHref("/discord")}>
@@ -442,7 +442,7 @@ export function PartnerPortalPage() {
 
       <section className="dash-panel settings-panel">
         <SectionTitle
-          label={me.manager ? "Partnerships team" : "Your server"}
+          label={me.manager ? "Partner management" : "Your server"}
           title={me.manager
             ? `${me.partners.length} partner${me.partners.length === 1 ? "" : "s"}`
             : "Your partnership"}
@@ -474,9 +474,9 @@ export function PartnerPortalPage() {
       {me.manager && (
         <section className="dash-panel settings-panel">
           <SectionTitle
-            label="Partnerships team"
+            label="Partner management"
             title="Invite a partner"
-            detail="Approve a server by issuing a permanent slug and official link. Niko must already be in the server."
+            detail="Owner and Head Admin roles can approve a server by issuing a permanent slug and official link. Niko must already be in the server."
             icon="plus"
           />
           <div className="partner-portal-invite-form">

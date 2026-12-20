@@ -580,7 +580,8 @@ def _current_staff_role() -> str | None:
             if row and row.get("role"):
                 if _staff_status(row) != "active":
                     return None
-                return str(row["role"])
+                role = str(row["role"])
+                return role if role in STAFF_ROLES else None
         except Exception:
             # The live database is the authority for staff access. Failing
             # closed is safer than a stale local role during an outage.
@@ -605,7 +606,8 @@ def _current_staff_role() -> str | None:
             return None
         if len(row) > 1 and str(row[1] or "active").strip().lower() != "active":
             return None
-        return str(row[0]) if row[0] else None
+        role = str(row[0]) if row[0] else None
+        return role if role in STAFF_ROLES else None
     except (TypeError, ValueError, sqlite3.Error):
         return None
     finally:

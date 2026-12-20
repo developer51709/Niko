@@ -46,7 +46,7 @@
   "cta.kicker": "Portal de colaborador",
   "cta.titleA": "¿Ya te invitaron?",
   "cta.titleB": "Abre el portal de colaborador.",
-  "cta.body": "Los dueños de colaboradores pueden abrir el Portal de colaborador desde su panel para editar el anuncio del servidor de soporte, copiar su enlace de colaborador y comprobar que el anuncio está publicado. Solo lo ven los dueños de colaboradores y el equipo de colaboraciones.",
+  "cta.body": "Los dueños de colaboradores pueden abrir el Portal de colaborador desde su panel para editar el anuncio del servidor de soporte, copiar su enlace de colaborador y comprobar que el anuncio está publicado. Solo lo ven los dueños de colaboradores, el propietario del bot y los Head Admins.",
   "cta.add": "Añadir Niko a tu servidor",
   "cta.support": "Entrar al servidor de soporte"
 }

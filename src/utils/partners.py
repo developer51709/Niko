@@ -13,7 +13,7 @@ PARTNER_DISCOUNT_PERCENT = 25
 MAX_AD_MESSAGE_LENGTH = 1500
 PARTNER_AD_FORMAT_VERSION = 2
 VALID_STATUSES = ("active", "pending", "revoked")
-STAFF_ROLES = {"owner", "partnerships_promotions_lead", "partnership_manager"}
+STAFF_ROLES = {"owner", "head_admin"}
 _SLUG_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$")
 
 

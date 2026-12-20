@@ -21,10 +21,8 @@ STAFF_ROLES = {
     "graphic_designer": "Graphic Designer",
     "support": "Support Team",
     "event_coordinator": "Event Coordinator",
-    "partnerships_promotions_lead": "Partnerships & Promotions Lead",
-    "partnership_manager": "Partnership Manager",
 }
-ROLE_ORDER = ("head_admin", "moderator", "graphic_designer", "head_support", "support", "event_coordinator", "partnerships_promotions_lead", "partnership_manager")
+ROLE_ORDER = ("head_admin", "moderator", "graphic_designer", "head_support", "support", "event_coordinator")
 
 STAFF_STATUS_ACTIVE = "active"
 STAFF_STATUS_SUSPENDED = "suspended"

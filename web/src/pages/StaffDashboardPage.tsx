@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { createStaffGift, createStaffGuildInvite, getAuth, getDeveloperMe, getPartnerMe, getGuilds, getTeamRecruitmentSettings, getTeamRecruitmentSubmissions, getStaffBilling, getStaffDataRemovalRequests, getStaffMembers, getStaffBlacklist, getStaffBlacklistAppeals, getStaffErrorReports, getStaffMaintenance, setStaffErrorReportStatus, updateStaffErrorReportIncident, deleteStaffErrorReport, getStaffGuilds, getStaffMe, getStats, leaveStaffGuild, manageStaffMember, resetStaffGuildProfile, resolveStaffBillingPayment, reviewStaffDataRemoval, reviewTeamRecruitmentSubmission, reviewStaffBlacklistAppeal, revokeStaffGift, saveGlobalProfile, saveStaffProfile, sendStaffGuildNotice, setTeamRecruitmentOpeningStatus, setStaffGuildBlacklist, updateStaffBlacklist, updateStaffSubscription } from "../api";
+import { createStaffGift, createStaffGuildInvite, getAuth, getDeveloperMe, getPartnerMe, getGuilds, getTeamRecruitmentSettings, getTeamRecruitmentSubmissions, getStaffBilling, getStaffDataRemovalRequests, getStaffMembers, getStaffBlacklist, getStaffBlacklistAppeals, getStaffErrorReports, getStaffMaintenance, setStaffErrorReportStatus, updateStaffErrorReportIncident, deleteStaffErrorReport, getStaffGuilds, getStaffMe, getStats, leaveStaffGuild, manageStaffMember, resetStaffGuildProfile, resolveStaffBillingPayment, reviewStaffDataRemoval, reviewTeamRecruitmentSubmission, reviewStaffBlacklistAppeal, revokeStaffGift, saveStaffProfile, sendStaffGuildNotice, setTeamRecruitmentOpeningStatus, setStaffGuildBlacklist, updateStaffBlacklist, updateStaffSubscription } from "../api";
 import { DiscordMarkdown } from "../components/DiscordMarkdown";
 import { DiscordStatusAvatar } from "../components/DiscordStatusAvatar";
 import { Icon } from "../components/Icon";
@@ -78,7 +78,7 @@ const CARD_THEMES = selectOptions([["dark", "Dark"], ["light", "Light"]]);
 const CARD_STYLES = selectOptions([["compact", "Compact"], ["profile", "Full profile"]]);
 const BLACKLIST_TYPES = selectOptions([["user", "User"], ["guild", "Guild"]]);
 
-type StaffTab = "profile" | "analytics" | "global" | "guilds" | "blacklist" | "appeals" | "proxy-workers" | "lavalink" | "appearance" | "maintenance" | "honeypot" | "locales" | "mcp" | "logs" | "team-recruitment" | "staff-management" | "broadcasts" | "billing" | "data-removal" | "reports";
+type StaffTab = "profile" | "analytics" | "guilds" | "blacklist" | "appeals" | "proxy-workers" | "lavalink" | "appearance" | "maintenance" | "honeypot" | "locales" | "mcp" | "logs" | "team-recruitment" | "staff-management" | "broadcasts" | "billing" | "data-removal" | "reports";
 
 const OWNER_ROLES = ["owner"];
 
@@ -103,7 +103,6 @@ function billingPaymentState(payment: StaffBillingPayment): { label: string; cla
 const TAB_ROLES: Record<StaffTab, string[]> = {
   profile: [],
   analytics: [],
-  global: ["owner", "head_admin", "graphic_designer"],
   guilds: ["owner", "head_admin"],
   blacklist: ["owner", "head_admin"],
   appeals: ["owner", "head_admin"],
@@ -166,7 +165,6 @@ export function StaffDashboardPage() {
   // The card endpoint is never cached, so each tick pulls the current Discord
   // presence into the dashboard preview while the profile tab is open.
   const [cardPreviewStamp, setCardPreviewStamp] = useState(() => Date.now());
-  const [global, setGlobal] = useState({ avatar_url: "", banner_url: "" });
   // Staff access is the only failure that replaces the whole page; every result
   // a staff member triggers from a tab is reported as a toast instead.
   const [accessError, setAccessError] = useState("");
@@ -174,7 +172,6 @@ export function StaffDashboardPage() {
   // Card settings have their own save so a README card change never depends on
   // (or gets bundled with) the public listing form.
   const [savingCard, setSavingCard] = useState(false);
-  const [savingGlobal, setSavingGlobal] = useState(false);
   const [activeTab, setActiveTab] = useState<StaffTab>(() => tabFromHash(window.location.hash, null) ?? "profile");
   const [nikoApplications, setNikoApplications] = useState<TeamRecruitmentOpening[]>([]);
   const [nikoSubmissions, setNikoSubmissions] = useState<ReviewedTeamSubmission[]>([]);
@@ -369,7 +366,6 @@ export function StaffDashboardPage() {
       notifyError(t("card.clipboardBlocked"), "staff-card");
     }
   };
-  const canManageGlobal = tabAllowedForRole(staff.role, "global");
   const canManageGuilds = tabAllowedForRole(staff.role, "guilds");
   const canReviewAppeals = tabAllowedForRole(staff.role, "appeals");
   const canManageProxyWorkers = tabAllowedForRole(staff.role, "proxy-workers");
@@ -815,14 +811,6 @@ export function StaffDashboardPage() {
     } catch (reason) { notifyError(reason instanceof Error ? reason.message : t("applications.saveFailed"), "staff-niko-applications"); }
     finally { setNikoBusy(false); }
   };
-  const saveGlobal = async () => {
-    if (savingGlobal) return;
-    setSavingGlobal(true); notifyLoading(t("global.saving"), "staff-global");
-    try { await saveGlobalProfile(global, auth.csrf_token); notifySuccess(t("global.saved"), "staff-global"); }
-    catch (reason) { notifyError(reason instanceof Error ? reason.message : t("global.saveFailed"), "staff-global"); }
-    finally { setSavingGlobal(false); }
-  };
-
   // The page's navigation, handed to the shell so the tabs live in the sidebar
   // instead of a bar over the content. The role checks are the same ones the
   // panels render behind, so a tab can never be offered for a panel the member
@@ -830,7 +818,6 @@ export function StaffDashboardPage() {
   const staffTabs: ShellTab[] = [
     { id: "profile", label: t("tabs.profile"), icon: "users" },
     { id: "analytics", label: t("tabs.analytics"), icon: "chart" },
-    ...(canManageGlobal ? [{ id: "global", label: t("tabs.global"), icon: "settings" }] : []),
     ...(canManageGuilds ? [{ id: "guilds", label: t("tabs.guilds"), icon: "shield", badge: staffGuilds.length }] : []),
     ...(canManageGuilds ? [{ id: "blacklist", label: t("tabs.blacklist"), icon: "lock", badge: blacklistEntries.users.length + blacklistEntries.guilds.length }] : []),
     ...(canReviewAppeals ? [{ id: "appeals", label: t("tabs.appeals"), icon: "message", badge: appeals.filter((appeal) => appeal.status === "pending").length }] : []),
@@ -946,7 +933,6 @@ export function StaffDashboardPage() {
     </section>}
 
     {activeTab === "analytics" && <section id="staff-analytics-panel" role="tabpanel" aria-labelledby="staff-analytics-tab" className="staff-guild-operations"><BotAnalyticsView /></section>}
-    {activeTab === "global" && canManageGlobal && <section id="staff-global-panel" role="tabpanel" aria-labelledby="staff-global-tab" className="staff-panel staff-global-panel"><div className="staff-panel-heading"><div><span className="panel-kicker">{t("global.kicker")}</span><h2>{t("global.title")}</h2><p>{t("global.body")}</p></div><span className="staff-step">02</span></div><div className="staff-fields staff-fields-two"><label className="form-field"><span className="form-label">{t("global.avatarLabel")}</span><input value={global.avatar_url} onChange={(e) => setGlobal({ ...global, avatar_url: e.target.value })} placeholder="https://…" /></label><label className="form-field"><span className="form-label">{t("global.bannerLabel")}</span><input value={global.banner_url} onChange={(e) => setGlobal({ ...global, banner_url: e.target.value })} placeholder="https://…" /></label></div><div className="staff-panel-footer"><span>{t("global.footer")}</span><button type="button" className="button button-primary" onClick={saveGlobal} disabled={savingGlobal}>{savingGlobal ? t("global.updating") : t("global.update")}</button></div></section>}
     {activeTab === "guilds" && canManageGuilds && <section id="staff-guilds-panel" role="tabpanel" aria-labelledby="staff-guilds-tab" className="staff-guild-operations">
       <header className="staff-guilds-heading"><div><span className="panel-kicker">{t("guilds.kicker")}</span><h2>{t("guilds.title")}</h2><p>{t("guilds.body")}</p></div><div className="staff-guild-count"><strong>{staffGuilds.length}</strong><span>{t("guilds.connected")}</span></div></header>
       <div className="staff-guild-toolbar"><label className="staff-guild-search"><Icon name="search" /><input type="search" value={guildSearch} onChange={(event) => setGuildSearch(event.target.value)} placeholder={t("guilds.search")} aria-label={t("guilds.searchAria")} /></label><button type="button" className="button button-muted" onClick={refreshStaffGuilds} disabled={staffGuildsLoading}><Icon name="spark" />{staffGuildsLoading ? t("common.refreshing") : t("guilds.refresh")}</button></div>

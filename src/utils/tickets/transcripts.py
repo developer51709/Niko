@@ -309,12 +309,6 @@ _PROFILE_BADGE_FILES = {
     "niko_support": ("badges/niko_support.svg", "Support Team", "Answers tickets and helps members."),
     "niko_graphic_designer": ("badges/niko_graphic_designer.svg", "Graphic Designer", "Draws Niko's art and brand."),
     "niko_event_coordinator": ("badges/niko_event_coordinator.svg", "Event Coordinator", "Runs Niko's community events."),
-    "niko_partnerships_promotions_lead": (
-        "badges/niko_partnerships_promotions_lead.svg",
-        "Partnerships & Promotions Lead",
-        "Leads partnerships and promotions.",
-    ),
-    "niko_partnership_manager": ("badges/niko_partnership_manager.svg", "Partnership Manager", "Manages Niko's partner servers."),
     "niko_supporter": ("badges/niko_supporter.svg", "Supporter", "Donated to keep Niko's hosting running."),
     "niko_bug_hunter": ("badges/niko_bug_hunter.svg", "Bug Bounty Hunter", "Reported a bug that made Niko better."),
     "niko_partner": ("badges/niko_partner.svg", "Partner", "Owns a server partnered with Niko."),

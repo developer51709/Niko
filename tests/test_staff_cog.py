@@ -25,8 +25,6 @@ NON_ADMIN_ROLES = (
     "graphic_designer",
     "support",
     "event_coordinator",
-    "partnerships_promotions_lead",
-    "partnership_manager",
 )
 
 
@@ -50,8 +48,6 @@ async def _check_staff_cog():
         "graphic_designer",
         "support",
         "event_coordinator",
-        "partnerships_promotions_lead",
-        "partnership_manager",
     }
 
 
@@ -86,7 +82,7 @@ def test_owner_only_names_exist_as_commands():
     registered = _staff_command_names()
     assert OWNER_ONLY_COMMANDS <= registered, sorted(OWNER_ONLY_COMMANDS - registered)
     assert HEAD_ADMIN_COMMANDS <= registered
-    assert "exec" in registered and "say" in registered
+    assert "exec" in registered
 
 
 def test_retired_developer_role_is_unreachable():

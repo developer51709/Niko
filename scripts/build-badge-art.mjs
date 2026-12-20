@@ -42,12 +42,6 @@ const NIKO_BADGES = {
   niko_support: { label: "Support Team", color: "#2ecc71", icon: "support" },
   niko_graphic_designer: { label: "Graphic Designer", color: "#9b59b6", icon: "palette" },
   niko_event_coordinator: { label: "Event Coordinator", color: "#1abc9c", icon: "event-rounded" },
-  niko_partnerships_promotions_lead: {
-    label: "Partnerships & Promotions Lead",
-    color: "#e67e22",
-    icon: "campaign-rounded",
-  },
-  niko_partnership_manager: { label: "Partnership Manager", color: "#3498db", icon: "handshake-rounded" },
   niko_supporter: { label: "Supporter", color: "#f1c40f", icon: "coffee-rounded" },
   niko_bug_hunter: { label: "Bug Bounty Hunter", color: "#e84393", icon: "bug-report-rounded" },
   niko_partner: { label: "Partner", color: "#1abc9c", icon: "link-rounded" },
@@ -92,10 +86,6 @@ const EMOJI_ART = {
   badge_support: "badges/niko_support.svg",
   badge_graphic_designer: "badges/niko_graphic_designer.svg",
   badge_event_coordinator: "badges/niko_event_coordinator.svg",
-  // Discord caps emoji names at 32 characters, so the file name is short even
-  // though the badge key (and the role it stands for) is not.
-  badge_partnership_lead: "badges/niko_partnerships_promotions_lead.svg",
-  badge_partnership_manager: "badges/niko_partnership_manager.svg",
   // The community role badges ship under new names: the original badge_supporter
   // / badge_bugbounty / badge_partner application emojis already exist on
   // Discord with the old art, and the sync only uploads names it does not find

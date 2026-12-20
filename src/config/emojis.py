@@ -628,12 +628,6 @@ def _configured_emoji(emoji_name: str):
         return "<:badge_event_coordinator:1571272089476792420>"
     if emoji_name == "badge_graphic_designer":
         return "<:badge_graphic_designer:1571272094883512538>"
-    if emoji_name == "badge_partnership_manager":
-        return "<:badge_partnership_manager:1571272097878249572>"
-    # Discord emoji names stop at 32 characters, so the Partnerships &
-    # Promotions Lead badge uses the short name for the same artwork.
-    if emoji_name == "badge_partnership_lead":
-        return "<:badge_partnership_lead:1571272100813996222>"
     if emoji_name == "badge_staff":
         return "<:badge_staff:1571272103708332033>"
     if emoji_name == "badge_support":

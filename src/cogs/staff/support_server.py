@@ -21,8 +21,6 @@ ROLE_SPECS = {
     "graphic_designer": ("Graphic Designer", 0x9B59B6, True),
     "support": ("Support Team", 0x2ECC71, True),
     "event_coordinator": ("Event Coordinator", 0x1ABC9C, True),
-    "partnerships_promotions_lead": ("Partnerships & Promotions Lead", 0xE67E22, True),
-    "partnership_manager": ("Partnership Manager", 0x3498DB, True),
     "partnerships_ping": ("Partnerships", 0x5865F2, False),
     "supporter": ("Supporter", 0xF1C40F, False),
     "bugbounty": ("Bug Bounty", 0xE84393, False),
@@ -51,14 +49,14 @@ ROLE_SPECS = {
 # not listed: every staff member holds it, so it must stay permission-free.
 STAFF_ROLE_KEYS = (
     "owner", "head_admin", "moderator", "head_support", "graphic_designer",
-    "support", "event_coordinator", "partnerships_promotions_lead", "partnership_manager",
+    "support", "event_coordinator",
 )
 
 # Channel access granted by the role itself. Roles not listed here still reach
 # the general staff channels through STAFF_ROLE_KEYS, but the operational logs
 # stay with moderation, the administrators, and the team leads.
 LOG_CHANNEL_KEYS = frozenset({"logs", "member_logs", "message_logs", "channel_logs", "automod_logs"})
-LOG_ROLE_KEYS = ("owner", "head_admin", "moderator", "head_support", "partnerships_promotions_lead")
+LOG_ROLE_KEYS = ("owner", "head_admin", "moderator", "head_support")
 
 # The partnership channels have their own writers, handled separately below.
 PARTNERSHIP_CHANNEL_KEYS = frozenset({"partnership_info", "partners"})
@@ -66,8 +64,8 @@ PARTNERSHIP_CHANNEL_KEYS = frozenset({"partnership_info", "partners"})
 # Channels that are read-only for members. Each one lists the only team roles
 # allowed to post in it — everyone else on the team keeps read access but is
 # explicitly denied sending. Without this, the blanket staff grant below would
-# let the Support Team, Moderators and Partnership Managers write in
-# #announcements, #rules and #roles despite the member-level deny.
+# let other staff roles write in #announcements, #rules and #roles despite the
+# member-level deny.
 READ_ONLY_POSTER_KEYS = {
     # #rules and #roles are the server's fixed reference pages; only the owner
     # edits them.
@@ -137,7 +135,6 @@ ROLE_PERMISSIONS = {
     "moderator": _MODERATOR_PERMISSIONS,
     "head_admin": _HEAD_ADMIN_PERMISSIONS,
     "head_support": _LEAD_PERMISSIONS,
-    "partnerships_promotions_lead": _LEAD_PERMISSIONS,
 }
 
 # Channel blueprint: key -> (category, name, kind, staff_only)
@@ -217,6 +214,13 @@ RETIRED_CHANNELS = (
     ("Partnerships", "partnership-ad"),
 )
 
+# Staff roles removed from the blueprint. A refresh deletes any copy still
+# present so retired roles do not stay behind on an existing server.
+RETIRED_ROLES = (
+    "Partnerships & Promotions Lead",
+    "Partnership Manager",
+)
+
 CHANNEL_TOPICS = {
     "welcome": "Welcome new members and point them to the rules, roles, and support resources.",
     "rules": "Official Niko community rules and server information.",
@@ -281,8 +285,6 @@ ROLE_ICON_ASSETS = {
     "graphic_designer": "badge_graphic_designer.png",
     "support": "badge_support.png",
     "event_coordinator": "badge_event_coordinator.png",
-    "partnerships_promotions_lead": "badge_partnership_lead.png",
-    "partnership_manager": "badge_partnership_manager.png",
     "bugbounty": "badge_bug_hunter_role.png",
     "partner": "badge_partner_role.png",
     "supporter": "badge_supporter_role.png",
@@ -571,14 +573,16 @@ def _staff_channel_overwrites(guild: discord.Guild, roles: dict, everyone: disco
                 overwrites[role] = discord.PermissionOverwrite(view_channel=False)
                 restricted.add(staff_key)
     if is_partnership_channel:
-        # Partners post their own ads; nobody else on the team writes here.
-        for staff_key in ("owner", "head_admin", "moderator", "head_support", "graphic_designer", "support", "event_coordinator"):
+        # Partners post their own ads; the owner and Head Admins manage posts here.
+        poster_keys = ("owner", "head_admin")
+        for staff_key in STAFF_ROLE_KEYS:
+            if staff_key in poster_keys:
+                continue
             role_id = roles.get(staff_key)
             role = guild.get_role(int(role_id)) if role_id else None
             if role:
                 overwrites[role] = discord.PermissionOverwrite(view_channel=True, send_messages=False, read_message_history=True)
                 restricted.add(staff_key)
-        poster_keys = ("partnerships_promotions_lead", "partnership_manager")
     elif key in LOG_CHANNEL_KEYS:
         poster_keys = LOG_ROLE_KEYS
     else:
@@ -607,6 +611,11 @@ def _staff_channel_overwrites(guild: discord.Guild, roles: dict, everyone: disco
             overwrites[role] = discord.PermissionOverwrite(view_channel=True, send_messages=True, read_message_history=True, connect=True, speak=True)
     if key == "partners":
         overwrites[everyone] = discord.PermissionOverwrite(view_channel=True, send_messages=False, read_message_history=True)
+    if key in PARTNERSHIP_CHANNEL_KEYS and owner_role:
+        overwrites[owner_role] = discord.PermissionOverwrite(
+            view_channel=True, send_messages=True, read_message_history=True,
+            manage_channels=True, manage_messages=True, connect=True, speak=True,
+        )
     return overwrites
 
 
@@ -636,6 +645,27 @@ async def _remove_retired_channels(guild: discord.Guild, protected_ids: set[int]
         if channel is None or channel.id in protected_ids:
             continue
         await channel.delete(reason="Remove retired Niko support channel")
+        await _pace()
+        removed += 1
+    return removed
+
+
+async def _remove_retired_roles(guild: discord.Guild) -> int:
+    """Delete staff roles that were removed from the blueprint."""
+    removed = 0
+    bot_member = getattr(guild, "me", None)
+    top_role = getattr(bot_member, "top_role", None)
+    for name in RETIRED_ROLES:
+        role = discord.utils.get(guild.roles, name=name)
+        if role is None or role.managed or role.is_default():
+            continue
+        if top_role is not None and (role == top_role or role >= top_role):
+            continue
+        try:
+            await role.delete(reason="Remove retired Niko support role")
+        except discord.Forbidden:
+            logging.warning("SupportServer", f"Could not delete retired role {name}; it is above Niko's role.")
+            continue
         await _pace()
         removed += 1
     return removed
@@ -758,6 +788,8 @@ async def reconcile_structure(guild: discord.Guild, *, destructive: bool = False
             except discord.Forbidden:
                 logging.warning("SupportServer", f"Could not delete role {role.name}; it is above Niko's role.")
 
+    await _remove_retired_roles(guild)
+
     roles: dict[str, int] = {}
     for key in ROLE_SPECS:
         roles[key] = (await _ensure_role(guild, key)).id
@@ -789,7 +821,7 @@ async def reconcile_structure(guild: discord.Guild, *, destructive: bool = False
             owner_role: discord.PermissionOverwrite(view_channel=True, read_message_history=True, connect=True, speak=True),
             bot_member: discord.PermissionOverwrite(view_channel=True, manage_channels=True, manage_permissions=True, send_messages=True, read_message_history=True, connect=True, speak=True),
         }
-        for staff_key in ("head_admin", "moderator", "head_support", "graphic_designer", "support", "event_coordinator", "partnerships_promotions_lead", "partnership_manager"):
+        for staff_key in ("head_admin", "moderator", "head_support", "graphic_designer", "support", "event_coordinator"):
             staff_id = roles.get(staff_key)
             staff_specific_role = guild.get_role(int(staff_id)) if staff_id else None
             if staff_specific_role:

@@ -58,7 +58,7 @@ type Props = {
   onStaffTabChange?: (id: string) => void;
   /** Hidden for everyone until the owner grants developer access. */
   developerAccess?: boolean;
-  /** Hidden partner portal: shown only to invited partner owners and partnership staff. */
+  /** Hidden partner portal: shown only to invited partner owners, the owner, and Head Admins. */
   partnerAccess?: boolean;
   developerTabs?: ShellTab[];
   activeDeveloperTab?: string;

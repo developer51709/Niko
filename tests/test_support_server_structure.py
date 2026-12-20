@@ -19,7 +19,7 @@ from cogs.staff.panels import status as status_module
 from cogs.staff.staff import StaffCog
 from cogs.staff.support_setup import _panel_channel_key, _save_support_panel_record, _save_voice_master_settings, _send_support_panels, _staff_rules_panel, _support_log_channels
 from webapp.routes import team_recruitment_routes
-from cogs.staff.support_server import AGE_GROUP_ROLE_KEYS, CHANNEL_RENAMES, CHANNEL_SPECS, CHANNEL_TOPICS, HELP_FORUM_TAGS, LOG_CHANNEL_KEYS, LOG_ROLE_KEYS, PARTNERSHIP_CHANNEL_KEYS, PRONOUN_ROLE_KEYS, READ_ONLY_POSTER_KEYS, RETIRED_CHANNELS, ROLE_ICON_ASSETS, ROLE_PERMISSIONS, ROLE_SPECS, SUPPORT_GUILD_DESCRIPTION, SUPPORT_GUILD_NAME, SUPPORT_GUILD_TAGS, SUPPORT_ROLE_MENUS, SupportGuidePanel, _adopt_renamed_channel, _everyone_channel_overwrite, _move_channel_to_category_top, _remove_retired_channels, _reorder_support_category_channels, _reorder_support_categories, _reorder_support_roles, _staff_channel_overwrites, apply_role_icons, apply_support_guild_branding, assign_join_roles, assign_support_roles, create_support_invite, get_support_invite, persist_support_ids, role_icons_available, support_role_menus
+from cogs.staff.support_server import AGE_GROUP_ROLE_KEYS, CHANNEL_RENAMES, CHANNEL_SPECS, CHANNEL_TOPICS, HELP_FORUM_TAGS, LOG_CHANNEL_KEYS, LOG_ROLE_KEYS, PARTNERSHIP_CHANNEL_KEYS, PRONOUN_ROLE_KEYS, READ_ONLY_POSTER_KEYS, RETIRED_CHANNELS, RETIRED_ROLES, ROLE_ICON_ASSETS, ROLE_PERMISSIONS, ROLE_SPECS, SUPPORT_GUILD_DESCRIPTION, SUPPORT_GUILD_NAME, SUPPORT_GUILD_TAGS, SUPPORT_ROLE_MENUS, SupportGuidePanel, _adopt_renamed_channel, _everyone_channel_overwrite, _move_channel_to_category_top, _remove_retired_channels, _remove_retired_roles, _reorder_support_category_channels, _reorder_support_categories, _reorder_support_roles, _staff_channel_overwrites, apply_role_icons, apply_support_guild_branding, assign_join_roles, assign_support_roles, create_support_invite, get_support_invite, persist_support_ids, role_icons_available, support_role_menus
 from cogs.automod import mrbeast_scam
 from database import MongoPool, SQLitePool
 from database.documents import MongoDocuments
@@ -80,8 +80,11 @@ class SupportServerStructureTests(unittest.TestCase):
         self.assertNotIn("partnership_ad", CHANNEL_TOPICS)
         self.assertEqual(ROLE_SPECS["staff"], ("Niko Staff", 0, False))
         self.assertEqual(ROLE_SPECS["partnerships_ping"][0], "Partnerships")
-        self.assertTrue({"event_coordinator", "partnerships_promotions_lead", "partnership_manager"} <= ROLE_SPECS.keys())
-        self.assertTrue({"event_coordinator", "partnerships_promotions_lead", "partnership_manager"} <= team_recruitment_routes.TEAM_ROLE_APPLICATIONS.keys())
+        self.assertIn("event_coordinator", ROLE_SPECS)
+        self.assertIn("event_coordinator", team_recruitment_routes.TEAM_ROLE_APPLICATIONS)
+        for retired in ("partnerships_promotions_lead", "partnership_manager"):
+            self.assertNotIn(retired, ROLE_SPECS)
+            self.assertNotIn(retired, team_recruitment_routes.TEAM_ROLE_APPLICATIONS)
         self.assertEqual(CHANNEL_SPECS["logs"][0], "Logs")
         self.assertEqual(CHANNEL_SPECS["member_logs"][0], "Logs")
         self.assertEqual(CHANNEL_SPECS["message_logs"][0], "Logs")
@@ -108,6 +111,19 @@ class SupportServerStructureTests(unittest.TestCase):
         retired.delete.assert_awaited_once()
         kept.delete.assert_not_awaited()
 
+    def test_retired_roles_are_deleted_and_kept_roles_are_untouched(self):
+        self.assertEqual(set(RETIRED_ROLES), {"Partnerships & Promotions Lead", "Partnership Manager"})
+        retired = SimpleNamespace(id=1, name="Partnership Manager", managed=False, is_default=lambda: False, delete=AsyncMock())
+        kept = SimpleNamespace(id=2, name="Head Admin", managed=False, is_default=lambda: False, delete=AsyncMock())
+        guild = SimpleNamespace(roles=[retired, kept], me=SimpleNamespace(top_role=None))
+
+        with patch("cogs.staff.support_server._pace", new=AsyncMock()):
+            removed = asyncio.run(_remove_retired_roles(guild))
+
+        self.assertEqual(removed, 1)
+        retired.delete.assert_awaited_once()
+        kept.delete.assert_not_awaited()
+
     def test_configured_bot_channels_are_read_only_for_members(self):
         read_only_channels = ("welcome", "roles", "support_guide", "tickets", "giveaways", "lottery", "voice_panel")
         for key in read_only_channels:
@@ -129,19 +145,20 @@ class SupportServerStructureTests(unittest.TestCase):
 
     def test_partnership_and_staff_channel_overrides_limit_writers(self):
         everyone = discord.Object(id=99)
-        role_ids = {"owner": 1, "head_admin": 2, "moderator": 5, "event_coordinator": 6, "partnerships_promotions_lead": 3, "partnership_manager": 4, "staff": 7}
+        role_ids = {"owner": 1, "head_admin": 2, "moderator": 5, "event_coordinator": 6, "support": 7, "staff": 8}
         roles = {role_id: discord.Object(id=role_id) for role_id in role_ids.values()}
-        bot_member = discord.Object(id=8)
+        bot_member = discord.Object(id=9)
         guild = SimpleNamespace(get_role=lambda role_id: roles.get(role_id))
         role_map = {key: value for key, value in role_ids.items()}
         for key in ("partnership_info", "partners"):
             with self.subTest(channel=key):
                 overwrites = _staff_channel_overwrites(guild, role_map, everyone, bot_member, key, False)
-                self.assertFalse(overwrites[roles[1]].send_messages)
-                self.assertFalse(overwrites[roles[2]].send_messages)
+                self.assertTrue(overwrites[roles[1]].send_messages)
+                self.assertTrue(overwrites[roles[1]].manage_messages)
+                self.assertTrue(overwrites[roles[2]].send_messages)
                 self.assertFalse(overwrites[roles[5]].send_messages)
-                self.assertTrue(overwrites[roles[3]].send_messages)
-                self.assertTrue(overwrites[roles[4]].send_messages)
+                self.assertFalse(overwrites[roles[6]].send_messages)
+                self.assertFalse(overwrites[roles[7]].send_messages)
                 self.assertTrue(overwrites[bot_member].send_messages)
                 self.assertFalse(overwrites[everyone].send_messages)
         events = _staff_channel_overwrites(guild, role_map, everyone, bot_member, "events", False)
@@ -150,7 +167,7 @@ class SupportServerStructureTests(unittest.TestCase):
         self.assertTrue(events[roles[5]].view_channel)
         self.assertTrue(events[roles[6]].send_messages)
         staff_posts = _staff_channel_overwrites(guild, role_map, everyone, bot_member, "staff_announcements", True)
-        self.assertFalse(staff_posts[roles[7]].send_messages)
+        self.assertFalse(staff_posts[roles[8]].send_messages)
         self.assertTrue(staff_posts[roles[1]].send_messages)
         self.assertTrue(staff_posts[roles[2]].send_messages)
         guidelines = _staff_channel_overwrites(guild, role_map, everyone, bot_member, "staff_rules", True)
@@ -168,7 +185,7 @@ class SupportServerStructureTests(unittest.TestCase):
         guild = SimpleNamespace(get_role=lambda role_id: by_id.get(role_id))
         team_keys = (
             "head_admin", "moderator", "head_support", "graphic_designer", "support",
-            "event_coordinator", "partnerships_promotions_lead", "partnership_manager",
+            "event_coordinator",
         )
 
         # #rules and #roles are the owner's reference pages; the team can read
@@ -201,7 +218,7 @@ class SupportServerStructureTests(unittest.TestCase):
                     f"{channel} is read-only but has no poster role list",
                 )
 
-    def test_log_channels_exclude_support_team_and_partnership_managers(self):
+    def test_log_channels_exclude_non_moderation_roles(self):
         role_ids = {key: index for index, key in enumerate(ROLE_SPECS, 1)}
         roles = {key: discord.Object(id=value) for key, value in role_ids.items()}
         by_id = {role.id: role for role in roles.values()}
@@ -211,7 +228,7 @@ class SupportServerStructureTests(unittest.TestCase):
         for key in LOG_CHANNEL_KEYS:
             with self.subTest(channel=key):
                 overwrites = _staff_channel_overwrites(guild, role_ids, everyone, bot_member, key, True)
-                for role_key in ("support", "partnership_manager", "graphic_designer", "event_coordinator"):
+                for role_key in ("support", "graphic_designer", "event_coordinator"):
                     self.assertFalse(overwrites[roles[role_key]].view_channel)
                 for role_key in LOG_ROLE_KEYS:
                     self.assertTrue(overwrites[roles[role_key]].view_channel)
@@ -221,7 +238,7 @@ class SupportServerStructureTests(unittest.TestCase):
 
     def test_shared_staff_role_has_no_permissions_while_leads_can_moderate(self):
         self.assertEqual(ROLE_PERMISSIONS["staff"], discord.Permissions.none())
-        for key in ("head_support", "partnerships_promotions_lead"):
+        for key in ("head_support",):
             with self.subTest(role=key):
                 permissions = ROLE_PERMISSIONS[key]
                 self.assertTrue(permissions.moderate_members)

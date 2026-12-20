@@ -579,32 +579,45 @@ def test_partner_portal_api_is_invite_only_and_owner_scoped(monkeypatch):
     assert response.get_json()["partner"]["partner_url"] == "https://partner.nikobot.cc/cozy-hub"
 
 
-def test_partnership_staff_can_invite_and_revoke(monkeypatch):
+def test_only_owner_and_head_admin_can_invite_and_revoke(monkeypatch):
     monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
-    pool = FakePool()
-    _prepare_routes(monkeypatch, pool, role="partnership_manager")
+    for role in ("owner", "head_admin"):
+        pool = FakePool()
+        _prepare_routes(monkeypatch, pool, role=role)
 
-    with partner_routes.app.test_request_context(json={"guild_id": "42", "slug": "cozy-hub"}):
-        _session_user("5")
-        status, body = _response(partner_routes.api_partners_create.__wrapped__.__wrapped__)
-    assert status == 201
-    assert body["partner"]["slug"] == "cozy-hub"
-    assert body["partner"]["owner_id"] == "99"
+        with partner_routes.app.test_request_context(json={"guild_id": "42", "slug": "cozy-hub"}):
+            _session_user("5")
+            status, body = _response(partner_routes.api_partners_create.__wrapped__.__wrapped__)
+        assert status == 201
+        assert body["partner"]["slug"] == "cozy-hub"
+        assert body["partner"]["owner_id"] == "99"
 
-    with partner_routes.app.test_request_context():
-        _session_user("5")
-        status, body = _response(partner_routes.api_partners_me.__wrapped__)
-        assert body["manager"] is True
-        assert len(body["partners"]) >= 1
+        with partner_routes.app.test_request_context():
+            _session_user("5")
+            status, body = _response(partner_routes.api_partners_me.__wrapped__)
+            assert status == 200
+            assert body["manager"] is True
+            assert len(body["partners"]) >= 1
 
-    with partner_routes.app.test_request_context(json={"status": "revoked"}):
-        _session_user("5")
-        status, body = _response(partner_routes.api_partners_update.__wrapped__.__wrapped__, 42)
-    assert status == 200
-    assert body["partner"]["status"] == "revoked"
+        with partner_routes.app.test_request_context(json={"status": "revoked"}):
+            _session_user("5")
+            status, body = _response(partner_routes.api_partners_update.__wrapped__.__wrapped__, 42)
+        assert status == 200
+        assert body["partner"]["status"] == "revoked"
 
-    client = partner_routes.app.test_client()
-    assert client.get("/api/partners/public/cozy-hub").status_code == 404
+        client = partner_routes.app.test_client()
+        assert client.get("/api/partners/public/cozy-hub").status_code == 404
+
+
+def test_removed_partnership_roles_cannot_manage_partners(monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://nikobot.cc")
+    for role in ("partnership_manager", "partnerships_promotions_lead"):
+        pool = FakePool()
+        _prepare_routes(monkeypatch, pool, role=role)
+        with partner_routes.app.test_request_context(json={"guild_id": "42", "slug": "cozy-hub"}):
+            _session_user("5")
+            status, _ = _response(partner_routes.api_partners_create.__wrapped__.__wrapped__)
+        assert status == 403
 
 
 def test_priority_partner_shows_on_ticket_header_and_staff_panel():

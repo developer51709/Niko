@@ -21,9 +21,6 @@ _NIKO_BADGE_EMOJIS = {
     "niko_support": "badge_support",
     "niko_graphic_designer": "badge_graphic_designer",
     "niko_event_coordinator": "badge_event_coordinator",
-    # Discord emoji names are capped at 32 characters, hence the short name.
-    "niko_partnerships_promotions_lead": "badge_partnership_lead",
-    "niko_partnership_manager": "badge_partnership_manager",
     "niko_supporter": "badge_supporter_role",
     "niko_bug_hunter": "badge_bug_hunter_role",
     "niko_partner": "badge_partner_role",

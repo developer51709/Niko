@@ -132,6 +132,7 @@ def test_website_staff_authorization_denies_suspended_and_former_records(monkeyp
     _seed(pool, user_id=10, role="moderator", status="suspended")
     _seed(pool, user_id=11, role="support", status="former")
     _seed(pool, user_id=12, role="head_support", status="active")
+    _seed(pool, user_id=13, role="partnership_manager", status="active")
     monkeypatch.setattr(
         runtime, "_discord_bot", SimpleNamespace(cxn=pool, guilds=[]),
     )
@@ -145,6 +146,8 @@ def test_website_staff_authorization_denies_suspended_and_former_records(monkeyp
         assert staff._current_staff_role() is None
         flask_session["user"] = {"id": "12"}
         assert staff._current_staff_role() == "head_support"
+        flask_session["user"] = {"id": "13"}
+        assert staff._current_staff_role() is None
 
 
 def test_demotion_retains_the_profile_and_hides_the_role():

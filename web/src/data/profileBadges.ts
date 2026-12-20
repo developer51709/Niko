@@ -65,8 +65,6 @@ const CATALOG: Record<string, { src: string; label: string; description: string 
   "niko_support": { src: "/assets/badges/niko_support.svg", label: "Support Team", description: "Answers tickets and helps members." },
   "niko_graphic_designer": { src: "/assets/badges/niko_graphic_designer.svg", label: "Graphic Designer", description: "Draws Niko's art and brand." },
   "niko_event_coordinator": { src: "/assets/badges/niko_event_coordinator.svg", label: "Event Coordinator", description: "Runs Niko's community events." },
-  "niko_partnerships_promotions_lead": { src: "/assets/badges/niko_partnerships_promotions_lead.svg", label: "Partnerships & Promotions Lead", description: "Leads partnerships and promotions." },
-  "niko_partnership_manager": { src: "/assets/badges/niko_partnership_manager.svg", label: "Partnership Manager", description: "Manages Niko's partner servers." },
   "niko_supporter": { src: "/assets/badges/niko_supporter.svg", label: "Supporter", description: "Donated to keep Niko's hosting running." },
   "niko_bug_hunter": { src: "/assets/badges/niko_bug_hunter.svg", label: "Bug Bounty Hunter", description: "Reported a bug that made Niko better." },
   "niko_partner": { src: "/assets/badges/niko_partner.svg", label: "Partner", description: "Owns a server partnered with Niko." },
@@ -98,9 +96,8 @@ export const BOOSTING_BADGE_KEYS = BOOSTING_TIER_MONTHS.map((months) => `boostin
 /** Niko's own role badges, in the order the bot's card lists them. */
 export const NIKO_BADGE_KEYS = [
   "niko_owner", "niko_head_admin", "niko_moderator", "niko_head_support", "niko_graphic_designer",
-  "niko_support", "niko_event_coordinator", "niko_partnerships_promotions_lead",
-  "niko_partnership_manager", "niko_staff", "niko_supporter", "niko_bug_hunter", "niko_partner",
-  "niko_beta_tester",
+  "niko_support", "niko_event_coordinator", "niko_staff", "niko_supporter", "niko_bug_hunter",
+  "niko_partner", "niko_beta_tester",
 ];
 
 /** One badge by key, or ``undefined`` for a key with no artwork. */

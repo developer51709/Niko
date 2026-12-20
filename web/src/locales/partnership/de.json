@@ -46,7 +46,7 @@
   "cta.kicker": "Partnerportal",
   "cta.titleA": "Schon eingeladen?",
   "cta.titleB": "Öffne das Partnerportal.",
-  "cta.body": "Partnerinhaber öffnen das Partnerportal über ihr Dashboard, um den Beitrag im Support-Server zu bearbeiten, ihren Partnerlink zu kopieren und zu prüfen, ob der Beitrag veröffentlicht ist. Nur Partnerinhaber und das Partnerschaftsteam sehen es.",
+  "cta.body": "Partnerinhaber öffnen das Partnerportal über ihr Dashboard, um den Beitrag im Support-Server zu bearbeiten, ihren Partnerlink zu kopieren und zu prüfen, ob der Beitrag veröffentlicht ist. Nur Partnerinhaber, der Bot-Owner und Head Admins sehen es.",
   "cta.add": "Niko zu deinem Server hinzufügen",
   "cta.support": "Support-Server beitreten"
 }

@@ -46,7 +46,7 @@
   "cta.kicker": "Portail partenaire",
   "cta.titleA": "Déjà invité ?",
   "cta.titleB": "Ouvre le portail partenaire.",
-  "cta.body": "Les propriétaires de partenaires peuvent ouvrir le Portail partenaire depuis leur tableau de bord pour modifier l’annonce du serveur d’assistance, copier leur lien partenaire et vérifier que l’annonce est publiée. Seuls les propriétaires de partenaires et l’équipe partenariats peuvent le voir.",
+  "cta.body": "Les propriétaires de partenaires peuvent ouvrir le Portail partenaire depuis leur tableau de bord pour modifier l’annonce du serveur d’assistance, copier leur lien partenaire et vérifier que l’annonce est publiée. Seuls les propriétaires de partenaires, le propriétaire du bot et les Head Admins peuvent le voir.",
   "cta.add": "Ajouter Niko à ton serveur",
   "cta.support": "Rejoindre le serveur d’assistance"
 }

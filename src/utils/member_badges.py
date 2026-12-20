@@ -28,8 +28,6 @@ STAFF_BADGE_ROLES = (
     ("graphic_designer", "niko_graphic_designer"),
     ("support", "niko_support"),
     ("event_coordinator", "niko_event_coordinator"),
-    ("partnerships_promotions_lead", "niko_partnerships_promotions_lead"),
-    ("partnership_manager", "niko_partnership_manager"),
 )
 
 #: Discord's account-age badges, ascending. Only the highest tier reached is
