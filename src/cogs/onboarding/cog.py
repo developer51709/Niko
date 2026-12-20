@@ -1,5 +1,6 @@
 from .views import *
 from .views import _t
+from .wizard import open_wizard
 from config.ids import SUPPORT_GUILD
 from utils import logging
 
@@ -11,7 +12,13 @@ class Onboarding(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
-    @commands.group(name="onboarding", help=CMDS.help("onboarding"))
+    @commands.hybrid_group(
+        name="onboarding",
+        invoke_without_command=True,
+        description=CMDS.text("onboarding.description"),
+        help=CMDS.help("onboarding"),
+    )
+    @commands.guild_only()
     async def onboarding(self, ctx: commands.Context):
         if ctx.invoked_subcommand is None:
             prefix = await _resolve_prefix(self.bot, ctx)
@@ -45,17 +52,77 @@ class Onboarding(commands.Cog):
             view.add_item(container)
             await ctx.send(view=view, allowed_mentions=discord.AllowedMentions.none())
 
-    @onboarding.command(name="setup", help=CMDS.help("onboarding.setup"))
-    @commands.has_permissions(administrator=True)
+    @onboarding.command(
+        name="setup",
+        description=CMDS.text("onboarding.setup.description"),
+        help=CMDS.help("onboarding.setup"),
+    )
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
     async def onboarding_setup(self, ctx: commands.Context):
-        prefix = await _resolve_prefix(self.bot, ctx)
+        wizard = await open_wizard(ctx.guild.id, ctx.guild, ctx.author)
+        message = await ctx.send(
+            view=wizard,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+        wizard.message = message
+        logging.info(
+            "Onboarding",
+            f"Onboarding wizard opened in {ctx.guild.name} ({ctx.guild.id})",
+        )
+
+    @onboarding.command(
+        name="welcome",
+        description=CMDS.text("onboarding.welcome.description"),
+        help=CMDS.help("onboarding.welcome"),
+    )
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    async def onboarding_welcome(self, ctx: commands.Context):
         await ctx.send(
-            view=OnboardingSetupView(ctx.guild.id, ctx.author, prefix=prefix, locale=ctx),
+            view=WelcomeSetupView(
+                ctx.guild.id, ctx.author, await get_config(ctx.guild.id), ctx,
+            ),
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
-    @onboarding.command(name="role-menu", help=CMDS.help("onboarding.role-menu"))
-    @commands.has_permissions(administrator=True)
+    @onboarding.command(
+        name="goodbye",
+        description=CMDS.text("onboarding.goodbye.description"),
+        help=CMDS.help("onboarding.goodbye"),
+    )
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    async def onboarding_goodbye(self, ctx: commands.Context):
+        await ctx.send(
+            view=GoodbyeSetupView(
+                ctx.guild.id, ctx.author, await get_config(ctx.guild.id), ctx,
+            ),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+    @onboarding.command(
+        name="rules",
+        description=CMDS.text("onboarding.rules.description"),
+        help=CMDS.help("onboarding.rules"),
+    )
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
+    async def onboarding_rules(self, ctx: commands.Context):
+        await ctx.send(
+            view=RulesSetupView(
+                ctx.guild.id, ctx.author, await get_config(ctx.guild.id), ctx,
+            ),
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+    @onboarding.command(
+        name="role-menu",
+        description=CMDS.text("onboarding.role-menu.description"),
+        help=CMDS.help("onboarding.role-menu"),
+    )
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
     async def onboarding_role_menu(self, ctx: commands.Context):
         await ctx.send(
             view=RoleMenuManagerView(
@@ -64,8 +131,13 @@ class Onboarding(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
-    @onboarding.command(name="autoroles", help=CMDS.help("onboarding.autoroles"))
-    @commands.has_permissions(administrator=True)
+    @onboarding.command(
+        name="autoroles",
+        description=CMDS.text("onboarding.autoroles.description"),
+        help=CMDS.help("onboarding.autoroles"),
+    )
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
     async def onboarding_autoroles(self, ctx: commands.Context):
         await ctx.send(
             view=AutoroleSetupView(
@@ -74,8 +146,13 @@ class Onboarding(commands.Cog):
             allowed_mentions=discord.AllowedMentions.none(),
         )
 
-    @onboarding.command(name="captcha", help=CMDS.help("onboarding.captcha"))
-    @commands.has_permissions(administrator=True)
+    @onboarding.command(
+        name="captcha",
+        description=CMDS.text("onboarding.captcha.description"),
+        help=CMDS.help("onboarding.captcha"),
+    )
+    @commands.guild_only()
+    @commands.has_permissions(manage_guild=True)
     async def onboarding_captcha(self, ctx: commands.Context):
         await ctx.send(
             view=CaptchaSetupView(

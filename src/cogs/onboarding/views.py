@@ -19,6 +19,7 @@ from utils.onboarding.config import (
     MENU_TYPE_LABELS,
     DEFAULT_MENU_TYPE,
     BUTTON_STYLE_NAMES,
+    format_hex_color,
 )
 from utils.onboarding.captcha import generate_captcha, new_captcha_code
 from utils.runtime.components import install_component_patch
@@ -159,12 +160,13 @@ async def _resolve_prefix(bot: commands.Bot, ctx_or_interaction) -> str:
 # -------------------- MODALS --------------------
 
 class WelcomeMessageModal(Modal, title="Set Welcome Message"):
-    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None):
+    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None, *, wizard=None):
         super().__init__()
         # A modal's title is class-level on Modal, so it is set per instance to
         # follow the guild's language.
         self.title = _t(locale, "welcome_modal_title")
         self.guild_id = guild_id
+        self.wizard = wizard
 
         self.title_input = TextInput(
             label=_t(locale, "field_title"),
@@ -211,6 +213,8 @@ class WelcomeMessageModal(Modal, title="Set Welcome Message"):
         cfg.welcome_color = self.color_picker.value
 
         await update_config(self.guild_id, cfg)
+        if self.wizard is not None:
+            return await self.wizard.refresh(interaction, reload_config=True)
         view = discord.ui.LayoutView()
         container = discord.ui.Container(
             discord.ui.TextDisplay(
@@ -223,10 +227,11 @@ class WelcomeMessageModal(Modal, title="Set Welcome Message"):
 
 
 class RulesModal(Modal, title="Set Rules Text"):
-    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None):
+    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None, *, wizard=None):
         super().__init__()
         self.title = _t(locale, "rules_modal_title")
         self.guild_id = guild_id
+        self.wizard = wizard
 
         self.rules_input = TextInput(
             label=_t(locale, "field_rules"),
@@ -249,6 +254,8 @@ class RulesModal(Modal, title="Set Rules Text"):
                         await msg.edit(view=RulesAcknowledgeView(self.guild_id, cfg=cfg))
             except discord.NotFound:
                 pass
+        if self.wizard is not None:
+            return await self.wizard.refresh(interaction, reload_config=True)
         view = discord.ui.LayoutView()
         container = discord.ui.Container(
             discord.ui.TextDisplay(
@@ -591,10 +598,11 @@ class SetWelcomeChannelBtn(discord.ui.Button):
 
 
 class GoodbyeMessageModal(Modal, title="Set Goodbye Message"):
-    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None):
+    def __init__(self, guild_id: int, cfg: OnboardingConfig, locale=None, *, wizard=None):
         super().__init__()
         self.title = _t(locale, "goodbye_modal_title")
         self.guild_id = guild_id
+        self.wizard = wizard
 
         self.title_input = TextInput(
             label=_t(locale, "field_title"),
@@ -640,6 +648,8 @@ class GoodbyeMessageModal(Modal, title="Set Goodbye Message"):
         cfg.goodbye_color = self.color_picker.value
 
         await update_config(self.guild_id, cfg)
+        if self.wizard is not None:
+            return await self.wizard.refresh(interaction, reload_config=True)
         await interaction.response.send_message(
             view=feedback_view(_t(interaction, "goodbye_updated")),
             ephemeral=True,
@@ -2908,6 +2918,127 @@ class OpenRoleMenusMenuItem(discord.ui.MenuActionItem):
             ephemeral=True,
             allowed_mentions=discord.AllowedMentions.none(),
         )
+
+
+class WelcomeSetupView(discord.ui.LayoutView):
+    """Focused ``/onboarding welcome`` panel."""
+
+    def __init__(self, guild_id: int, author: discord.Member, cfg: OnboardingConfig, locale=None):
+        super().__init__(timeout=None)
+        self.guild_id = guild_id
+        self.author = author
+        message = (
+            _t(locale, "wizard_set")
+            if (cfg.welcome_title or cfg.welcome_description or cfg.welcome_image)
+            else _t(locale, "wizard_not_set")
+        )
+        summary = _t(
+            locale, "wizard_welcome_summary",
+            channel=f"<#{cfg.welcome_channel}>" if cfg.welcome_channel else _t(locale, "wizard_not_set"),
+            message=message,
+            color=format_hex_color(cfg.welcome_color) or _t(locale, "wizard_not_set"),
+        )
+        container = discord.ui.Container(
+            discord.ui.TextDisplay(content=f"### {_t(locale, 'welcome_modal_title')}"),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(content=_t(locale, "wizard_welcome_body")),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(content=summary),
+            discord.ui.ActionRow(
+                SetWelcomeMsgBtn(guild_id, author, locale),
+                SetWelcomeChannelBtn(guild_id, author, locale),
+            ),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(
+                content=_t(locale, "help_footer", support=links.SUPPORT_SERVER, docs=links.DOCS)
+            ),
+            accent_colour=discord.Colour(cfg.welcome_color or 0x5865F2),
+        )
+        self.add_item(container)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await manage_gate(interaction, self.author)
+
+
+class GoodbyeSetupView(discord.ui.LayoutView):
+    """Focused ``/onboarding goodbye`` panel."""
+
+    def __init__(self, guild_id: int, author: discord.Member, cfg: OnboardingConfig, locale=None):
+        super().__init__(timeout=None)
+        self.guild_id = guild_id
+        self.author = author
+        message = (
+            _t(locale, "wizard_set")
+            if (cfg.goodbye_title or cfg.goodbye_description or cfg.goodbye_image)
+            else _t(locale, "wizard_not_set")
+        )
+        summary = _t(
+            locale, "wizard_goodbye_summary",
+            channel=f"<#{cfg.goodbye_channel}>" if cfg.goodbye_channel else _t(locale, "wizard_not_set"),
+            message=message,
+            color=format_hex_color(cfg.goodbye_color) or _t(locale, "wizard_not_set"),
+        )
+        container = discord.ui.Container(
+            discord.ui.TextDisplay(content=f"### {_t(locale, 'goodbye_modal_title')}"),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(content=_t(locale, "wizard_goodbye_body")),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(content=summary),
+            discord.ui.ActionRow(
+                SetGoodbyeMsgBtn(guild_id, author, locale),
+                SetGoodbyeChannelBtn(guild_id, author, locale),
+            ),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(
+                content=_t(locale, "help_footer", support=links.SUPPORT_SERVER, docs=links.DOCS)
+            ),
+            accent_colour=discord.Colour(cfg.goodbye_color or 0xED4245),
+        )
+        self.add_item(container)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await manage_gate(interaction, self.author)
+
+
+class RulesSetupView(discord.ui.LayoutView):
+    """Focused ``/onboarding rules`` panel."""
+
+    def __init__(self, guild_id: int, author: discord.Member, cfg: OnboardingConfig, locale=None):
+        super().__init__(timeout=None)
+        self.guild_id = guild_id
+        self.author = author
+        posted = (
+            _t(locale, "wizard_posted", channel=f"<#{cfg.rules_channel}>")
+            if cfg.rules_channel and cfg.rules_message_id
+            else _t(locale, "wizard_not_set")
+        )
+        summary = _t(
+            locale, "wizard_rules_summary",
+            text=_t(locale, "wizard_set") if cfg.rules_text else _t(locale, "wizard_not_set"),
+            role=f"<@&{cfg.rules_role_id}>" if cfg.rules_role_id else _t(locale, "wizard_not_set"),
+            posted=posted,
+        )
+        container = discord.ui.Container(
+            discord.ui.TextDisplay(content=f"### {_t(locale, 'rules_modal_title')}"),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(content=_t(locale, "wizard_rules_body")),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(content=summary),
+            discord.ui.ActionRow(
+                SetRulesTextBtn(guild_id, author, locale),
+                SetRulesRoleBtn(guild_id, author, locale),
+                PostRulesBtn(guild_id, author, locale),
+            ),
+            discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
+            discord.ui.TextDisplay(
+                content=_t(locale, "help_footer", support=links.SUPPORT_SERVER, docs=links.DOCS)
+            ),
+            accent_colour=discord.Colour(0x5865F2),
+        )
+        self.add_item(container)
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return await manage_gate(interaction, self.author)
 
 
 class OnboardingSetupView(discord.ui.LayoutView):
