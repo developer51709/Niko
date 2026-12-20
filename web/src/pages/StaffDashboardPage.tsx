@@ -16,6 +16,7 @@ import { BroadcastStudioView } from "../components/dashboard/BroadcastStudioView
 import { AppearanceView } from "../components/staff/AppearanceView";
 import { MaintenanceView } from "../components/dashboard/MaintenanceView";
 import { McpServerView } from "../components/staff/McpServerView";
+import { LocaleSyncView } from "../components/staff/LocaleSyncView";
 import { LogsView } from "../components/staff/LogsView";
 import { HoneypotView } from "../components/staff/HoneypotView";
 import { ErrorReportDocument, ErrorReportIncidentControls, reportMatchesSearch } from "../components/staff/ErrorReportsPanel";
@@ -77,7 +78,7 @@ const CARD_THEMES = selectOptions([["dark", "Dark"], ["light", "Light"]]);
 const CARD_STYLES = selectOptions([["compact", "Compact"], ["profile", "Full profile"]]);
 const BLACKLIST_TYPES = selectOptions([["user", "User"], ["guild", "Guild"]]);
 
-type StaffTab = "profile" | "analytics" | "global" | "guilds" | "blacklist" | "appeals" | "proxy-workers" | "lavalink" | "appearance" | "maintenance" | "honeypot" | "mcp" | "logs" | "team-recruitment" | "staff-management" | "broadcasts" | "billing" | "data-removal" | "reports";
+type StaffTab = "profile" | "analytics" | "global" | "guilds" | "blacklist" | "appeals" | "proxy-workers" | "lavalink" | "appearance" | "maintenance" | "honeypot" | "locales" | "mcp" | "logs" | "team-recruitment" | "staff-management" | "broadcasts" | "billing" | "data-removal" | "reports";
 
 const OWNER_ROLES = ["owner"];
 
@@ -111,6 +112,7 @@ const TAB_ROLES: Record<StaffTab, string[]> = {
   appearance: OWNER_ROLES,
   maintenance: OWNER_ROLES,
   honeypot: OWNER_ROLES,
+  locales: OWNER_ROLES,
   mcp: OWNER_ROLES,
   logs: OWNER_ROLES,
   "team-recruitment": OWNER_ROLES,
@@ -130,9 +132,9 @@ function tabAllowedForRole(role: string, tab: StaffTab): boolean {
 /** Read a deep-linked tab from the URL hash, ignoring unknown or inaccessible ones. */
 function tabFromHash(hash: string, role: string | null): StaffTab | null {
   const raw = hash.replace(/^#/, "").trim().toLocaleLowerCase();
-  // The old Locale sync and Updates tabs now live on the MCP page; keep their
-  // shared links working instead of dropping the visitor on the profile tab.
-  const name = (raw === "locales" || raw === "updates" ? "mcp" : raw) as StaffTab;
+  // The old Updates tab now lives on the MCP page; keep its shared links
+  // working instead of dropping the visitor on the profile tab.
+  const name = (raw === "updates" ? "mcp" : raw) as StaffTab;
   if (!(name in TAB_ROLES)) return null;
   if (role && !tabAllowedForRole(role, name)) return null;
   return name;
@@ -375,6 +377,7 @@ export function StaffDashboardPage() {
   const canManageMaintenance = tabAllowedForRole(staff.role, "maintenance");
   const canManageAppearance = tabAllowedForRole(staff.role, "appearance");
   const canManageHoneypot = tabAllowedForRole(staff.role, "honeypot");
+  const canManageLocales = tabAllowedForRole(staff.role, "locales");
   const canManageMcp = tabAllowedForRole(staff.role, "mcp");
   const canViewLogs = tabAllowedForRole(staff.role, "logs");
   const canManageNikoApplications = tabAllowedForRole(staff.role, "team-recruitment");
@@ -837,6 +840,7 @@ export function StaffDashboardPage() {
     ...(canManageMaintenance ? [{ id: "maintenance", label: t("tabs.maintenance"), icon: "settings" }] : []),
     ...(canManageAppearance ? [{ id: "appearance", label: t("tabs.appearance"), icon: "paint" }] : []),
     ...(canManageHoneypot ? [{ id: "honeypot", label: t("tabs.honeypot"), icon: "shield" }] : []),
+    ...(canManageLocales ? [{ id: "locales", label: t("tabs.locales"), icon: "message" }] : []),
     ...(canManageMcp ? [{ id: "mcp", label: t("tabs.mcp"), icon: "spark" }] : []),
     ...(canViewLogs ? [{ id: "logs", label: t("tabs.logs"), icon: "terminal" }] : []),
     ...(canManageStaffRoster ? [{ id: "staff-management", label: t("tabs.roster"), icon: "users", badge: staffRoster.filter((member) => member.staff_status !== "former").length }] : []),
@@ -976,6 +980,7 @@ export function StaffDashboardPage() {
     {activeTab === "appearance" && canManageAppearance && <section id="staff-appearance-panel" role="tabpanel" aria-labelledby="staff-appearance-tab" className="staff-guild-operations"><AppearanceView csrfToken={auth.csrf_token} /></section>}
     {activeTab === "maintenance" && canManageMaintenance && <section id="staff-maintenance-panel" role="tabpanel" aria-labelledby="staff-maintenance-tab" className="staff-guild-operations"><MaintenanceView csrfToken={auth.csrf_token} /></section>}
     {activeTab === "honeypot" && canManageHoneypot && <section id="staff-honeypot-panel" role="tabpanel" aria-labelledby="staff-honeypot-tab" className="staff-guild-operations"><HoneypotView csrfToken={auth.csrf_token} /></section>}
+    {activeTab === "locales" && canManageLocales && <section id="staff-locales-panel" role="tabpanel" aria-labelledby="staff-locales-tab" className="staff-guild-operations"><LocaleSyncView csrfToken={auth.csrf_token} /></section>}
     {activeTab === "mcp" && canManageMcp && <section id="staff-mcp-panel" role="tabpanel" aria-labelledby="staff-mcp-tab" className="staff-guild-operations"><McpServerView csrfToken={auth.csrf_token} /></section>}
     {activeTab === "logs" && canViewLogs && <section id="staff-logs-panel" role="tabpanel" aria-labelledby="staff-logs-tab" className="staff-guild-operations"><LogsView /></section>}
     {activeTab === "staff-management" && canManageStaffRoster && <section id="staff-staff-management-panel" role="tabpanel" aria-labelledby="staff-staff-management-tab" className="staff-guild-operations">

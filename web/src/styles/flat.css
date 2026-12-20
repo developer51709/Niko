@@ -3365,12 +3365,7 @@ html:root .dashboard-layout .mcp-tool p {
   font-size: 10px;
 }
 
-html:root .dashboard-layout .mcp-embed {
-  padding-top: 24px;
-  border-top: 1px solid var(--theme-line) !important;
-}
-
-/* Locale sync inside the MCP page. */
+/* Locale sync page. */
 html:root .dashboard-layout .owner-view {
   gap: 16px;
 }
