@@ -532,8 +532,8 @@ def test_every_log_message_type_has_its_own_emoji():
         assert not PROTECTED_EMOJI.search(name), title
         assert asset_path_for(name).exists(), title
         # A typo here is a heading that renders the literal text `:log_kick:`.
-        # The Discord-side name may differ in case only (`automod` is uploaded
-        # as `Automod`), which renders identically, so compare case-insensitively.
+        # The Discord-side name may differ in case only, which renders
+        # identically, so compare case-insensitively.
         emoji = get_emoji(name) or ""
         assert f":{name}:" in emoji.lower(), title
 

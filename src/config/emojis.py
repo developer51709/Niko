@@ -23,8 +23,7 @@ _EMOJI_REF = re.compile(r"<(a?):([A-Za-z0-9_]+):(\d+)>")
 
 # Old id → the emoji string that replaced it, filled in by the sync. Keyed by
 # id rather than by name because one key can return more than one emoji
-# (``enabled``) and a few keys name a different Discord name than the key
-# itself (``automod`` → ``Automod``).
+# (``enabled`` → ``enable_yes`` and ``disable_no``).
 _LIVE_IDS: dict[int, str] = {}
 
 # Seasonal variant names are literal strings so parse_config() can find
@@ -308,7 +307,7 @@ def _configured_emoji(emoji_name: str):
     if emoji_name == "moderation":
         return "<:moderation:1571271821238599720>"
     if emoji_name == "automod":
-        return "<:Automod:1564762255667765383>"
+        return "<:automod:1564762255667765383>"
     if emoji_name == "ban":
         return "<:ban:1571271824216555681>"
     if emoji_name == "lock":
