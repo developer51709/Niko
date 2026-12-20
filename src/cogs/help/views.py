@@ -19,6 +19,10 @@ from utils.command_locales import description_map, help_mapping
 from utils.i18n import get_lang
 from utils.prefix_manager import resolve_prefix
 from utils.locales import load_locales
+from utils.runtime.components import install_component_patch
+
+# Direct imports of this module (tests, tools) still get the component patch.
+install_component_patch()
 
 PAGE_SIZE = 8
 
@@ -553,7 +557,10 @@ def _make_layout(
     if general_page:
         section = discord.ui.Section(
             discord.ui.TextDisplay(content=content_text),
-            accessory=discord.ui.Thumbnail(bot.user.avatar.url),
+            accessory=discord.ui.Thumbnail(
+                bot.user.avatar.url,
+                size=discord.ThumbnailSize.medium,
+            ),
         )
         container.add_item(section)
     else:

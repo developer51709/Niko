@@ -21,9 +21,16 @@ class Onboarding(commands.Cog):
                 discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
                 discord.ui.TextDisplay(content=_t(ctx, "help_intro")),
                 discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
-                discord.ui.TextDisplay(content=_t(ctx, "help_commands_title")),
-                discord.ui.TextDisplay(
-                    content=_t(ctx, "help_commands", prefix=prefix)
+                discord.ui.Collapsible(
+                    discord.ui.CollapsibleItem(
+                        _t(ctx, "help_commands_label"),
+                        [
+                            discord.ui.TextDisplay(
+                                content=_t(ctx, "help_commands", prefix=prefix)
+                            )
+                        ],
+                        expanded=True,
+                    )
                 ),
                 discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
                 discord.ui.TextDisplay(

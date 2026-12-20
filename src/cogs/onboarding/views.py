@@ -19,10 +19,12 @@ from utils.onboarding.config import (
     MENU_TYPE_LABELS,
     DEFAULT_MENU_TYPE,
     BUTTON_STYLE_NAMES,
-    format_hex_color,
-    normalize_hex_color,
 )
 from utils.onboarding.captcha import generate_captcha, new_captcha_code
+from utils.runtime.components import install_component_patch
+
+# Direct imports of this module (tests, tools) still get the component patch.
+install_component_patch()
 from utils.verification import links as verification_links
 from utils.verification import modes as verification_modes
 from utils.verification import service as verification_service
@@ -181,17 +183,21 @@ class WelcomeMessageModal(Modal, title="Set Welcome Message"):
             required=False,
             default=cfg.welcome_image or None
         )
-        self.color_input = TextInput(
-            label=_t(locale, "field_color"),
+        self.color_picker = discord.ui.ColorPicker(
+            custom_id="welcome_color",
             required=False,
-            placeholder=_t(locale, "field_color_hint"),
-            default=format_hex_color(cfg.welcome_color),
+            default=cfg.welcome_color,
+        )
+        self.color_label = discord.ui.Label(
+            text=_t(locale, "field_color"),
+            description=_t(locale, "field_color_hint"),
+            component=self.color_picker,
         )
 
         self.add_item(self.title_input)
         self.add_item(self.desc_input)
         self.add_item(self.image_input)
-        self.add_item(self.color_input)
+        self.add_item(self.color_label)
 
     async def on_submit(self, interaction: discord.Interaction):
         cfg = await get_config(self.guild_id)
@@ -202,21 +208,7 @@ class WelcomeMessageModal(Modal, title="Set Welcome Message"):
             cfg.welcome_description = self.desc_input.value
 
         cfg.welcome_image = self.image_input.value or None
-
-        color_text = self.color_input.value.strip()
-        if color_text:
-            color = normalize_hex_color(color_text)
-            if color is None:
-                return await interaction.response.send_message(
-                    view=feedback_view(
-                        _t(interaction, "color_invalid", example="`5865F2` or `#5865F2`"),
-                        ok=False,
-                    ),
-                    ephemeral=True,
-                )
-            cfg.welcome_color = color
-        else:
-            cfg.welcome_color = None
+        cfg.welcome_color = self.color_picker.value
 
         await update_config(self.guild_id, cfg)
         view = discord.ui.LayoutView()
@@ -416,12 +408,16 @@ class CreateRoleMenuModal(Modal, title="Create Role Menu"):
             label=_t(locale, "field_description"), style=discord.TextStyle.long, required=False,
             default=_t(locale, "default_menu_description"), max_length=300,
         )
-        self.color_input = TextInput(
-            label=_t(locale, "field_colour_optional"), required=False,
-            placeholder=_t(locale, "field_color_example"),
+        self.color_picker = discord.ui.ColorPicker(
+            custom_id="role_menu_color",
+            required=False,
+        )
+        self.color_label = discord.ui.Label(
+            text=_t(locale, "field_colour_optional"),
+            component=self.color_picker,
         )
 
-        for item in (self.title_input, self.desc_input, self.color_input):
+        for item in (self.title_input, self.desc_input, self.color_label):
             self.add_item(item)
 
     async def on_submit(self, interaction: discord.Interaction):
@@ -434,12 +430,7 @@ class CreateRoleMenuModal(Modal, title="Create Role Menu"):
                 view=feedback_view(_t(interaction, "error_menu_limit"), ok=False), ephemeral=True
             )
 
-        color = None
-        if self.color_input.value.strip():
-            try:
-                color = int(self.color_input.value.strip().replace("#", ""), 16)
-            except ValueError:
-                pass
+        color = self.color_picker.value
 
         title = self.title_input.value.strip() or _t(interaction, "default_menu_title")
         existing_names = {m["name"].lower() for m in cfg.role_menus.values()}
@@ -485,12 +476,17 @@ class EditMenuInfoModal(Modal, title="Edit Role Menu Info"):
             label=_t(locale, "field_description"), style=discord.TextStyle.long, required=False,
             default=menu["description"], max_length=300,
         )
-        self.color_input = TextInput(
-            label=_t(locale, "field_colour"), required=False,
-            default=f"{menu['color']:06X}" if menu.get("color") is not None else None,
+        self.color_picker = discord.ui.ColorPicker(
+            custom_id="role_menu_color",
+            required=False,
+            default=menu.get("color"),
+        )
+        self.color_label = discord.ui.Label(
+            text=_t(locale, "field_colour"),
+            component=self.color_picker,
         )
 
-        for item in (self.name_input, self.title_input, self.desc_input, self.color_input):
+        for item in (self.name_input, self.title_input, self.desc_input, self.color_label):
             self.add_item(item)
 
     async def on_submit(self, interaction: discord.Interaction):
@@ -516,11 +512,8 @@ class EditMenuInfoModal(Modal, title="Edit Role Menu Info"):
             menu["name"] = new_name
         menu["title"] = self.title_input.value.strip() or menu["title"]
         menu["description"] = self.desc_input.value.strip() or menu["description"]
-        if self.color_input.value.strip():
-            try:
-                menu["color"] = int(self.color_input.value.strip().replace("#", ""), 16)
-            except ValueError:
-                pass
+        if self.color_picker.value is not None:
+            menu["color"] = self.color_picker.value
 
         await update_config(self.guild_id, cfg)
         await interaction.response.send_message(
@@ -620,17 +613,21 @@ class GoodbyeMessageModal(Modal, title="Set Goodbye Message"):
             required=False,
             default=cfg.goodbye_image or None
         )
-        self.color_input = TextInput(
-            label=_t(locale, "field_color"),
+        self.color_picker = discord.ui.ColorPicker(
+            custom_id="goodbye_color",
             required=False,
-            placeholder=_t(locale, "field_color_hint"),
-            default=format_hex_color(cfg.goodbye_color),
+            default=cfg.goodbye_color,
+        )
+        self.color_label = discord.ui.Label(
+            text=_t(locale, "field_color"),
+            description=_t(locale, "field_color_hint"),
+            component=self.color_picker,
         )
 
         self.add_item(self.title_input)
         self.add_item(self.desc_input)
         self.add_item(self.image_input)
-        self.add_item(self.color_input)
+        self.add_item(self.color_label)
 
     async def on_submit(self, interaction: discord.Interaction):
         cfg = await get_config(self.guild_id)
@@ -640,21 +637,7 @@ class GoodbyeMessageModal(Modal, title="Set Goodbye Message"):
         cfg.goodbye_title = self.title_input.value or None
         cfg.goodbye_description = self.desc_input.value or None
         cfg.goodbye_image = self.image_input.value or None
-
-        color_text = self.color_input.value.strip()
-        if color_text:
-            color = normalize_hex_color(color_text)
-            if color is None:
-                return await interaction.response.send_message(
-                    view=feedback_view(
-                        _t(interaction, "color_invalid", example="`ED4245` or `#ED4245`"),
-                        ok=False,
-                    ),
-                    ephemeral=True,
-                )
-            cfg.goodbye_color = color
-        else:
-            cfg.goodbye_color = None
+        cfg.goodbye_color = self.color_picker.value
 
         await update_config(self.guild_id, cfg)
         await interaction.response.send_message(
@@ -2901,11 +2884,54 @@ class RoleMenuView(discord.ui.LayoutView):
 
 # -------------------- SETUP VIEWS --------------------
 
+class OpenRoleMenusMenuItem(discord.ui.MenuActionItem):
+    """Overflow-menu shortcut that opens the role menu manager."""
+
+    def __init__(self, guild_id: int, author: discord.Member, locale=None):
+        super().__init__(
+            label=_t(locale, "overflow_role_menus"),
+            custom_id="onboarding:open_role_menus",
+        )
+        self.guild_id = guild_id
+        self.author = author
+
+    async def callback(self, interaction: discord.Interaction):
+        if not await manage_gate(interaction, self.author):
+            return
+        await interaction.response.send_message(
+            view=RoleMenuManagerView(
+                self.guild_id,
+                self.author,
+                await get_config(self.guild_id),
+                locale=interaction,
+            ),
+            ephemeral=True,
+            allowed_mentions=discord.AllowedMentions.none(),
+        )
+
+
 class OnboardingSetupView(discord.ui.LayoutView):
     def __init__(self, guild_id: int, author: discord.Member, prefix: str = ".", locale=None):
         super().__init__(timeout=None)
         self.guild_id = guild_id
         self.author = author
+
+        more_menu = discord.ui.OverflowMenu(
+            discord.ui.OverflowMenuGroup(
+                OpenRoleMenusMenuItem(guild_id, author, locale),
+                discord.ui.MenuActionItem(
+                    label=_t(locale, "overflow_docs"),
+                    style=discord.MenuActionItemStyle.link,
+                    url=links.DOCS,
+                ),
+                discord.ui.MenuActionItem(
+                    label=_t(locale, "overflow_support"),
+                    style=discord.MenuActionItemStyle.link,
+                    url=links.SUPPORT_SERVER,
+                ),
+                label=_t(locale, "overflow_group_label"),
+            )
+        )
 
         container = discord.ui.Container(
             discord.ui.TextDisplay(content=_t(locale, "setup_title")),
@@ -2930,6 +2956,7 @@ class OnboardingSetupView(discord.ui.LayoutView):
             discord.ui.ActionRow(
                 ConfigureAutorolesBtn(guild_id, author, locale),
                 ConfigureCaptchaBtn(guild_id, author, locale),
+                more_menu,
             ),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),
             discord.ui.TextDisplay(

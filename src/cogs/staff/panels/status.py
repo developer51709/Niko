@@ -13,6 +13,10 @@ from discord.ext import commands
 
 from config.emojis import get_emoji
 from utils import logging
+from utils.runtime.components import install_component_patch
+
+# Direct imports of this module (tests, tools) still get the component patch.
+install_component_patch()
 
 # The refresh cadence lives with the panel so the footer and the loop can never
 # disagree about it.
@@ -425,7 +429,10 @@ def _build_status_panel(bot, status: dict) -> discord.ui.LayoutView:
         header_card = discord.ui.Container(
             discord.ui.Section(
                 header_text,
-                accessory=discord.ui.Thumbnail(str(avatar.url)),
+                accessory=discord.ui.Thumbnail(
+                    str(avatar.url),
+                    size=discord.ThumbnailSize.medium_responsive,
+                ),
             ),
             accent_colour=0xC8A882,
         )

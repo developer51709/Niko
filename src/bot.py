@@ -11,6 +11,13 @@ load_dotenv(Path(__file__).parent / ".env")
 import discord
 from discord.ext import commands
 
+from utils.runtime.components import install_component_patch
+
+# Discord's December 2026 components (Collapsible, Overflow Menu, Color Picker,
+# Thumbnail sizes) are not in discord.py yet; patch them in before any cog or
+# view module is imported.
+install_component_patch()
+
 from utils.prefix_manager import dynamic_prefix
 from utils.moderation.notices import check_interaction_blacklist
 from utils.moderation.abuse import record_request, strike_notice
