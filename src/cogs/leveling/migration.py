@@ -45,9 +45,28 @@ from .panel import ACCENT_BRAND
 
 MESSAGES = load_locales("cogs.leveling", "migration")
 
+# The join DM reads like every other Niko card: a heading and section labels
+# take their glyphs from the bot's own emoji catalog, so the locale files carry
+# words only and a re-uploaded emoji never goes stale in a translation.
 msg = make_flat_msg(MESSAGES, {
     "tick": get_emoji("tick"),
     "cross": get_emoji("cross"),
+    "join": get_emoji("join"),
+    "settings": get_emoji("settings"),
+    "leveling": get_emoji("leveling"),
+    "automod": get_emoji("automod"),
+    "notepad": get_emoji("notepad"),
+    "welcome": get_emoji("welcome"),
+    "stats": get_emoji("stats"),
+    "ticket": get_emoji("ticket"),
+    "ai": get_emoji("ai"),
+    "heart": get_emoji("heart"),
+    "moderation": get_emoji("moderation"),
+    "games": get_emoji("games"),
+    "megaphone": get_emoji("megaphone"),
+    "website": get_emoji("website"),
+    "lightbulb": get_emoji("lightbulb"),
+    "refresh": get_emoji("refresh"),
 })
 
 # The invite DM's buttons stay usable for half an hour, which is long enough to
@@ -399,17 +418,17 @@ class LevelMigration(commands.Cog):
 
         container.add_item(discord.ui.Separator(
             visible=True, spacing=discord.SeparatorSpacing.small))
-        container.add_item(discord.ui.TextDisplay(
-            content=msg(guild, "settings", url=settings_url(guild.id))))
         container.add_item(discord.ui.ActionRow(
             discord.ui.Button(
                 label=msg(guild, "dashboard_button"),
                 style=discord.ButtonStyle.link,
+                emoji=get_emoji("settings"),
                 url=settings_url(guild.id),
             ),
             discord.ui.Button(
                 label=msg(guild, "docs_button"),
                 style=discord.ButtonStyle.link,
+                emoji=get_emoji("docs"),
                 url=DOCS,
             ),
         ))

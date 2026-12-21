@@ -198,17 +198,16 @@
     "leveling.reset.help": "Delete every member's XP and level and remove all reward roles. Administrator only, cannot be undone."
   },
   "migration": {
-    "title": "### Thanks for adding Niko to **{guild}**",
+    "title": "### {join} Thanks for adding Niko to **{guild}**",
     "intro": "I'm Niko — moderation, leveling, onboarding, tickets, logs, giveaways and AI in one bot. Here's how to switch on the parts you actually want.",
-    "setup_title": "**⚡ Start with `/setup`**",
-    "setup_body": "Run `/setup` in your server. One panel walks you through:\n• **Leveling** — XP, ranks and level roles *(off by default)*\n• **AutoMod** — anti-spam, anti-link, mass mentions and anti-raid\n• **Blocked words** — your own list plus curated filters\n• **Onboarding** — welcome messages in the channel you pick\n• **Logging** — one channel for every server event\n• **Tickets** — a support panel members can open tickets from\n• **AI** — chat with Niko\n\nEvery step is optional and can be skipped — nothing changes until you press save.",
-    "features_title": "**Also included, no setup needed**",
-    "features": "• `/help` lists every command\n• Giveaways, polls, music, an economy, birthdays and temporary voice rooms\n• Moderation with warnings, mutes and a full audit trail\n• A dashboard for every setting, from any browser",
-    "leveling_default": "**Leveling is off for new servers.** That is deliberate: no XP messages or level-up pings until you enable it in `/setup`, `/leveling panel` or the dashboard.",
+    "setup_title": "**{settings} Start with `/setup`**",
+    "setup_body": "Run `/setup` in your server. One panel walks you through every optional part — nothing changes until you press save:\n- {leveling} **Leveling** — XP, ranks and level roles *(off by default)*\n- {automod} **AutoMod** — anti-spam, invite links, mass mentions and raids\n- {notepad} **Blocked words** — your own list and ready-made filters\n- {welcome} **Welcome messages** — a greeting in the channel you choose\n- {stats} **Server logs** — one channel that records every server event\n- {ticket} **Tickets** — a support panel members can open tickets from\n- {ai} **AI chat** — members can talk to Niko",
+    "features_title": "**{heart} Also included, no setup needed**",
+    "features": "- {moderation} `/help` lists every command\n- {games} Giveaways, polls, music, an economy, birthdays and temporary voice rooms\n- {megaphone} Moderation with warnings, mutes and a full audit trail\n- {website} A dashboard for every setting, from any browser",
+    "leveling_default": "{lightbulb} **Leveling is off for new servers.**\n-# That is deliberate: no XP messages or level-up pings until you enable it in `/setup`, `/leveling panel` or the dashboard.",
     "dashboard_button": "Open dashboard",
     "docs_button": "Setup guide",
-    "settings": "Your server's settings — leveling, rewards, moderation and more — live in the dashboard:\n{url}",
-    "detected": "I can see **{bot}** already tracks levels here. Want me to copy its leaderboard into Niko? Members keep the level they reached, and anyone who is already further along in Niko stays where they are.",
+    "detected": "{refresh} I can see **{bot}** already tracks levels here. Want me to copy its leaderboard into Niko? Members keep the level they reached, and anyone who is already further along in Niko stays where they are.",
     "migrate_button": "Import from {bot}",
     "decline_button": "No thanks",
     "migrating": "Reading the {bot} leaderboard — a big server can take a minute. I'll update this message when it's done.",
@@ -217,6 +216,7 @@
     "failed_unavailable": "{cross} I couldn't read the {bot} leaderboard — it may be private, or {bot} may have no data for this server. Once it is readable, run the import again:\n{url}",
     "failed_key": "{cross} {bot} refused the API key Niko is set up with. A valid key has to be set in `AMARIBOT_API_KEY` before the import can run — then try again:\n{url}",
     "failed": "{cross} The import stopped early: {error}",
-    "already_running": "An import for this server is already running — give it a moment."
+    "already_running": "An import for this server is already running — give it a moment.",
+    "help": "-# **Need help?** Ask in the [support server]({support}) or read the [setup guide]({docs})."
   }
 }

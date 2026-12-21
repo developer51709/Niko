@@ -198,17 +198,16 @@
     "leveling.reset.help": "Borra la XP y el nivel de todos los miembros y quita todos los roles de recompensa. Solo administradores, no se puede deshacer."
   },
   "migration": {
-    "title": "### Gracias por añadir a Niko en **{guild}**",
+    "title": "### {join} Gracias por añadir a Niko en **{guild}**",
     "intro": "Soy Niko: moderación, niveles, incorporación, tickets, registros, sorteos e IA en un solo bot. Así activas las funciones que realmente quieres.",
-    "setup_title": "**⚡ Empieza con `/setup`**",
-    "setup_body": "Ejecuta `/setup` en tu servidor. Un solo panel te guía por:\n• **Niveles** — XP, rangos y roles por nivel *(desactivado por defecto)*\n• **AutoMod** — antispam, antienlaces, menciones masivas y anti-raid\n• **Palabras bloqueadas** — tu lista y filtros seleccionados\n• **Incorporación** — mensajes de bienvenida en el canal que elijas\n• **Registros** — un canal para cada evento del servidor\n• **Tickets** — un panel de soporte desde el que abrir tickets\n• **IA** — conversa con Niko\n\nCada paso es opcional y se puede saltar: nada cambia hasta que pulses guardar.",
-    "features_title": "**También incluido, sin configuración**",
-    "features": "• `/help` muestra todos los comandos\n• Sorteos, encuestas, música, una economía, cumpleaños y canales de voz temporales\n• Moderación con advertencias, silencios y un registro de auditoría completo\n• Un panel web para cada ajuste, desde cualquier navegador",
-    "leveling_default": "**Los niveles están desactivados en servidores nuevos.** Es intencionado: sin mensajes de XP ni avisos de subida de nivel hasta que lo actives en `/setup`, `/leveling panel` o el panel web.",
+    "setup_title": "**{settings} Empieza con `/setup`**",
+    "setup_body": "Ejecuta `/setup` en tu servidor. Un solo panel te guía por todas las partes opcionales: nada cambia hasta que pulses guardar.\n- {leveling} **Niveles** — XP, rangos y roles por nivel *(desactivado por defecto)*\n- {automod} **AutoMod** — antispam, enlaces de invitación, menciones masivas y anti-raid\n- {notepad} **Palabras bloqueadas** — tu propia lista y filtros listos para usar\n- {welcome} **Mensajes de bienvenida** — un saludo en el canal que elijas\n- {stats} **Registros del servidor** — un canal que guarda cada evento del servidor\n- {ticket} **Tickets** — un panel de soporte desde el que abrir tickets\n- {ai} **Chat con IA** — los miembros pueden hablar con Niko",
+    "features_title": "**{heart} También incluido, sin configuración**",
+    "features": "- {moderation} `/help` muestra todos los comandos\n- {games} Sorteos, encuestas, música, una economía, cumpleaños y canales de voz temporales\n- {megaphone} Moderación con advertencias, silencios y un registro de auditoría completo\n- {website} Un panel web para cada ajuste, desde cualquier navegador",
+    "leveling_default": "{lightbulb} **Los niveles están desactivados en servidores nuevos.**\n-# Es intencionado: sin mensajes de XP ni avisos de subida de nivel hasta que lo actives en `/setup`, `/leveling panel` o el panel web.",
     "dashboard_button": "Abrir panel web",
     "docs_button": "Guía de configuración",
-    "settings": "La configuración de tu servidor (niveles, roles, moderación y más) está en el panel:\n{url}",
-    "detected": "Veo que **{bot}** ya registra niveles aquí. ¿Quieres que copie su clasificación en Niko? Cada miembro conserva el nivel que alcanzó, y quien ya esté más avanzado en Niko se queda como está.",
+    "detected": "{refresh} Veo que **{bot}** ya registra niveles aquí. ¿Quieres que copie su clasificación en Niko? Cada miembro conserva el nivel que alcanzó, y quien ya esté más avanzado en Niko se queda como está.",
     "migrate_button": "Importar desde {bot}",
     "decline_button": "No, gracias",
     "migrating": "Leyendo la clasificación de {bot}: en un servidor grande puede tardar un momento. Actualizaré este mensaje cuando termine.",
@@ -217,6 +216,7 @@
     "failed_unavailable": "{cross} No pude leer la clasificación de {bot}: puede ser privada o {bot} puede no tener datos de este servidor. Cuando sea legible, vuelve a lanzar la importación:\n{url}",
     "failed_key": "{cross} {bot} rechazó la clave de API con la que está configurado Niko. Hay que poner una clave válida en `AMARIBOT_API_KEY` antes de poder importar; luego inténtalo de nuevo:\n{url}",
     "failed": "{cross} La importación se detuvo antes de terminar: {error}",
-    "already_running": "Ya hay una importación en marcha para este servidor; espera un momento."
+    "already_running": "Ya hay una importación en marcha para este servidor; espera un momento.",
+    "help": "-# **¿Necesitas ayuda?** Pregunta en el [servidor de soporte]({support}) o lee la [guía de configuración]({docs})."
   }
 }

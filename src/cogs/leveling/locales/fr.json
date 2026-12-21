@@ -198,17 +198,16 @@
     "leveling.reset.help": "Supprime l'XP et le niveau de tous les membres et retire tous les rôles de récompense. Administrateurs uniquement, irréversible."
   },
   "migration": {
-    "title": "### Merci d'avoir ajouté Niko à **{guild}**",
+    "title": "### {join} Merci d'avoir ajouté Niko à **{guild}**",
     "intro": "Je suis Niko — modération, niveaux, arrivée, tickets, journaux, giveaways et IA dans un seul bot. Voici comment activer les fonctions que tu veux vraiment.",
-    "setup_title": "**⚡ Commence par `/setup`**",
-    "setup_body": "Lance `/setup` sur ton serveur. Un seul panneau te guide à travers :\n• **Niveaux** — XP, rangs et rôles de niveau *(désactivé par défaut)*\n• **AutoMod** — antispam, antiliens, mentions massives et anti-raid\n• **Mots bloqués** — ta liste et des filtres sélectionnés\n• **Arrivée** — messages de bienvenue dans le salon choisi\n• **Journaux** — un salon pour chaque événement du serveur\n• **Tickets** — un panneau de support pour ouvrir des tickets\n• **IA** — discute avec Niko\n\nChaque étape est facultative et peut être passée — rien ne change avant que tu appuies sur enregistrer.",
-    "features_title": "**Également inclus, sans configuration**",
-    "features": "• `/help` liste toutes les commandes\n• Giveaways, sondages, musique, une économie, anniversaires et salons vocaux temporaires\n• Modération avec avertissements, mutes et un journal d'audit complet\n• Un tableau de bord pour chaque réglage, depuis n'importe quel navigateur",
-    "leveling_default": "**Les niveaux sont désactivés sur les nouveaux serveurs.** C'est volontaire : aucun message d'XP ni annonce de montée de niveau avant que tu l'actives dans `/setup`, `/leveling panel` ou le tableau de bord.",
+    "setup_title": "**{settings} Commence par `/setup`**",
+    "setup_body": "Lance `/setup` sur ton serveur. Un seul panneau te guide à travers toutes les parties facultatives — rien ne change avant que tu appuies sur enregistrer :\n- {leveling} **Niveaux** — XP, rangs et rôles de niveau *(désactivé par défaut)*\n- {automod} **AutoMod** — antispam, liens d'invitation, mentions massives et anti-raid\n- {notepad} **Mots bloqués** — ta propre liste et des filtres prêts à l'emploi\n- {welcome} **Messages de bienvenue** — un accueil dans le salon que tu choisis\n- {stats} **Journaux du serveur** — un salon qui enregistre chaque événement du serveur\n- {ticket} **Tickets** — un panneau de support où les membres ouvrent un ticket\n- {ai} **Chat IA** — les membres peuvent parler à Niko",
+    "features_title": "**{heart} Également inclus, sans configuration**",
+    "features": "- {moderation} `/help` liste toutes les commandes\n- {games} Giveaways, sondages, musique, une économie, anniversaires et salons vocaux temporaires\n- {megaphone} Modération avec avertissements, mutes et un journal d'audit complet\n- {website} Un tableau de bord pour chaque réglage, depuis n'importe quel navigateur",
+    "leveling_default": "{lightbulb} **Les niveaux sont désactivés sur les nouveaux serveurs.**\n-# C'est volontaire : aucun message d'XP ni annonce de montée de niveau avant que tu l'actives dans `/setup`, `/leveling panel` ou le tableau de bord.",
     "dashboard_button": "Ouvrir le tableau de bord",
     "docs_button": "Guide de configuration",
-    "settings": "Les réglages de ton serveur — niveaux, rôles, modération et plus — se trouvent dans le tableau de bord :\n{url}",
-    "detected": "Je vois que **{bot}** suit déjà les niveaux ici. Veux-tu que je copie son classement dans Niko ? Chacun garde le niveau atteint, et les membres déjà plus avancés sur Niko restent tels quels.",
+    "detected": "{refresh} Je vois que **{bot}** suit déjà les niveaux ici. Veux-tu que je copie son classement dans Niko ? Chacun garde le niveau atteint, et les membres déjà plus avancés sur Niko restent tels quels.",
     "migrate_button": "Importer depuis {bot}",
     "decline_button": "Non merci",
     "migrating": "Je lis le classement de {bot} — sur un grand serveur, cela peut prendre une minute. Je mettrai ce message à jour une fois terminé.",
@@ -217,6 +216,7 @@
     "failed_unavailable": "{cross} Je n'ai pas pu lire le classement de {bot} : il est peut-être privé, ou {bot} n'a pas de données pour ce serveur. Une fois qu'il est lisible, relance l'importation :\n{url}",
     "failed_key": "{cross} {bot} a refusé la clé d'API avec laquelle Niko est configuré. Une clé valide doit être renseignée dans `AMARIBOT_API_KEY` avant de pouvoir importer — puis réessaie :\n{url}",
     "failed": "{cross} L'importation s'est arrêtée avant la fin : {error}",
-    "already_running": "Une importation est déjà en cours pour ce serveur — un instant."
+    "already_running": "Une importation est déjà en cours pour ce serveur — un instant.",
+    "help": "-# **Besoin d'aide ?** Pose ta question sur le [serveur de support]({support}) ou lis le [guide de configuration]({docs})."
   }
 }
