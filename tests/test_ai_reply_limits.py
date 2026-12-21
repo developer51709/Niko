@@ -642,37 +642,3 @@ def test_unknown_error_kinds_fall_back_to_generic():
     assert parse_ai_error("ai_error:nonsense")[0] == "generic"
     assert parse_ai_error("not-a-sentinel") == ("generic", 0)
     assert parse_ai_error("ai_error:rate_limit:12") == ("rate_limit", 12)
-
-
-# ── Owner-only debugging tools ───────────────────────────────────────────────
-
-def test_the_debug_tools_are_owner_only():
-    from utils.ai import debugging
-
-    class _Bot:
-        def __init__(self, owner):
-            self.owner = owner
-
-        async def is_owner(self, user):
-            return self.owner
-
-    sent = {}
-
-    class _Response:
-        async def send_message(self, content, ephemeral=False):
-            sent["content"] = content
-
-    interaction = SimpleNamespace(response=_Response(), user=SimpleNamespace(id=7))
-    assert asyncio.run(debugging._is_bot_owner(_Bot(True), interaction)) is True
-    assert asyncio.run(debugging._is_bot_owner(_Bot(False), interaction)) is False
-    assert "owner" in sent["content"].lower()
-
-
-def test_nested_traceback_files_are_detected():
-    from utils.ai import debugging
-
-    traceback_text = (
-        '  File "/app/src/utils/ai/openai_client.py", line 10, in generate\n'
-        '  File "/app/src/cogs/ai/chat.py", line 4, in memory\n'
-    )
-    assert debugging._infer_file_from_tb(traceback_text) == "cogs/ai/chat"

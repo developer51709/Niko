@@ -10,7 +10,6 @@
 
 import os
 import requests
-import asyncio
 import json
 import logging
 import logging.handlers
@@ -19,10 +18,8 @@ import uuid
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from console_format import ConsoleFormatter
-from utils.ai.debugging import send_debug_report
 
 LOG_LEVEL = {
-    "AI_DEBUG": logging.ERROR,
     "FILE": logging.DEBUG,
     "WEBHOOK": logging.WARNING
 }
@@ -321,28 +318,6 @@ class WebhookHandler(logging.Handler):
 
 
 # -----------------------------------
-# AI Debugging Handler
-# -----------------------------------
-class AIDebugHandler(logging.Handler):
-    def __init__(self):
-        super().__init__(level=logging.ERROR)
-        self.setFormatter(logging.Formatter())
-        self.bot = None
-
-    def emit(self, record: logging.LogRecord):
-        if self.bot is None:
-            from main import bot
-            self.bot = bot
-        try:
-            # pass the full exception
-            error = record.exc_info[1] if record.exc_info else record.getMessage
-            asyncio.create_task(send_debug_report(self.bot, error))
-        except Exception:
-            pass
-
-
-
-# -----------------------------------
 # Root logger setup
 # -----------------------------------
 root = logging.getLogger()
@@ -366,12 +341,6 @@ _werkzeug_logger = logging.getLogger("werkzeug")
 _werkzeug_logger.setLevel(logging.INFO)
 if not any(isinstance(item, _QuietSuccessfulRequests) for item in _werkzeug_logger.filters):
     _werkzeug_logger.addFilter(_QuietSuccessfulRequests())
-
-# AI debugging handler
-# uses the send_debug_report function to send logs to the AI debug channel
-ai_debug_handler = AIDebugHandler()
-ai_debug_handler.setLevel(LOG_LEVEL["AI_DEBUG"])
-ai_debug_handler.setFormatter(logging.Formatter())
 
 # Optional file handler
 if _file_enabled:

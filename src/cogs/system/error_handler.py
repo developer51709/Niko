@@ -6,7 +6,6 @@ import traceback
 import sys
 import json
 import datetime
-import asyncio
 from contextvars import ContextVar
 from colorama import Fore, Style, init as colorama_init
 from utils.error_reports import save_error_report
@@ -14,7 +13,6 @@ from config.emojis import get_emoji
 from config.ids import OWNER_IDS
 from config.links import WEBSITE
 from utils import logging
-from utils.ai.debugging import send_debug_report
 from utils.moderation.manager import BlacklistManager
 from utils.i18n import make_flat_msg
 from utils.locales import load_locales
@@ -467,13 +465,6 @@ class ErrorHandler(commands.Cog):
         except discord.HTTPException:
             pass
 
-        cog_name = ctx.command.cog.__class__.__name__.lower() if ctx.command and ctx.command.cog else None
-        if cog_name:
-            import os as _os
-            cog_files = [f[:-3] for f in _os.listdir("src/cogs") if f.endswith(".py")]
-            if cog_name not in cog_files:
-                cog_name = None
-        asyncio.create_task(send_debug_report(self.bot, error, cog_name=cog_name))
         _ERROR_REPORT_CODE.set(None)
 
     # ── Slash command error handler ────────────────────────────────────────
@@ -584,21 +575,6 @@ class ErrorHandler(commands.Cog):
         traceback.print_exception(type(error), error, error.__traceback__, file=sys.stderr)
         await _reply(self.error_embed(msg(interaction, "unexpected_title"), msg(interaction, "unexpected_body")))
 
-        cog_name = None
-        command = interaction.command
-        cog = getattr(command, "cog", None)
-        if cog is None and command is not None:
-            # Context menus have no .cog attribute; fall back to the bound
-            # callback's class (cog methods carry a __self__).
-            binding = getattr(getattr(command, "callback", None), "__self__", None)
-            cog = binding if isinstance(binding, commands.Cog) else None
-        if cog is not None:
-            cog_name = cog.__class__.__name__.lower()
-            import os as _os
-            cog_files = [f[:-3] for f in _os.listdir("src/cogs") if f.endswith(".py")]
-            if cog_name not in cog_files:
-                cog_name = None
-        asyncio.create_task(send_debug_report(self.bot, error, cog_name=cog_name))
         _ERROR_REPORT_CODE.set(None)
 
     @commands.Cog.listener()
@@ -618,7 +594,6 @@ class ErrorHandler(commands.Cog):
         )
         logging.error("error_handler", f"Unexpected error in event {event} (report {report_code}): {error}")
         traceback.print_exception(type(error), error, error.__traceback__, file=sys.stderr)
-        asyncio.create_task(send_debug_report(self.bot, error, cog_name=None))
 
 
 async def setup(bot):
