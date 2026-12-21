@@ -168,7 +168,7 @@ export function GuildEconomyView({
           </button>
         </div>
       )}
-      <form onSubmit={submit} className="settings-stack guild-feature-settings">
+      <form onSubmit={submit} className="settings-stack guild-feature-settings guild-economy-settings">
         <section
           className={`dash-panel settings-panel premium-banner${premiumActive ? " is-active" : ""}`}
           aria-label={t("guildEconomy.premiumLabel")}

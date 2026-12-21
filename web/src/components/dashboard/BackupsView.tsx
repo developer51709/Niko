@@ -14,7 +14,8 @@ import { navigate } from "../../router";
 import { notifyError, notifyLoading, notifySuccess } from "../../utils/toast";
 import { Icon } from "../Icon";
 import { ConfirmDialog } from "./ConfirmDialog";
-import { DashHeading } from "./DashboardViews";
+import { DashHeading, SectionSkeleton } from "./DashboardViews";
+import { SectionTitle } from "./SectionTitle";
 import { Field } from "./FormField";
 import { Select } from "./Select";
 
@@ -178,7 +179,7 @@ export function BackupsView({
   };
 
   if (loading) {
-    return <div className="section-loading" role="status">{t("backups.loading")}</div>;
+    return <SectionSkeleton label={t("backups.kicker")} />;
   }
   if (error || !data) {
     return (
@@ -201,26 +202,26 @@ export function BackupsView({
     <>
       <DashHeading eyebrow={t("backups.eyebrow")} title={t("backups.title")} text={t("backups.text")} />
 
-      <section className="dash-panel settings-panel backups-note">
-        <div className="premium-banner-copy">
+      <div className="settings-intro backups-intro">
+        <span className="settings-intro-icon"><Icon name="shield" /></span>
+        <div>
           <span className="panel-kicker">{t("backups.kicker")}</span>
           <strong>{t("backups.introTitle")}</strong>
           <p>{t("backups.introText")}</p>
           <p>{t("backups.restoreNote")}</p>
         </div>
-      </section>
+        <span className="settings-intro-state"><span className="status-dot" /> {t("settings.perServer")}</span>
+      </div>
 
       {guildId && (
         guildPremium ? (
           <section className="dash-panel settings-panel">
-            <div className="panel-heading settings-section-title">
-              <div>
-                <span className="panel-kicker">{t("backups.kicker")}</span>
-                <h3>{t("backups.createTitle")}</h3>
-                <p>{t("backups.createDetail")}</p>
-              </div>
-              <span className="panel-icon"><Icon name="shield" /></span>
-            </div>
+            <SectionTitle
+              label={t("backups.kicker")}
+              title={t("backups.createTitle")}
+              detail={t("backups.createDetail")}
+              icon="shield"
+            />
             <div className="form-grid">
               <Field label={t("backups.label")} hint={t("backups.labelHint")}>
                 <input
@@ -260,14 +261,12 @@ export function BackupsView({
 
       {restoreTarget && (
         <section className="dash-panel settings-panel restore-panel">
-          <div className="panel-heading settings-section-title">
-            <div>
-              <span className="panel-kicker">{t("backups.restoreKicker")}</span>
-              <h3>{t("backups.restoreTitle", { server: restoreTarget.guild_name || restoreTarget.guild_id })}</h3>
-              <p>{t("backups.restoreDetail")}</p>
-            </div>
-            <span className="panel-icon"><Icon name="shield" /></span>
-          </div>
+          <SectionTitle
+            label={t("backups.restoreKicker")}
+            title={t("backups.restoreTitle", { server: restoreTarget.guild_name || restoreTarget.guild_id })}
+            detail={t("backups.restoreDetail")}
+            icon="shield"
+          />
           {restoreGuilds.length === 0 ? (
             <p className="backup-note">{t("backups.restoreNoTargets")}</p>
           ) : (
@@ -311,14 +310,12 @@ export function BackupsView({
 
       {report && (
         <section className="dash-panel settings-panel restore-report">
-          <div className="panel-heading settings-section-title">
-            <div>
-              <span className="panel-kicker">{t("backups.reportKicker")}</span>
-              <h3>{t("backups.reportTitle")}</h3>
-              <p>{t("backups.reportDetail")}</p>
-            </div>
-            <span className="panel-icon"><Icon name="check" /></span>
-          </div>
+          <SectionTitle
+            label={t("backups.reportKicker")}
+            title={t("backups.reportTitle")}
+            detail={t("backups.reportDetail")}
+            icon="check"
+          />
           <ul className="backup-report-list">
             <li>{t("backups.reportRoles", { count: report.roles_created, skipped: report.roles_skipped })}</li>
             <li>{t("backups.reportCategories", { count: report.categories_created })}</li>
@@ -344,9 +341,13 @@ export function BackupsView({
       )}
 
       {data.backups.length === 0 ? (
-        <section className="dash-panel settings-panel">
-          <strong>{t("backups.emptyTitle")}</strong>
-          <p>{t("backups.emptyText")}</p>
+        <section className="dash-panel settings-panel backups-empty">
+          <SectionTitle
+            label={t("backups.kicker")}
+            title={t("backups.emptyTitle")}
+            detail={t("backups.emptyText")}
+            icon="shield"
+          />
         </section>
       ) : (
         <div className="backup-list">
@@ -356,17 +357,12 @@ export function BackupsView({
             const canUpdate = premiumByGuild[backup.guild_id] === true || data.premium_guild_ids.includes(backup.guild_id);
             return (
               <section key={backup.backup_id} className="dash-panel settings-panel backup-card">
-                <div className="backup-card-head">
-                  <div>
-                    <span className="panel-kicker">{backup.label || t("backups.cardKicker")}</span>
-                    <h3>{backup.guild_name || backup.guild_id}</h3>
-                    <p>
-                      {t("backups.updatedAt", { date: formatStamp(backup.updated_at) })}
-                      {backup.created_at ? ` · ${t("backups.createdAt", { date: formatStamp(backup.created_at) })}` : ""}
-                    </p>
-                  </div>
-                  <span className="panel-icon"><Icon name="shield" /></span>
-                </div>
+                <SectionTitle
+                  label={backup.label || t("backups.cardKicker")}
+                  title={backup.guild_name || backup.guild_id}
+                  detail={`${t("backups.updatedAt", { date: formatStamp(backup.updated_at) })}${backup.created_at ? ` · ${t("backups.createdAt", { date: formatStamp(backup.created_at) })}` : ""}`}
+                  icon="shield"
+                />
                 <div className="backup-summary">
                   <span>{t("backups.roles")}: <strong>{summary.roles}</strong></span>
                   <span>{t("backups.channels")}: <strong>{summary.channels}</strong></span>
