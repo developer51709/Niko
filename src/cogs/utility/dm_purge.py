@@ -49,6 +49,9 @@ PROGRESS_STEP = 25
 # How long the confirm prompt waits before it gives up and deletes nothing.
 CONFIRM_TIMEOUT = 60.0
 
+# How long the completion summary stays in the DM before it deletes itself.
+COMPLETION_DELETE_AFTER = 30.0
+
 
 def panel(text: str, accent: discord.Colour | None = None) -> discord.ui.LayoutView:
     """Wrap plain markdown in a components-v2 panel, like the rest of the bot."""
@@ -64,6 +67,15 @@ async def _replace(message: discord.Message, text: str) -> None:
     """Replace a status panel's contents, tolerating a Discord hiccup."""
     try:
         await message.edit(view=panel(text))
+    except discord.HTTPException:
+        pass
+
+
+async def _delete_later(message: discord.Message, delay: float) -> None:
+    """Delete a message after ``delay`` seconds, tolerating a Discord hiccup."""
+    await asyncio.sleep(delay)
+    try:
+        await message.delete()
     except discord.HTTPException:
         pass
 
@@ -293,6 +305,7 @@ class DMPurge(commands.Cog):
         if remaining:
             summary.append(msg(ctx, "purge_left", count=remaining, s=_plural(remaining)))
         await _replace(status, "\n".join(summary))
+        asyncio.create_task(_delete_later(status, COMPLETION_DELETE_AFTER))
 
 
 async def setup(bot: commands.Bot):
