@@ -22,6 +22,7 @@ import time
 # (table, column) pairs removed for the requesting user.
 USER_DELETIONS: tuple[tuple[str, str], ...] = (
     ("economy_users", "user_id"),
+    ("guild_economy_users", "user_id"),
     ("levels", "user_id"),
     ("birthday_users", "user_id"),
     ("afk_users", "user_id"),
@@ -46,6 +47,9 @@ USER_DOCUMENT_DELETIONS: tuple[tuple[str, str, type], ...] = (
     ("roleplay_blocks", "blocked_id", int),
     ("staff_application_submissions", "user_id", str),
     ("staff_team_submissions", "user_id", str),
+    # Server backups belong to the account that created them; deleting that
+    # account deletes its backups. A server deletion request does not.
+    ("guild_backups", "owner_id", int),
 )
 
 # References that keep server content usable but no longer identify the user.
@@ -82,6 +86,11 @@ GUILD_DELETIONS: tuple[str, ...] = (
     "uwulock_messages",
     "voicemaster_settings",
     "voicemaster_channels",
+    # The custom server economy is server configuration and member progress;
+    # both go when the owner asks Niko to delete the server's data.
+    "guild_economy_config",
+    "guild_economy_users",
+    "guild_economy_lottery",
 )
 
 # Server-owned content removed through the document API before its children are
@@ -107,6 +116,7 @@ PRESERVED_USER_RECORDS: tuple[str, ...] = (
 )
 
 PRESERVED_GUILD_RECORDS: tuple[str, ...] = (
+    "Server backups (kept so the owner can restore after a server is deleted)",
     "Server blacklists and active feature locks",
     "Warnings, mutes, and moderation cases",
     "Giveaway bans",

@@ -8,6 +8,7 @@ import os
 from cogs.casino.replay import InteractionContext
 from utils.cooldown import cooldown_ready_at, cooldown_view
 from utils.economy.amount import resolve_amount
+from utils.guild_economy import with_guild_economy
 from utils.prefix_manager import resolve_prefix
 
 from utils.command_locales import command_texts
@@ -149,6 +150,7 @@ class PlayAgainButton(discord.ui.DynamicItem[discord.ui.Button], template=_PLAY_
             label=msg(interaction, "slots_play_again"),
         )
 
+    @with_guild_economy
     async def callback(self, interaction: discord.Interaction):
         if interaction.user.id != self.user_id:
             return await interaction.response.send_message(

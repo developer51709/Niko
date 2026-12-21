@@ -14,6 +14,7 @@ from utils.image.cards import edit_with_card
 from utils.loading_cards import hold_placeholder
 
 from utils.command_locales import command_texts
+from utils.guild_economy import with_guild_economy
 from utils.i18n import get_lang
 from utils.locales import load_locales
 
@@ -49,6 +50,7 @@ class _ShopActionView(discord.ui.LayoutView):
         action_row.children[1].callback = self._sell
         self.add_item(container)
 
+    @with_guild_economy
     async def _buy(self, interaction: discord.Interaction):
         await interaction.response.send_message(
             view=await _ShopTransactionView.create(
@@ -56,6 +58,7 @@ class _ShopActionView(discord.ui.LayoutView):
             ephemeral=True,
         )
 
+    @with_guild_economy
     async def _sell(self, interaction: discord.Interaction):
         await interaction.response.send_message(
             view=await _ShopTransactionView.create(
@@ -133,6 +136,7 @@ class _ShopTransactionView(discord.ui.LayoutView):
             )]
         return cls(cog, mode, user_id, options[:25], lang)
 
+    @with_guild_economy
     async def _item_changed(self, interaction: discord.Interaction):
         if interaction.user.id != self.user_id:
             return await interaction.response.send_message(_t(self.lang, "private_panel"), ephemeral=True)
@@ -156,6 +160,7 @@ class _ShopTransactionView(discord.ui.LayoutView):
         self.amount = int(self.amount_select.values[0])
         await interaction.response.edit_message(view=self)
 
+    @with_guild_economy
     async def _confirm(self, interaction: discord.Interaction):
         if interaction.user.id != self.user_id:
             return await interaction.response.send_message(_t(self.lang, "private_panel"), ephemeral=True)
@@ -214,6 +219,7 @@ class _UseItemView(discord.ui.LayoutView):
         options = _usable_options(data)
         return cls(cog, user_id, options, lang) if options else None
 
+    @with_guild_economy
     async def _on_select(self, interaction: discord.Interaction):
         if interaction.user.id != self.user_id:
             return await interaction.response.send_message(_t(self.lang, "private_panel"), ephemeral=True)
@@ -252,6 +258,7 @@ class _UseResultView(discord.ui.LayoutView):
             accent_colour=ACCENT_BROWN,
         ))
 
+    @with_guild_economy
     async def _again(self, interaction: discord.Interaction):
         if interaction.user.id != self.user_id:
             return await interaction.response.send_message(_t(self.lang, "private_panel"), ephemeral=True)

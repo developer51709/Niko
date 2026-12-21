@@ -22,7 +22,9 @@ and reminder data, AFK state, music likes and playlists, giveaway entries, poll
 votes, roleplay actions and blocks, AI conversation memory, voicemaster channels
 owned by the member, and staff application submissions. The member's name is removed from
 suggestions and giveaway host fields where it was attached to server content.
-Gift attribution on premium subscriptions is cleared.
+Gift attribution on premium subscriptions is cleared. Balances in a server's
+custom economy and server backups owned by the deleted account are also
+deleted.
 
 **3. What server deletion removes**
 
@@ -30,9 +32,17 @@ Niko's configuration and content for the server: AutoMod and logging settings,
 AI settings and conversation memory, leveling configuration and XP, tickets
 configuration, giveaways and entries,
 polls and votes, starboard entries, social notifier follows, voicemaster
-settings, prefix, profile, triggers, onboarding, suggestions, and the
-server activity totals. Premium subscriptions and payment records are separate
+settings, prefix, profile, triggers, onboarding, suggestions, the server's
+custom economy (settings, lottery, and member balances), and the server
+activity totals. Premium subscriptions and payment records are separate
 financial records and are retained.
+
+Server backups are kept after a server is deleted or Niko is removed. A backup
+belongs to the member who created it and to the server's recorded owner, and
+stays available so the owner can restore it into a new server without an
+active subscription; a server deletion request therefore does not delete
+backups. It is deleted when its owner deletes it in the dashboard or completes
+an account deletion request. Restoring a backup is always free.
 
 **4. What is always preserved**
 

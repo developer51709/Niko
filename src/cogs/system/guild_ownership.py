@@ -42,6 +42,12 @@ class GuildOwnership(commands.Cog):
     async def on_guild_remove(self, guild: discord.Guild):
         await self._record(guild, removed=True)
 
+    @commands.Cog.listener()
+    async def on_guild_update(self, before: discord.Guild, after: discord.Guild):
+        # Ownership transfers change who may recover and delete server data.
+        if before.owner_id != after.owner_id:
+            await self._record(after, removed=False)
+
 
 async def setup(bot: commands.Bot):
     await bot.add_cog(GuildOwnership(bot))

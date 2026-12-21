@@ -1,6 +1,6 @@
 # Premium audit and upgrade strategy
 
-_Status: the term ladder (§5.1), the sale window (§5.2), and the truth-pass items (F7, F8, F6) are implemented. The perk bundle (§3–§4) and the win-back offer (§5.3) are still proposals. Where this document cites `utils/premium_manager.py`, that class now lives in `utils/premium.py` as `BetaAccess`._
+_Status: the term ladder (§5.1), the sale window (§5.2), and the truth-pass items (F7, F8, F6) are implemented. Premium now also includes a custom server economy, server backups, and early access to new features alongside AI image moderation: creating and updating backups needs premium, while restoring a backup is always free, and premium servers can try the experimental local autoplay music algorithm early. The wider perk bundle (§3–§4) and the win-back offer (§5.3) are still proposals. Where this document cites `utils/premium_manager.py`, that class now lives in `utils/premium.py` as `BetaAccess`._
 
 Scope: the guild subscription that lives in `src/utils/premium.py`, its checkout in
 `src/webapp/routes/premium_routes.py`, the Discord surface in `src/cogs/premium/cog.py`,
@@ -19,7 +19,7 @@ user-level grant table behind `src/utils/premium_manager.py`.
 | Term | 30 days, manual renewal, no auto-charge | `premium.PREMIUM_MONTH_DAYS` |
 | Renewal reminder | DM 3 days before expiry, once per term | `premium.PREMIUM_REMINDER_DAYS`, `reminder_due()` |
 | Grace period | None — expiry is authoritative | `premium.PREMIUM_GRACE_DAYS = 0` |
-| Perks | One: AI image moderation (fal.ai NSFW) | `premium.PERKS` |
+| Perks | Four: AI image moderation (fal.ai NSFW), custom server economy, server backups (restore free), early access to new features | `premium.PERKS` |
 | Payment | Crypto only via OxaPay white-label; card shown disabled | `payment_configured()`, `plan.methods` |
 | Gift terms | 1 / 3 / 6 / 12 months, membership-based | `GIFT_MONTH_OPTIONS` |
 | Gift pricing | Exact multiple of the monthly price (no multi-month saving) | `_create_checkout()` |
@@ -38,7 +38,8 @@ Every recommendation below is additive under that rule.
 Ordered by how much they cost conversion or trust today.
 
 **F1 — A single perk cannot carry $15.**
-`PERKS` holds one entry, and it is the most expensive thing in the product to run
+_Update: more perks have since shipped — a custom server economy, server backups (with restore always free), and early access to new features — so the bundle below is now four perks instead of one._
+At the time of the audit, `PERKS` held one entry, and it was the most expensive thing in the product to run
 (one fal.ai call per image, up to two images per message). The billing page also appends
 "renewal reminder" as a bullet, which is an operational courtesy, not a benefit. A
 community owner comparing $15 against free is comparing one API feature against nothing.

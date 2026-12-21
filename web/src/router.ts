@@ -3,11 +3,11 @@ export type Page = "home" | "commands" | "docs" | "docs-detail" | "developers" |
 // Unlisted scratch route for eyeballing Discord text and profile popup
 // rendering. It is deliberately not linked, documented, or prerendered.
 export const RENDER_LAB_PATH = "/render-lab-b7f3e91c";
-export type DashSection = "overview" | "leveling" | "moderation" | "server" | "onboarding" | "tickets" | "notifications" | "boosters" | "applications" | "ai" | "customization";
-export type UserTab = "overview" | "economy" | "achievements";
+export type DashSection = "overview" | "leveling" | "moderation" | "server" | "onboarding" | "tickets" | "notifications" | "boosters" | "applications" | "ai" | "customization" | "economy" | "backups";
+export type UserTab = "overview" | "economy" | "achievements" | "backups";
 export type DashboardView = "overview" | "servers" | "guild";
 
-const USER_TABS: UserTab[] = ["overview", "economy", "achievements"];
+const USER_TABS: UserTab[] = ["overview", "economy", "achievements", "backups"];
 
 declare global {
   interface Window {
@@ -289,7 +289,7 @@ export function staffEmailReportsPath() {
 
 export function dashboardRoute(): { view: DashboardView; guildId: string | null; section: DashSection; tab: UserTab } {
   const parts = normalizedPath(currentPath()).split("/").filter(Boolean);
-  const known: DashSection[] = ["overview", "leveling", "moderation", "server", "onboarding", "tickets", "notifications", "boosters", "applications", "ai", "customization"];
+  const known: DashSection[] = ["overview", "leveling", "moderation", "server", "onboarding", "tickets", "notifications", "boosters", "applications", "ai", "customization", "economy", "backups"];
   if (parts[1] === "servers") {
     return { view: "servers", guildId: null, section: "overview", tab: "overview" };
   }

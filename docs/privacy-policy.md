@@ -51,7 +51,8 @@ Retention is deliberate, not incidental. Every category has a stated lifetime an
 | Category | What it contains | Retention | What ends it early |
 | --- | --- | --- | --- |
 | Economy, leveling, and profile data | Balances, XP, jobs, inventories, achievements, streaks, leaderboard privacy flag | Until you delete your account data | Account deletion request |
-| Server configuration | Automod, logging, tickets, starboard, leveling, welcome, suggestions, notifier, and every other per-server setting | While the server uses Niko | Server deletion request |
+| Server configuration | Automod, logging, tickets, starboard, leveling, welcome, suggestions, notifier, custom server economy, and every other per-server setting | While the server uses Niko | Server deletion request |
+| Server backups (Niko Premium) | Server name, roles, channels and permissions, emojis, stickers, icon, Niko settings, custom economy data, and moderation records saved in a backup | Kept after a server is deleted or Niko is removed so the owner can restore it; kept until the owner deletes the backup or their account | Owner deletes the backup, or account deletion request |
 | AI conversation memory | Last 3 exchanges per member per server, plus a short memory note of a few hundred characters | Continuously overwritten | `/clearhistory`, account deletion, server deletion |
 | Snipe cache | Last deleted or edited message per channel | In memory only; cleared on every restart | Next deletion in that channel, restart |
 | Dashboard activity counters | Daily message, join, and leave totals per server — no text, no member IDs | While the server uses Niko | Server deletion request |
@@ -73,11 +74,13 @@ Retention is deliberate, not incidental. Every category has a stated lifetime an
 
 **What ends retention early.** A completed account deletion request removes the personal and configuration data listed on the data removal page; a completed server request does the same for a server you own. `/clearhistory` erases your AI memory immediately. Turning off a feature stops new collection at once. A restart clears the snipe cache. Expiry dates delete temporary restrictions without anyone asking.
 
-**What survives a deletion request, and why.** Moderation and safety records survive on purpose. They are the evidence that protects other communities: bot-level blacklists, warnings, mutes, moderation cases, logs and ticket transcripts, giveaway bans, abuse strikes, scam-image reports, echo messages, echo reports, and echo warnings. A deletion request never lifts a restriction, restores access, or erases evidence of abuse, and using one to try is a violation of the Terms of Service. Data removal requests themselves are kept as the audit trail described above.
+**What survives a deletion request, and why.** Moderation and safety records survive on purpose. They are the evidence that protects other communities: bot-level blacklists, warnings, mutes, moderation cases, logs and ticket transcripts, giveaway bans, abuse strikes, scam-image reports, echo messages, echo reports, and echo warnings. A deletion request never lifts a restriction, restores access, or erases evidence of abuse, and using one to try is a violation of the Terms of Service. Data removal requests themselves are kept as the audit trail described above. Server backups also survive a server deletion request so the owner can restore the server; account deletion removes the backups owned by the deleted account.
 
 **Legal holds.** If a record is needed for an active investigation, an appeal, a payment dispute, a chargeback, or actual or threatened legal proceedings, its retention is extended until the matter is closed — including records that would otherwise have expired. Once the hold ends, the normal schedule applies again.
 
 **Backups.** Where the database operator takes backups, they serve disaster recovery only, are access-restricted in the same way as the live database, and are rotated. Deleted data ages out of them as they rotate; we cannot surgically edit a backup, so a record may exist in one briefly after you delete it.
+
+**Server backups.** Separately from database backups, the optional Niko Premium server backup feature stores server snapshots so an owner can recover after a deletion, nuke, or takeover. A backup is kept after the server is deleted or Niko is removed, is visible only to its owner and the recorded server owner, and is deleted when the owner deletes it in the dashboard or completes an account deletion request. Restoring a backup is always free.
 
 **Instances we do not run.** This schedule describes official public instances only. Private, beta, and self-hosted deployments — including those still using the deprecated SQLite storage — set their own retention, and we cannot shorten, extend, enforce, or answer questions about it. Ask the operator of that instance.
 

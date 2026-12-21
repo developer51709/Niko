@@ -64,7 +64,7 @@
   "length.months": "{count}个月",
   "length.adds": "这会在当前期限上增加 {term}，因此不会损失已付费的天数。",
   "perks.sameTitle": "与订阅相同的权益",
-  "perks.sameBody": "在礼物期限内，为整个服务器提供 AI 图片管理。",
+  "perks.sameBody": "在礼物期限内，为整个服务器提供 AI 图片审核、服务器自定义经济、服务器备份和新功能的抢先体验。恢复备份始终免费。",
   "perks.ownerTitle": "会通知服务器所有者",
   "perks.ownerBody": "对方会收到私信，其中写明你的名字以及新期限的结束日期。",
   "perks.noRenewalTitle": "不自动续订，无意外扣费",

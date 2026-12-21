@@ -936,14 +936,14 @@ class MusicSystem(commands.Cog):
             if state:
                 state["ghost_task"] = None
 
-    async def _beta_autoplay_enabled(self, user_id: int) -> bool:
-        """Whether *user_id* has staff-granted beta access switched on."""
+    async def _beta_autoplay_enabled(self, user_id: int, guild_id: int | None = None) -> bool:
+        """Whether *user_id* has early access: premium server or beta mode."""
         try:
-            from utils.premium import BetaAccess
+            from utils.premium import has_early_access
 
-            return await BetaAccess.mode_enabled(self.bot.cxn, int(user_id))
+            return await has_early_access(self.bot.cxn, guild_id, int(user_id))
         except Exception as exc:
-            log.debug("Music", f"Beta mode check failed: {exc}")
+            log.debug("Music", f"Early access check failed: {exc}")
             return False
 
     async def _beta_autoplay_candidates(self, guild_id: int, seed) -> list:
@@ -1091,7 +1091,7 @@ class MusicSystem(commands.Cog):
         # is re-checked here, so `.beta disable` applies to the next refill.
         beta_user = state.get("autoplay_beta_user")
         if beta_user:
-            state["autoplay_beta"] = await self._beta_autoplay_enabled(beta_user)
+            state["autoplay_beta"] = await self._beta_autoplay_enabled(beta_user, guild_id)
         if state.get("autoplay_beta"):
             beta_found = await self._beta_autoplay_candidates(guild_id, seed)
             if beta_found:
@@ -1758,7 +1758,7 @@ class MusicSystem(commands.Cog):
                 state["autoplay"] = not state["autoplay"]
                 if state["autoplay"]:
                     state["autoplay_beta_user"] = member.id
-                    state["autoplay_beta"] = await self._beta_autoplay_enabled(member.id)
+                    state["autoplay_beta"] = await self._beta_autoplay_enabled(member.id, guild.id)
                     self._schedule_ghost_refill(guild.id)
                     if self._lastfm_paywalled:
                         await self._announce_autoplay_paywall(guild.id)
@@ -3190,7 +3190,7 @@ class MusicSystem(commands.Cog):
         state["autoplay"] = not state["autoplay"]
         if state["autoplay"]:
             state["autoplay_beta_user"] = ctx.author.id
-            state["autoplay_beta"] = await self._beta_autoplay_enabled(ctx.author.id)
+            state["autoplay_beta"] = await self._beta_autoplay_enabled(ctx.author.id, ctx.guild.id)
             self._remember_autoplay_channel(ctx.guild.id, ctx.channel)
             self._schedule_ghost_refill(ctx.guild.id)
             # A known paywall is answered here instead of the hopeful

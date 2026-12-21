@@ -83,5 +83,12 @@ def make_flat_msg(messages: dict, defaults: dict | None = None):
             token = "{" + name + "}"
             if token in text:
                 text = text.replace(token, value)
-        return text.format(**kwargs) if kwargs else text
+        text = text.format(**kwargs) if kwargs else text
+        # A premium server's custom economy shows its own currency name and
+        # symbol in replies. The slot payout legend describes the reels, whose
+        # jackpot symbol stays the coin glyph, so it is left untouched.
+        if "payouts" in str(key):
+            return text
+        from utils.guild_economy import apply_custom_currency
+        return apply_custom_currency(text, lang)
     return msg

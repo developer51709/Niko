@@ -1,0 +1,73 @@
+{
+  "slug": "premium-economy-backups-and-early-access",
+  "title": "Premium Expands: Custom Server Economy, Backups, and Early Access",
+  "date": "2026-12-21",
+  "version": "2.34.0",
+  "tags": [
+    "premium",
+    "economy",
+    "backups",
+    "early-access",
+    "billing",
+    "staff",
+    "added",
+    "improved"
+  ],
+  "summary": "Niko Premium now includes two more perks alongside AI image moderation: a custom server economy and server backups. Creating and updating backups needs premium, but restoring a backup is always free, even after a server is deleted or nuked. Premium servers also get early access to new and experimental features, starting with the local autoplay music algorithm. This release also removes unused staff-only features so the codebase stays smaller and leaves more room for future updates. Members see no change from those removals.",
+  "highlights": [
+    {
+      "title": "A Custom Economy for Each Premium Server",
+      "description": "A premium server can run its own economy, separate from the global one. The owner picks the currency name and symbol, starting balance, card colour, and lottery channel. Balances, jobs, bank, lottery, and progress stay inside that server. If premium lapses, the custom economy pauses and keeps every setting and balance; renewing brings it back exactly as it was.",
+      "icon": "spark"
+    },
+    {
+      "title": "Backups You Can Always Restore",
+      "description": "The Backups tab saves snapshots of a server's roles, channels, permissions, custom emojis, stickers, icon, Niko settings, custom economy, and moderation records. Creating and updating backups is a premium perk. Restoring a backup is always free, so an owner whose server was deleted, nuked, or taken over can rebuild it without buying a new subscription.",
+      "icon": "shield"
+    },
+    {
+      "title": "Try New Features First",
+      "description": "Premium servers get early access to new and experimental features before they are released to everyone. Today this includes the local autoplay music algorithm, which picks next songs from what listeners in the voice channel have liked and played, with Last.fm as a safe fallback. Members with staff-granted beta mode keep the same access.",
+      "icon": "refresh"
+    },
+    {
+      "title": "A Cleaner Backend",
+      "description": "Unused staff-only tools were removed: the retired staff profile commands and Bot Profile tab, old partnership roles and badges, and the unused AI Debug and Fix with AI tooling. Nothing changed for server members. The codebase is smaller and easier to extend with future updates.",
+      "icon": "utility"
+    }
+  ],
+  "changes": [
+    {
+      "category": "added",
+      "items": [
+        "Custom server economy for premium servers with a custom currency name and symbol, starting balance, card accent colour, and lottery channel",
+        "Per-server economy tables that keep member balances, jobs, bank, lottery, and progress separate from the global economy",
+        "Server backups that snapshot roles, channels, permission overwrites, custom emojis, stickers, icon, Niko settings, custom economy, and moderation records",
+        "Backup restore that is always free, including after a server is deleted, nuked, or taken over",
+        "Early access to new and experimental features for premium servers, starting with the local autoplay music algorithm",
+        "`has_early_access()` helper that grants early access to premium servers and to members with staff-granted beta mode"
+      ]
+    },
+    {
+      "category": "improved",
+      "items": [
+        "Billing page, gift page, and premium bot messages now list AI image moderation, the custom server economy, server backups, and early access in every shipped language",
+        "Copy across all premium surfaces states that restoring a backup is always free",
+        "Custom economy settings and member progress are kept when premium lapses and come back on renewal without migration",
+        "Backup restore rebuilds roles below Niko's top role and tolerates retries without duplicating restored records",
+        "Removed retired staff-only profile commands and the Bot Profile tab from the staff dashboard; partnership invites now require the Owner or Head Admin role",
+        "Removed the old partnership lead and manager roles and badges",
+        "Removed the unused AI Debug and Fix with AI staff tooling, its logging handler, its debug report hook, and its environment variables; normal error reports stay",
+        "Removed those unused features with no change to the member experience, reducing code complexity and leaving more room for future updates"
+      ]
+    },
+    {
+      "category": "fixed",
+      "items": [
+        "Backup access now works for the backup creator and the server's current owner, and no longer depends on a stale recorded owner while Niko is still in the server",
+        "Guild ownership transfers update the recorded owner, so backup access follows the real owner"
+      ]
+    }
+  ],
+  "commits": []
+}

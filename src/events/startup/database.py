@@ -1049,6 +1049,95 @@ async def _create_tables(bot):
         )
     """)
 
+    # ── Per-server custom economy (Niko Premium) ───────────────────────────
+    # The settings and every member's progress live apart from the global
+    # economy tables. A lapsed subscription pauses the custom economy but keeps
+    # these rows, so renewing restores the server's currency and balances.
+    await bot.cxn.execute("""
+        CREATE TABLE IF NOT EXISTS guild_economy_config (
+            guild_id         INTEGER PRIMARY KEY,
+            enabled          INTEGER NOT NULL DEFAULT 0,
+            currency_name    TEXT    NOT NULL DEFAULT 'Coins',
+            currency_symbol  TEXT    NOT NULL DEFAULT '🪙',
+            starting_balance INTEGER NOT NULL DEFAULT 100,
+            card_accent      TEXT    NOT NULL DEFAULT '#c8a882',
+            lottery_channel_id INTEGER,
+            updated_at       TEXT
+        )
+    """)
+    await bot.cxn.execute("""
+        CREATE TABLE IF NOT EXISTS guild_economy_users (
+            guild_id         INTEGER NOT NULL,
+            user_id          INTEGER NOT NULL,
+            balance          INTEGER DEFAULT 100,
+            bank             INTEGER DEFAULT 0,
+            net_worth        INTEGER DEFAULT 100,
+            leaderboard_private INTEGER NOT NULL DEFAULT 0,
+            total_earned     INTEGER DEFAULT 100,
+            total_spent      INTEGER DEFAULT 0,
+            xp               INTEGER DEFAULT 0,
+            level            INTEGER DEFAULT 0,
+            job              TEXT    DEFAULT 'barista',
+            times_worked     INTEGER DEFAULT 0,
+            bank_tier        INTEGER DEFAULT 0,
+            last_interest    INTEGER DEFAULT 0,
+            last_interest_day TEXT,
+            daily_streak     INTEGER DEFAULT 0,
+            last_daily       INTEGER DEFAULT 0,
+            last_work        INTEGER DEFAULT 0,
+            last_crime       INTEGER DEFAULT 0,
+            last_rob         INTEGER DEFAULT 0,
+            last_heist       INTEGER DEFAULT 0,
+            last_slots       INTEGER DEFAULT 0,
+            last_blackjack   INTEGER DEFAULT 0,
+            last_roulette    INTEGER DEFAULT 0,
+            last_casino      INTEGER DEFAULT 0,
+            last_gamble      INTEGER DEFAULT 0,
+            last_bet         INTEGER DEFAULT 0,
+            last_race        INTEGER DEFAULT 0,
+            last_fight       INTEGER DEFAULT 0,
+            last_duel        INTEGER DEFAULT 0,
+            inventory        TEXT    DEFAULT '{}',
+            effects          TEXT    DEFAULT '{}',
+            lottery_tickets  INTEGER DEFAULT 0,
+            lottery_tickets_bought INTEGER DEFAULT 0,
+            lottery_wins     INTEGER DEFAULT 0,
+            transactions     TEXT    DEFAULT '[]',
+            achievements     TEXT    DEFAULT '[]',
+            season_progress  TEXT    DEFAULT '{}',
+            votes            INTEGER DEFAULT 0,
+            vote_streak      INTEGER DEFAULT 0,
+            best_vote_streak INTEGER DEFAULT 0,
+            last_vote        INTEGER DEFAULT 0,
+            referral_count   INTEGER DEFAULT 0,
+            PRIMARY KEY (guild_id, user_id)
+        )
+    """)
+    await bot.cxn.execute("""
+        CREATE TABLE IF NOT EXISTS guild_economy_lottery (
+            guild_id    INTEGER PRIMARY KEY,
+            pot         INTEGER DEFAULT 1000,
+            next_draw   INTEGER DEFAULT 0,
+            last_winner INTEGER,
+            last_pot    INTEGER DEFAULT 0
+        )
+    """)
+
+    # ── Server backups (Niko Premium; restore is always allowed) ────────────
+    await bot.cxn.execute("""
+        CREATE TABLE IF NOT EXISTS guild_backups (
+            backup_id  TEXT PRIMARY KEY,
+            guild_id   INTEGER NOT NULL,
+            owner_id   INTEGER NOT NULL,
+            guild_name TEXT NOT NULL DEFAULT '',
+            label      TEXT NOT NULL DEFAULT '',
+            summary    TEXT NOT NULL DEFAULT '{}',
+            snapshot   TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )
+    """)
+
     # Insert default lottery state if not exists
     lottery = bot.cxn.documents("economy_lottery")
     if await lottery.read_one({"id": 1}) is None:

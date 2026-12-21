@@ -9,6 +9,8 @@ import { BoostersView } from "../components/dashboard/BoostersView";
 import { LevelingView, OverviewView, SectionSkeleton, ServersView, UserOverviewView } from "../components/dashboard/DashboardViews";
 import { AchievementsView } from "../components/dashboard/AchievementsView";
 import { EconomyView } from "../components/dashboard/EconomyView";
+import { GuildEconomyView } from "../components/dashboard/GuildEconomyView";
+import { BackupsView } from "../components/dashboard/BackupsView";
 import { AuthBackLink, AuthScreen, DiscordSignIn } from "../components/AuthScreen";
 import { useBotConfig } from "../hooks/useBotConfig";
 import { useLiveResource } from "../hooks/useLiveResource";
@@ -41,7 +43,7 @@ const OVERVIEW_POLL_MS = 10_000;
 /** The personal pages refresh on the same rhythm as the guild analytics card. */
 const PERSONAL_POLL_MS = 10_000;
 
-function DashboardSection({ section, guild, stats, csrfToken, refreshToken }: { section: DashSection; guild: Guild; stats: BotStats | null; csrfToken?: string; refreshToken: number }) {
+function DashboardSection({ section, guild, guilds, stats, csrfToken, refreshToken }: { section: DashSection; guild: Guild; guilds: Guild[]; stats: BotStats | null; csrfToken?: string; refreshToken: number }) {
   const { t } = useStrings("dashboard");
   const [overview, setOverview] = useState<GuildOverview | null>(null);
   const [levels, setLevels] = useState<LevelRow[]>([]);
@@ -103,6 +105,8 @@ function DashboardSection({ section, guild, stats, csrfToken, refreshToken }: { 
       ? Promise.all([getLevels(guild.id), getConfig(guild.id), getResources(guild.id)]).then(([rows, value, available]) => { setLevels(rows); setConfig(value); setResources(available); })
       : section === "applications"
           ? getResources(guild.id).then(setResources)
+      : section === "backups"
+          ? Promise.resolve()
           : Promise.all([getConfig(guild.id), getResources(guild.id)]).then(([value, available]) => { setConfig(value); setResources(available); });
     request.catch((reason) => setError(reason instanceof Error ? reason.message : "This server could not be loaded.")).finally(() => setLoading(false));
     return () => { active = false; };
@@ -120,6 +124,8 @@ function DashboardSection({ section, guild, stats, csrfToken, refreshToken }: { 
   if (section === "boosters") return <BoostersView guildId={guild.id} resources={resources} csrfToken={csrfToken} initialSettings={boosterSettings} />;
   if (section === "applications") return <StaffApplicationsView guildId={guild.id} resources={resources} csrfToken={csrfToken} />;
   if (section === "customization") return <CustomizationSettings guildId={guild.id} config={config} csrfToken={csrfToken} />;
+  if (section === "economy") return <GuildEconomyView guildId={guild.id} resources={resources} csrfToken={csrfToken} />;
+  if (section === "backups") return <BackupsView guildId={guild.id} guilds={guilds} csrfToken={csrfToken} />;
   return <AiView guildId={guild.id} config={config} csrfToken={csrfToken} />;
 }
 
@@ -163,6 +169,9 @@ function UserSection({ tab, user, overview, guilds, guildsUnavailable, csrfToken
     if (achievements.error) return <SectionError message={achievements.error} onRetry={achievements.refresh} />;
     if (achievements.loading && !achievements.data) return <SectionSkeleton label="achievements" />;
     return achievements.data ? <AchievementsView achievements={achievements.data} /> : null;
+  }
+  if (tab === "backups") {
+    return <BackupsView guilds={guilds} csrfToken={csrfToken} />;
   }
   return null;
 }
@@ -374,7 +383,7 @@ export function DashboardPage() {
     content = selectedGuild
       ? selectedGuild.blacklisted
         ? <BlacklistAppealScreen scope="guild" guildId={selectedGuild.id} guildName={selectedGuild.name} reason={selectedGuild.blacklist_reason || undefined} supportUrl={config?.support_server_url} embedded />
-        : <DashboardSection key={`${selectedGuild.id}-${route.section}`} section={route.section} guild={selectedGuild} stats={stats} csrfToken={auth.csrf_token} refreshToken={refreshToken} />
+        : <DashboardSection key={`${selectedGuild.id}-${route.section}`} section={route.section} guild={selectedGuild} guilds={guilds} stats={stats} csrfToken={auth.csrf_token} refreshToken={refreshToken} />
       : <DashboardLoading />;
   } else {
     content = <UserSection key={route.tab} tab={route.tab} user={auth.user!} overview={personalOverview.data} guilds={guilds} guildsUnavailable={guildsError} csrfToken={auth.csrf_token} refreshToken={refreshToken} onServers={goServers} onManage={openGuild} />;

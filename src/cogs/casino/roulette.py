@@ -10,6 +10,7 @@ import asyncio
 
 from cogs.casino.replay import InteractionContext
 from utils.cooldown import cooldown_ready_at, cooldown_view
+from utils.guild_economy import with_guild_economy
 
 from utils.command_locales import command_texts
 from utils.i18n import make_flat_msg
@@ -413,6 +414,7 @@ class SpinAgainButton(discord.ui.DynamicItem[discord.ui.Button], template=_SPIN_
             label=msg(interaction, "roulette_spin_again"),
         )
 
+    @with_guild_economy
     async def callback(self, interaction: discord.Interaction):
         if interaction.user.id != self.user_id:
             return await interaction.response.send_message(

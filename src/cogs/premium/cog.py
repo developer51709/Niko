@@ -356,6 +356,10 @@ class PremiumCog(commands.Cog, name="Premium"):
             except Exception as error:
                 logging.warning("Premium", f"Could not read subscription: {error}")
         view = _premium_view()
+        perk_state = msg(
+            interaction,
+            'status_enabled' if subscription_is_active(row) else 'status_paused',
+        )
         container = discord.ui.Container(
             discord.ui.TextDisplay(
                 content=(
@@ -364,8 +368,11 @@ class PremiumCog(commands.Cog, name="Premium"):
                     f"**{msg(interaction, 'status_status')}:** {_status_line(row, interaction)}\n"
                     f"**{msg(interaction, 'status_plan')}:** "
                     f"{msg(interaction, 'plan_price', price=price_label(int((row or {}).get('price_cents') or PREMIUM_PRICE_CENTS)))}\n"
-                    f"**{msg(interaction, 'status_ai_moderation')}:** "
-                    f"{msg(interaction, 'status_enabled' if subscription_is_active(row) else 'status_paused')}"
+                    f"**{msg(interaction, 'status_ai_moderation')}:** {perk_state}\n"
+                    f"**{msg(interaction, 'status_custom_economy')}:** {perk_state}\n"
+                    f"**{msg(interaction, 'status_server_backups')}:** {perk_state} "
+                    f"({msg(interaction, 'status_restore_free')})\n"
+                    f"**{msg(interaction, 'status_early_access')}:** {perk_state}"
                 )
             ),
             discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),

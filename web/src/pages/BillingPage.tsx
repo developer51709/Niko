@@ -124,6 +124,13 @@ function formatDate(value?: string | null) {
   return parsed.toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
 }
 
+const PERK_KEYS: Record<string, string> = {
+  ai_image_moderation: "aiModeration",
+  custom_server_economy: "customEconomy",
+  server_backups: "backups",
+  early_access: "earlyAccess",
+};
+
 export function BillingPage() {
   const { t } = useStrings("billing");
   const params = new URLSearchParams(window.location.search);
@@ -527,12 +534,18 @@ export function BillingPage() {
 
               {!isDonation && plan && (
                 <ul className="billing-perks">
-                  {plan.perks.map((perk) => (
-                    <li key={perk.key}>
-                      <Icon name="check" />
-                      <span><strong>{perk.title}</strong><small>{perk.description}</small></span>
-                    </li>
-                  ))}
+                  {plan.perks.map((perk) => {
+                    const key = PERK_KEYS[perk.key];
+                    return (
+                      <li key={perk.key}>
+                        <Icon name="check" />
+                        <span>
+                          <strong>{key ? t(`perks.${key}Title`) : perk.title}</strong>
+                          <small>{key ? t(`perks.${key}Text`) : perk.description}</small>
+                        </span>
+                      </li>
+                    );
+                  })}
                   <li>
                     <Icon name="check" />
                     <span><strong>{t("perks.renewalTitle")}</strong><small>{t("perks.renewalText", { days: plan.renewal_notice_days })}</small></span>

@@ -30,6 +30,8 @@ from .routes import (  # noqa: E402,F401
     application_routes,
     team_recruitment_routes,
     economy_routes,
+    guild_economy_routes,
+    server_backup_routes,
     referral_routes,
     site_routes,
     music_activity_routes,

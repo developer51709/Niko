@@ -13,6 +13,7 @@ from ..data import (
 )
 from utils.cooldown import cooldown_ready_at, cooldown_view
 from utils.economy.amount import resolve_amount
+from utils.guild_economy import with_guild_economy
 from utils.i18n import get_lang
 from utils.locales import load_locales
 
@@ -84,6 +85,7 @@ class _CoinflipCallView(discord.ui.LayoutView):
     async def _tails(self, interaction: discord.Interaction):
         await self._pick(interaction, "tails")
 
+    @with_guild_economy
     async def _pick(self, interaction: discord.Interaction, call: str):
         if interaction.user.id != self.user_id:
             return await interaction.response.send_message(

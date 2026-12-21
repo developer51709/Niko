@@ -64,7 +64,7 @@
   "length.months": "{count}か月",
   "length.adds": "現在の期間に {term} が加算されるため、支払い済みの日数は失われません。",
   "perks.sameTitle": "サブスクリプションと同じ特典",
-  "perks.sameBody": "ギフトの期間中、サーバー全体で AI 画像モデレーションを利用できます。",
+  "perks.sameBody": "ギフトの期間中、サーバー全体で AI 画像モデレーション、サーバー独自の経済、サーバーバックアップ、新機能への早期アクセスを利用できます。バックアップの復元はいつでも無料です。",
   "perks.ownerTitle": "オーナーに通知",
   "perks.ownerBody": "贈った人の名前と新しい期間の終了日を DM でお知らせします。",
   "perks.noRenewalTitle": "更新なし、予期しない請求なし",

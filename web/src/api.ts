@@ -71,6 +71,11 @@ import type {
   PartnerMe,
   PartnerMutationResponse,
   PartnerPublic,
+  GuildEconomyResponse,
+  GuildEconomySettings,
+  BackupsResponse,
+  BackupRestoreReport,
+  ServerBackup,
 } from "./types";
 
 export class ApiError extends Error {
@@ -369,6 +374,53 @@ export function saveProfile(
     body: JSON.stringify(body),
   });
 }
+
+// ── Premium server economy ───────────────────────────────────────────────────
+export const getGuildEconomy = (guildId: string) =>
+  api<GuildEconomyResponse>(`/api/guild/${encodeURIComponent(guildId)}/economy`);
+
+export const saveGuildEconomy = (
+  guildId: string,
+  settings: Partial<GuildEconomySettings>,
+  csrfToken?: string,
+) => api<{ ok: boolean; settings: GuildEconomySettings; active: boolean }>(
+  `/api/guild/${encodeURIComponent(guildId)}/economy`,
+  {
+    method: "POST",
+    headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
+    body: JSON.stringify(settings),
+  },
+);
+
+// ── Premium server backups (restore is always free) ──────────────────────────
+export const getBackups = () => api<BackupsResponse>("/api/backups");
+
+export const createGuildBackup = (guildId: string, label: string, csrfToken?: string) =>
+  api<{ ok: boolean; backup: ServerBackup }>(`/api/guild/${encodeURIComponent(guildId)}/backups`, {
+    method: "POST",
+    headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
+    body: JSON.stringify({ label }),
+  });
+
+export const refreshBackup = (backupId: string, csrfToken?: string) =>
+  api<{ ok: boolean; backup: ServerBackup }>(`/api/backups/${encodeURIComponent(backupId)}/refresh`, {
+    method: "POST",
+    headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
+    body: JSON.stringify({}),
+  });
+
+export const restoreBackup = (backupId: string, guildId: string, csrfToken?: string) =>
+  api<{ ok: boolean; report: BackupRestoreReport }>(`/api/backups/${encodeURIComponent(backupId)}/restore`, {
+    method: "POST",
+    headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
+    body: JSON.stringify({ guild_id: guildId }),
+  });
+
+export const deleteBackup = (backupId: string, csrfToken?: string) =>
+  api<{ ok: boolean }>(`/api/backups/${encodeURIComponent(backupId)}`, {
+    method: "DELETE",
+    headers: csrfToken ? { "X-CSRF-Token": csrfToken } : undefined,
+  });
 
 // ── Site appearance (owner settings page) ────────────────────────────────────
 // The read is public: every visitor needs the palette before the first paint.

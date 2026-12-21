@@ -15,6 +15,8 @@ LIST_COLUMNS = {"roles"}
 # list/dict arguments on write and parses them back on read.
 JSON_COLUMNS = {
     "economy_users": ("inventory", "effects", "transactions", "achievements"),
+    "guild_economy_users": ("inventory", "effects", "transactions", "achievements"),
+    "guild_backups": ("summary", "snapshot"),
     "level_config": ("level_roles", "xp_excluded_channels"),
     "giveaways": ("requirements",),
     "ticket_config": ("panel_categories", "support_roles", "open_tickets"),
@@ -141,6 +143,10 @@ class SQLitePool:
 PRIMARY_KEYS: dict = {
     "economy_users": "user_id",
     "economy_lottery": "id",
+    "guild_economy_config": "guild_id",
+    "guild_economy_users": ("guild_id", "user_id"),
+    "guild_economy_lottery": "guild_id",
+    "guild_backups": "backup_id",
     "donors": "user_id",
     "premium_users": "user_id",
     "prefix_config": "guild_id",

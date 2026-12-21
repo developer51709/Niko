@@ -36,23 +36,24 @@ class LotteryMixin:
         data = await self.get_user_economy_data(ctx.author.id)
         now    = int(time.time())
 
-        # Load lottery state from database
+        # Load this economy's lottery state (the active server's row, or the
+        # global row when no custom economy is active).
         from ..data import _get_lottery_from_db
-        self.lottery = await _get_lottery_from_db(self.bot)
+        state = await _get_lottery_from_db(self.bot)
 
-        remain = max(0, int(self.lottery.get("next_draw", now)) - now)
-        last   = self.lottery.get("last_winner")
+        remain = max(0, int(state.get("next_draw", now)) - now)
+        last   = state.get("last_winner")
         last_block = ""
         if last:
             user = self.bot.get_user(int(last)) if last.isdigit() else None
             who  = user.display_name if user else last
             last_block = T(
                 lang, "last_winner",
-                name=who, pot=f"{int(self.lottery.get('last_pot', 0)):,}",
+                name=who, pot=f"{int(state.get('last_pot', 0)):,}",
             )
         body = T(
             lang, "body",
-            pot=f"{int(self.lottery['pot']):,}",
+            pot=f"{int(state['pot']):,}",
             time=_fmt_remaining(remain),
             tickets=int(data.get("lottery_tickets", 0)),
             price=f"{LOTTERY_TICKET_PRICE:,}",
@@ -96,22 +97,24 @@ class LotteryMixin:
         # next week. Bonus tickets are not charged for, so only the paid count
         # moves the counter.
         data["lottery_tickets_bought"] = int(data.get("lottery_tickets_bought", 0)) + count
-        self.lottery["pot"] = int(self.lottery.get("pot", 0)) + cost
 
         # Buying a ticket can be the action that earns a ticket badge, so the
         # unlock is paid and reported here instead of on the next economy command.
         unlocked = _check_achievements(data, lang=lang)
 
-        # Save to database
-        from ..data import _save_lottery_to_db
-        await _save_lottery_to_db(self.bot, self.lottery)
+        # Update this economy's own lottery row, never a cached state shared
+        # with other servers or the global draw.
+        from ..data import _get_lottery_from_db, _save_lottery_to_db
+        state = await _get_lottery_from_db(self.bot)
+        state["pot"] = int(state.get("pot", 0)) + cost
+        await _save_lottery_to_db(self.bot, state)
         await self.save_user_economy_data(ctx.author.id)
 
         body = T(
             lang, "bought_body",
             tickets=int(data["lottery_tickets"]),
             cost=f"{cost:,}",
-            pot=f"{int(self.lottery['pot']):,}",
+            pot=f"{int(state['pot']):,}",
         )
         if bonus_mult > 1:
             body += T(lang, "lucky")

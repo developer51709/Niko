@@ -1,8 +1,9 @@
 """
 Premium server subscriptions.
 
-A subscription belongs to a guild, renews monthly, and currently unlocks one
-perk: AI powered image moderation (see ``utils.safety.nsfw_api``). Payments are stored
+A subscription belongs to a guild, renews monthly, and unlocks the perks listed
+in ``PERKS``: AI image moderation (see ``utils.safety.nsfw_api``), a custom
+server economy, server backups, and early access to new features. Payments are stored
 separately from the subscription so the owner billing tab keeps a full history
 even after a subscription expires or is gifted.
 
@@ -35,6 +36,21 @@ PERKS = [
         "key": "ai_image_moderation",
         "title": "AI image moderation",
         "description": "Every image posted in your server is scored by fal.ai's NSFW model and removed automatically.",
+    },
+    {
+        "key": "custom_server_economy",
+        "title": "Custom server economy",
+        "description": "Give your server its own economy with a custom currency, starting balance, card colour, and lottery channel, separate from the global economy. Progress is kept if premium lapses.",
+    },
+    {
+        "key": "server_backups",
+        "title": "Server backups",
+        "description": "Save snapshots of your server's roles, channels, permissions, emojis, stickers, Niko settings, and moderation records. Restoring a backup is always allowed, even without premium.",
+    },
+    {
+        "key": "early_access",
+        "title": "Early access to new features",
+        "description": "Try new and experimental features in your server before they are released to everyone. Today this includes the local autoplay music algorithm.",
     },
 ]
 
@@ -875,3 +891,19 @@ class BetaAccess:
             {"user_id": user_id}, {"$set": {"beta_mode": 1 if enabled else 0}}
         )
         return True
+
+
+async def has_early_access(pool, guild_id: int | None, user_id: int | None = None) -> bool:
+    """Whether someone may use new and experimental features early.
+
+    A server with active premium gets early access. A member with staff-granted
+    beta mode keeps it too, so the existing beta testers lose nothing.
+    """
+    if guild_id is not None and await is_premium(pool, guild_id):
+        return True
+    if user_id is not None:
+        try:
+            return await BetaAccess.mode_enabled(pool, int(user_id))
+        except Exception:
+            return False
+    return False

@@ -1210,6 +1210,68 @@ export type GuildConfig = {
   premium?: PremiumSubscription;
 };
 
+export type GuildEconomySettings = {
+  enabled: boolean;
+  currency_name: string;
+  currency_symbol: string;
+  starting_balance: number;
+  card_accent: string;
+  lottery_channel_id: string | null;
+};
+
+export type GuildEconomyResponse = {
+  settings: GuildEconomySettings;
+  premium: PremiumSubscription & { active: boolean };
+  active: boolean;
+};
+
+export type BackupSummary = {
+  roles: number;
+  channels: number;
+  emojis: number;
+  stickers: number;
+  documents: number;
+  collections: string[];
+  skipped: number;
+};
+
+export type ServerBackup = {
+  backup_id: string;
+  guild_id: string;
+  owner_id: string;
+  guild_name: string;
+  label: string;
+  summary: BackupSummary;
+  created_at: string;
+  updated_at: string;
+  guild_installed?: boolean;
+};
+
+export type BackupSkippedItem = {
+  kind: string;
+  name?: string;
+  reason?: string;
+};
+
+export type BackupRestoreReport = {
+  target_guild_id: string;
+  roles_created: number;
+  roles_skipped: number;
+  categories_created: number;
+  channels_created: number;
+  channels_skipped: number;
+  emojis_created: number;
+  stickers_created: number;
+  records_restored: number;
+  icon_restored: boolean;
+  skipped: BackupSkippedItem[];
+};
+
+export type BackupsResponse = {
+  backups: ServerBackup[];
+  premium_guild_ids: string[];
+};
+
 export type GuildResources = {
   channels: { id: string; name: string; type?: string; nsfw?: boolean; rules?: boolean }[];
   voice_channels?: { id: string; name: string; type?: string; nsfw?: boolean; rules?: boolean }[];

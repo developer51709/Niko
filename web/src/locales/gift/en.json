@@ -64,7 +64,7 @@
   "length.months": "{count}mo",
   "length.adds": "This adds {term} on top of the current term, so no paid days are lost.",
   "perks.sameTitle": "Same perks as a subscription",
-  "perks.sameBody": "AI image moderation for the whole server, for the gifted term.",
+  "perks.sameBody": "AI image moderation, a custom server economy, server backups, and early access to new features for the whole server, for the gifted term. Restoring a backup is always free.",
   "perks.ownerTitle": "The owner is told",
   "perks.ownerBody": "They get a DM naming you and the date the new term ends.",
   "perks.noRenewalTitle": "No renewal, no surprise charge",

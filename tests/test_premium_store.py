@@ -215,3 +215,18 @@ def test_the_premium_tables_round_trip_on_sqlite():
     assert subscription["expires_at"]
     assert (payment["status"], payment["amount_cents"]) == ("Waiting", premium.PREMIUM_PRICE_CENTS)
     assert grants == [11]
+
+
+def test_premium_servers_and_beta_members_get_early_access():
+    pool = FakePool()
+
+    assert asyncio.run(premium.has_early_access(pool, 5, 11)) is False
+
+    asyncio.run(premium.activate_subscription(pool, guild_id=5, months=1))
+    assert asyncio.run(premium.has_early_access(pool, 5, 11)) is True
+    assert asyncio.run(premium.has_early_access(pool, 6, 11)) is False
+
+    asyncio.run(premium.BetaAccess.add(pool, 11))
+    asyncio.run(premium.BetaAccess.set_mode(pool, 11, True))
+    assert asyncio.run(premium.has_early_access(pool, 6, 11)) is True
+    assert asyncio.run(premium.has_early_access(pool, None, 11)) is True

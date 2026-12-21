@@ -3,6 +3,7 @@ Economy — currency commands: balance, profile, daily, work, pay, transactions,
 """
 import discord
 from discord.ext import commands
+from utils.guild_economy import apply_custom_currency
 from ..data import (
     msg, _info_view, _card_view, _reply, _fmt_remaining, locale_t,
     _check_achievements, _resolve_prefix,
@@ -291,7 +292,10 @@ class CurrencyMixin:
         for t in txs[:25]:
             sign = "+" if t["amount"] >= 0 else "−"
             ts = datetime.datetime.utcfromtimestamp(int(t["ts"])).strftime("%m-%d %H:%M")
-            lines.append(f"`{ts}` `{t['kind'][:10]:<10}` **{sign}{abs(int(t['amount'])):,}** 🪙  ·  {t.get('note','')}")
+            lines.append(apply_custom_currency(
+                f"`{ts}` `{t['kind'][:10]:<10}` **{sign}{abs(int(t['amount'])):,}** 🪙  ·  {t.get('note','')}",
+                lang,
+            ))
         await _reply(ctx, _info_view(
             T(lang, "activity_title", name=ctx.author.display_name),
             "\n".join(lines),

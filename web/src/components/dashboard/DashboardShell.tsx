@@ -24,12 +24,15 @@ const sections: [DashSection, string, string][] = [
   ["applications", "shell.section.applications", "guild_applications"],
   ["ai", "shell.section.ai", "guild_ai"],
   ["customization", "shell.section.customization", "guild_customization"],
+  ["economy", "shell.section.economy", "guild_economy"],
+  ["backups", "shell.section.backups", "shield"],
 ];
 
 const personalSections: [UserTab, string, string][] = [
   ["overview", "shell.personal.overview", "grid"],
   ["economy", "shell.personal.economy", "guild_economy"],
   ["achievements", "shell.personal.achievements", "guild_achievements"],
+  ["backups", "shell.personal.backups", "shield"],
 ];
 
 /** One tab of a page whose navigation lives in the sidebar rather than a bar. */

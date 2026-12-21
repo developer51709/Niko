@@ -70,6 +70,10 @@ class SqlitePool:
             CREATE TABLE moderation_config (guild_id INTEGER PRIMARY KEY, data TEXT);
             CREATE TABLE ticket_config (guild_id INTEGER PRIMARY KEY, panel_title TEXT);
             CREATE TABLE starboard_config (guild_id INTEGER PRIMARY KEY, threshold INTEGER);
+            CREATE TABLE guild_economy_config (guild_id INTEGER PRIMARY KEY, currency_name TEXT);
+            CREATE TABLE guild_economy_users (guild_id INTEGER, user_id INTEGER, balance INTEGER);
+            CREATE TABLE guild_economy_lottery (guild_id INTEGER PRIMARY KEY, pot INTEGER);
+            CREATE TABLE guild_backups (backup_id TEXT PRIMARY KEY, guild_id INTEGER, owner_id INTEGER, guild_name TEXT);
             CREATE TABLE birthday_guilds (guild_id INTEGER PRIMARY KEY, channel_id INTEGER);
             CREATE TABLE server_activity (guild_id INTEGER, activity_date TEXT);
             CREATE TABLE polls (message_id INTEGER PRIMARY KEY, guild_id INTEGER);
@@ -221,6 +225,8 @@ async def test_account_deletion_removes_personal_data_and_keeps_moderation(monke
         INSERT INTO giveaways VALUES (8, 10, 99);
         INSERT INTO sticky_messages VALUES (40, 10, 99);
         INSERT INTO premium_subscriptions VALUES (10, 99, 'Someone');
+        INSERT INTO guild_economy_users VALUES (10, 99, 500), (10, 98, 100), (11, 99, 300);
+        INSERT INTO guild_backups VALUES ('b1', 10, 99, 'Server'), ('b2', 11, 98, 'Other');
         """
     )
     _seed_moderation(pool.conn)
@@ -241,6 +247,12 @@ async def test_account_deletion_removes_personal_data_and_keeps_moderation(monke
     assert pool.conn.execute("SELECT created_by FROM sticky_messages").fetchone()[0] is None
     gifted = pool.conn.execute("SELECT gifted_by, gifted_by_name FROM premium_subscriptions").fetchone()
     assert tuple(gifted) == (None, None)
+    # Custom-economy balances and backups owned by the deleted account go too.
+    remaining_users = pool.conn.execute(
+        "SELECT guild_id, user_id FROM guild_economy_users ORDER BY guild_id, user_id"
+    ).fetchall()
+    assert [tuple(row) for row in remaining_users] == [(10, 98)]
+    assert [row[0] for row in pool.conn.execute("SELECT backup_id FROM guild_backups")] == ["b2"]
 
     assert pool.conn.execute("SELECT COUNT(*) FROM warns").fetchone()[0] == 1
     assert pool.conn.execute("SELECT COUNT(*) FROM mutes").fetchone()[0] == 1
@@ -283,6 +295,10 @@ async def test_server_deletion_removes_configuration_and_keeps_moderation(monkey
         INSERT INTO mrbeast_scam_reports VALUES ('r1', 10);
         INSERT INTO transcripts VALUES ('t1', 10, 99);
         INSERT INTO guild_feature_locks VALUES (10, 'polls');
+        INSERT INTO guild_economy_config VALUES (10, 'Gems');
+        INSERT INTO guild_economy_users VALUES (10, 99, 500);
+        INSERT INTO guild_economy_lottery VALUES (10, 1000);
+        INSERT INTO guild_backups VALUES ('b1', 10, 99, 'Server');
         """
     )
 
@@ -291,8 +307,14 @@ async def test_server_deletion_removes_configuration_and_keeps_moderation(monkey
     for table in ("ai_config", "logging_config", "logging_webhooks", "moderation_config",
                   "ticket_config", "starboard_config", "birthday_guilds", "server_activity",
                   "giveaways", "participants", "polls", "poll_votes", "suggestions",
-                  "staff_applications", "staff_application_submissions"):
+                  "staff_applications", "staff_application_submissions",
+                  "guild_economy_config", "guild_economy_users", "guild_economy_lottery"):
         assert pool.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0, table
+
+    # A backup survives a server deletion so the owner can still restore it.
+    assert pool.conn.execute("SELECT COUNT(*) FROM guild_backups").fetchone()[0] == 1
+    assert "guild_backups" not in result["removed"]
+    assert any("backup" in item.lower() for item in result["preserved"])
 
     assert pool.conn.execute("SELECT COUNT(*) FROM warns").fetchone()[0] == 1
     assert pool.conn.execute("SELECT COUNT(*) FROM mutes").fetchone()[0] == 1

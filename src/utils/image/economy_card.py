@@ -514,12 +514,16 @@ def _render_balance_sync(
     daily_streak: int,
     rank: int | None,
     title: str = "Wallet",
+    accent: tuple[int, int, int] | None = None,
+    currency: str = "Cash",
 ) -> BytesIO:
+    accent = accent or ACCENT
+    currency = (currency or "Cash").strip()[:16] or "Cash"
     canvas = _make_canvas(CARD_W, BALANCE_H, radius=28)
     d = ImageDraw.Draw(canvas)
 
     # ── Header bar ──
-    d.text((36, 28), "NIKO ECONOMY", fill=ACCENT, font=_bold(18))
+    d.text((36, 28), "NIKO ECONOMY", fill=accent, font=_bold(18))
     d.text((36, 54), title, fill=INK, font=_bold(34))
 
     # rank pill (top-right)
@@ -532,7 +536,7 @@ def _render_balance_sync(
         py = 36
         pill = Image.new("RGBA", (pw, ph), (0, 0, 0, 0))
         pd = ImageDraw.Draw(pill)
-        pd.rounded_rectangle([0, 0, pw - 1, ph - 1], radius=ph // 2, fill=(0, 0, 0, 130), outline=ACCENT, width=1)
+        pd.rounded_rectangle([0, 0, pw - 1, ph - 1], radius=ph // 2, fill=(0, 0, 0, 130), outline=accent, width=1)
         pd.text((14, 5), pill_text, fill=ACCENT_BRIGHT, font=pf)
         canvas.alpha_composite(pill, (px, py))
 
@@ -547,7 +551,7 @@ def _render_balance_sync(
         avatar_x + avatar_size // 2,
         avatar_y + avatar_size // 2,
         avatar_size // 2 + 3,
-        ACCENT,
+        accent,
         width=3,
     )
 
@@ -586,9 +590,9 @@ def _render_balance_sync(
     bank_pct  = 0.0 if bank_cap_v <= 0 else min(1.0, bank / bank_cap_v)
     bank_text = f"{_format_amount(bank)} / {_format_amount(bank_cap_v)}"
 
-    _stat_chip(canvas, 40,                           chips_y, chip_w, chip_h, "Cash",       _format_amount(cash),  ACCENT_BRIGHT)
+    _stat_chip(canvas, 40,                           chips_y, chip_w, chip_h, currency,     _format_amount(cash),  accent)
     _stat_chip(canvas, 40 + chip_w + gap,            chips_y, chip_w, chip_h, "Bank",       bank_text,             SAGE)
-    _stat_chip(canvas, 40 + (chip_w + gap) * 2,      chips_y, chip_w, chip_h, "Vault Tier", bank_tier_name,        ACCENT)
+    _stat_chip(canvas, 40 + (chip_w + gap) * 2,      chips_y, chip_w, chip_h, "Vault Tier", bank_tier_name,        accent)
 
     # ── XP bar ──
     bar_y = chips_y + chip_h + 22
@@ -597,7 +601,7 @@ def _render_balance_sync(
     xp_text = f"{xp_in_level}/{xp_for_next} XP"
     xp_w = int(_reg(13).getlength(xp_text))
     d.text((CARD_W - 40 - xp_w, bar_y - 20), xp_text, fill=DIM, font=_reg(13))
-    _progress_bar(canvas, 40, bar_y, CARD_W - 80, 16, pct, fill_top=ACCENT_BRIGHT, fill_bot=ACCENT)
+    _progress_bar(canvas, 40, bar_y, CARD_W - 80, 16, pct, fill_top=ACCENT_BRIGHT, fill_bot=accent)
 
     out = BytesIO()
     canvas.save(out, format="PNG", optimize=True)
@@ -622,6 +626,8 @@ async def render_balance_card(
     daily_streak: int,
     rank: int | None = None,
     title: str = "Wallet",
+    accent: tuple[int, int, int] | None = None,
+    currency: str = "Cash",
 ) -> BytesIO:
     return await asyncio.to_thread(
         _render_balance_sync,
@@ -640,6 +646,8 @@ async def render_balance_card(
         daily_streak,
         rank,
         title,
+        accent,
+        currency,
     )
 
 
@@ -660,6 +668,7 @@ def _render_reward_sync(
     new_balance: int,
     accent: tuple[int, int, int],
     footer: str,
+    currency: str = "",
 ) -> BytesIO:
     canvas = _make_canvas(REWARD_W, REWARD_H, radius=28)
     d = ImageDraw.Draw(canvas)
@@ -702,7 +711,7 @@ def _render_reward_sync(
     d.text((panel_x + (panel_w - aw) // 2, panel_y + 18),
            amt_value, fill=accent, font=amt_font)
 
-    nb_text = f"new balance: {int(new_balance):,}"
+    nb_text = f"new balance: {int(new_balance):,}" + (f" {currency}" if currency else "")
     nbw = int(label_font.getlength(nb_text))
     d.text((panel_x + (panel_w - nbw) // 2, panel_y + 60),
            nb_text, fill=MUTED, font=label_font)
@@ -728,6 +737,7 @@ async def render_reward_card(
     new_balance: int,
     accent: tuple[int, int, int] = SAGE,
     footer: str = "",
+    currency: str = "",
 ) -> BytesIO:
     return await asyncio.to_thread(
         _render_reward_sync,
@@ -739,6 +749,7 @@ async def render_reward_card(
         new_balance,
         accent,
         footer,
+        currency,
     )
 
 

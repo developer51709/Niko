@@ -5,12 +5,26 @@ from discord import app_commands
 
 from config.ids import SUPPORT_GUILD
 
+from utils.guild_economy import (
+    ACTIVE_GUILD_ECONOMY,
+    USERS_COLLECTION as GUILD_USERS,
+    accent_rgb,
+    bind_guild_economy,
+    current_guild_economy,
+    with_guild_economy,
+)
+from utils.premium import is_premium
 from utils.i18n import get_lang
 from utils.image.cards import edit_with_card
 from utils.loading_cards import hold_placeholder
 from utils.locales import load_locales
 
 from .data import *
+from .data import (
+    _default_guild_user,
+    _get_guild_user_from_db,
+    _save_guild_user_to_db,
+)
 from .commands.currency import CurrencyMixin
 from .commands.jobs import JobsMixin
 from .commands.gambling import GamblingMixin
@@ -60,6 +74,10 @@ class EconomyCog(
         # Use database instead of JSON files. The cache holds the accounts in
         # play, in LRU order (see ACCOUNT_CACHE_LIMIT), not the whole table.
         self.economy_data: dict[str, dict] = {}
+        # Accounts of premium servers that run their own economy, keyed by
+        # (guild_id, user_id). Kept apart from the global cache so the two
+        # economies can never see each other's balances.
+        self.guild_economy_data: dict[tuple[int, str], dict] = {}
         # When each cached account was last loaded, so an account a command is
         # still working with is never evicted under it.
         self._account_used: dict[str, float] = {}
@@ -81,6 +99,12 @@ class EconomyCog(
         # per-message state, so a single registration covers every shop message
         # and they keep working after a restart.
         self.bot.add_view(_ShopActionView(self, timeout=None))
+        # Bind a premium server's custom economy before every command, including
+        # the casino commands outside this cog that read the economy cog.
+        self.bot.before_invoke(self._bind_guild_economy)
+
+    async def _bind_guild_economy(self, ctx):
+        await bind_guild_economy(self.bot, ctx)
 
     def cog_unload(self):
         self.bot.tree.remove_command(
@@ -92,6 +116,7 @@ class EconomyCog(
 
     # ── Context menu: user profile ────────────────
 
+    @with_guild_economy
     async def user_profile_context(
         self,
         interaction: discord.Interaction,
@@ -174,6 +199,12 @@ class EconomyCog(
         uid = str(user_id)
         now = time.time()
 
+        active = current_guild_economy()
+        if active:
+            return await self._get_guild_account(
+                int(active["guild_id"]), active.get("settings") or {}, user_id, uid, now
+            )
+
         # Check cache first. Re-inserting a hit puts the account at the end of
         # the cache, which is the recency order eviction works from.
         if uid in self.economy_data:
@@ -199,6 +230,26 @@ class EconomyCog(
         # The account is handed to the command now and the command is what will
         # move the counters, so this is the last moment a seasonal badge's
         # window baseline can still be the value the window opened with.
+        ensure_season_baselines(data)
+        return _migrate_user(data)
+
+    async def _get_guild_account(
+        self, guild_id: int, settings: dict, user_id: int, uid: str, now: float
+    ) -> dict:
+        """Load one account from a server's own economy, creating it if new."""
+        key = (guild_id, uid)
+        cache = self.guild_economy_data
+        if key in cache:
+            data = cache.pop(key)
+            cache[key] = data
+        else:
+            data = await _get_guild_user_from_db(self.bot, guild_id, user_id)
+            if data is None:
+                data = _default_guild_user(settings.get("starting_balance", 100))
+                await _save_guild_user_to_db(self.bot, guild_id, user_id, data)
+            cache[key] = data
+            while len(cache) > ACCOUNT_CACHE_MAX:
+                cache.pop(next(iter(cache)), None)
         ensure_season_baselines(data)
         return _migrate_user(data)
 
@@ -230,6 +281,14 @@ class EconomyCog(
         except (TypeError, ValueError):
             return
         uid = str(user_id)
+        active = current_guild_economy()
+        if active:
+            key = (int(active["guild_id"]), uid)
+            if key in self.guild_economy_data:
+                await _save_guild_user_to_db(
+                    self.bot, key[0], user_id, self.guild_economy_data[key]
+                )
+            return
         if uid in self.economy_data:
             await _save_user_to_db(self.bot, user_id, self.economy_data[uid])
 
@@ -269,10 +328,16 @@ class EconomyCog(
         The dashboard ranks the same way, with a count of the accounts above
         this one, so the bot and the website agree.
         """
+        active = current_guild_economy()
         try:
-            higher = await self.bot.cxn.documents("economy_users").count(
-                {"net_worth": {"$gt": int(net_worth)}}
-            )
+            if active:
+                higher = await self.bot.cxn.documents(GUILD_USERS).count(
+                    {"guild_id": int(active["guild_id"]), "net_worth": {"$gt": int(net_worth)}}
+                )
+            else:
+                higher = await self.bot.cxn.documents("economy_users").count(
+                    {"net_worth": {"$gt": int(net_worth)}}
+                )
         except Exception as e:
             log.error("Economy", f"Error computing net-worth rank: {e}")
             return None
@@ -316,6 +381,13 @@ class EconomyCog(
         net_worth = int(data.get("balance", 0)) + int(data.get("bank", 0))
         rank     = await self._net_rank(net_worth)
 
+        active = current_guild_economy()
+        currency = "Cash"
+        accent = None
+        if active:
+            settings = active.get("settings") or {}
+            currency = settings.get("currency_name") or currency
+            accent = accent_rgb(settings)
         buf = await render_balance_card(
             avatar_bytes=avatar_bytes,
             name=target.display_name,
@@ -332,6 +404,8 @@ class EconomyCog(
             daily_streak=int(data.get("daily_streak", 0)),
             rank=rank,
             title=title,
+            accent=accent,
+            currency=currency,
         )
         prefix = await _resolve_prefix(self.bot, ctx)
         lang = get_lang(ctx)
@@ -363,6 +437,12 @@ class EconomyCog(
             str(ctx.author.display_avatar.replace(size=256, format="png")), size=256
         )
         new_balance = int(data.get("balance", 0))
+        active = current_guild_economy()
+        currency = ""
+        if active:
+            settings = active.get("settings") or {}
+            accent = accent_rgb(settings) or accent
+            currency = settings.get("currency_name") or ""
         buf = await render_reward_card(
             avatar_bytes=avatar_bytes,
             name=ctx.author.display_name,
@@ -372,6 +452,7 @@ class EconomyCog(
             new_balance=new_balance,
             accent=accent,
             footer=footer,
+            currency=currency,
         )
         view = _card_view(
             title=f"### {title}".replace("###", "").strip() or title,
@@ -471,6 +552,8 @@ class EconomyCog(
         try:
             await self._apply_bank_interest()
             await self._maybe_draw_lottery()
+            await self._apply_guild_bank_interest()
+            await self._maybe_draw_guild_lotteries()
         except Exception as exc:
             log.error("Economy", f"Tick task failed: {exc}")
 
@@ -646,6 +729,224 @@ class EconomyCog(
             entrants=len(entrants),
             unlocked=unlocked,
         )
+
+    # ── Background tick for premium server economies ─────────────────────────
+    async def _active_guild_economy_configs(self) -> list[dict]:
+        """Servers whose custom economy is switched on and still premium."""
+        try:
+            configs = await self.bot.cxn.documents("guild_economy_config").read(
+                {"enabled": True}
+            )
+        except Exception as exc:
+            log.error("Economy", f"Could not read guild economy settings: {exc}")
+            return []
+        active = []
+        for cfg in configs:
+            try:
+                guild_id = int(cfg.get("guild_id") or 0)
+            except (TypeError, ValueError):
+                continue
+            if not guild_id:
+                continue
+            try:
+                if await is_premium(self.bot.cxn, guild_id):
+                    active.append(cfg)
+            except Exception:
+                continue
+        return active
+
+    async def _apply_guild_bank_interest(self):
+        """Daily bank interest for every active server economy."""
+        now = int(time.time())
+        today_utc = datetime.datetime.utcfromtimestamp(now).strftime("%Y-%m-%d")
+        changed = 0
+        for cfg in await self._active_guild_economy_configs():
+            guild_id = int(cfg["guild_id"])
+            try:
+                rows = await self.bot.cxn.documents(GUILD_USERS).read(
+                    {"guild_id": guild_id},
+                    projection={
+                        "guild_id": 1,
+                        "user_id": 1,
+                        "bank": 1,
+                        "bank_tier": 1,
+                        "total_earned": 1,
+                        "last_interest_day": 1,
+                    },
+                )
+            except Exception as exc:
+                log.error("Economy", f"Could not read guild economy users for {guild_id}: {exc}")
+                continue
+            for row in rows:
+                try:
+                    uid_int = int(row["user_id"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                last_day = row.get("last_interest_day")
+                last_day_str = str(last_day)[:10] if last_day is not None else None
+                if last_day_str == today_utc:
+                    continue
+                tier = int(row.get("bank_tier", 0) or 0)
+                cap = bank_cap(tier)
+                rate = bank_rate(tier)
+                bank = int(row.get("bank", 0) or 0)
+                interest = int(min(bank, cap) * rate) if bank > 0 else 0
+                updates = {"last_interest_day": today_utc}
+                if interest > 0:
+                    updates["bank"] = bank + interest
+                    updates["total_earned"] = int(row.get("total_earned", 0) or 0) + interest
+                try:
+                    await self.bot.cxn.documents(GUILD_USERS).update(
+                        {"guild_id": guild_id, "user_id": uid_int}, {"$set": updates}
+                    )
+                except Exception:
+                    continue
+                cached = self.guild_economy_data.get((guild_id, str(uid_int)))
+                if cached is not None:
+                    cached.update(updates)
+                    if interest > 0:
+                        _log_tx(cached, "interest", interest, f"daily {bank_name(tier)} interest")
+                if interest > 0:
+                    changed += 1
+        if changed:
+            log.info("Economy", f"Applied bank interest to {changed} custom economy accounts.")
+
+    async def _guild_channel(self, channel_id: int):
+        channel = self.bot.get_channel(int(channel_id))
+        if channel is not None:
+            return channel
+        try:
+            return await self.bot.fetch_channel(int(channel_id))
+        except Exception:
+            return None
+
+    async def _announce_guild_lottery(
+        self, channel, state: dict, *, winner_name: str | None, payout: int,
+        tickets: int, entrants: int, unlocked: list[str] | None = None,
+        settings: dict | None = None,
+    ) -> None:
+        """Post a server's custom lottery draw in its chosen channel."""
+        if channel is None:
+            return
+        # Bind the server's economy so the announcement uses its currency name
+        # and symbol instead of the default coin wording.
+        token = (ACTIVE_GUILD_ECONOMY.set({"guild_id": int(settings.get("guild_id") or 0), "settings": settings})
+                 if settings is not None else None)
+        try:
+            remaining = max(0, int(state.get("next_draw", 0)) - int(time.time()))
+            lang = get_lang(getattr(channel, "guild", None))
+            if winner_name:
+                title = _LOTTO_T(lang, "announce_title")
+                body = _LOTTO_T(
+                    lang, "announce_body",
+                    winner=winner_name,
+                    payout=f"{payout:,}",
+                    tickets=f"{tickets:,}",
+                    entrants=f"{entrants:,}",
+                    pot=f"{int(state.get('pot', 0)):,}",
+                    time=_fmt_remaining(remaining),
+                )
+                if unlocked:
+                    body += _LOTTO_T(lang, "announce_unlocked", items=", ".join(unlocked))
+            else:
+                title = _LOTTO_T(lang, "announce_none_title")
+                body = _LOTTO_T(lang, "announce_none_body", time=_fmt_remaining(remaining))
+            await channel.send(view=_info_view(title, body))
+        except Exception as exc:
+            log.error("Economy", f"Could not announce a custom lottery draw: {exc}")
+        finally:
+            if token is not None:
+                ACTIVE_GUILD_ECONOMY.reset(token)
+
+    async def _maybe_draw_guild_lotteries(self):
+        """Draw every active server economy's lottery whose turn has come."""
+        now = int(time.time())
+        for cfg in await self._active_guild_economy_configs():
+            guild_id = int(cfg["guild_id"])
+            try:
+                state = await _get_lottery_from_db(self.bot, guild_id)
+            except Exception:
+                continue
+            if now < int(state.get("next_draw", 0)):
+                continue
+            try:
+                rows = await self.bot.cxn.documents(GUILD_USERS).read(
+                    {"guild_id": guild_id, "lottery_tickets": {"$gt": 0}},
+                    projection={"user_id": 1, "lottery_tickets": 1},
+                )
+            except Exception:
+                rows = []
+            entrants = [
+                (str(row["user_id"]), int(row["lottery_tickets"]))
+                for row in rows
+                if int(row.get("lottery_tickets") or 0) > 0
+            ]
+            total_tickets = sum(tickets for _, tickets in entrants)
+            pot = int(state.get("pot", LOTTERY_BASE_POT))
+            channel = None
+            if cfg.get("lottery_channel_id"):
+                channel = await self._guild_channel(int(cfg["lottery_channel_id"]))
+            if not entrants or total_tickets <= 0 or pot <= 0:
+                state["next_draw"] = now + LOTTERY_DRAW_INTERVAL
+                await _save_lottery_to_db(self.bot, state, guild_id)
+                await self._announce_guild_lottery(
+                    channel, state, winner_name=None, payout=0,
+                    tickets=0, entrants=0, settings={**cfg, "guild_id": guild_id},
+                )
+                continue
+
+            roll = random.randint(1, total_tickets)
+            cur = 0
+            winner_id = entrants[-1][0]
+            for uid, tickets in entrants:
+                cur += tickets
+                if roll <= cur:
+                    winner_id = uid
+                    break
+            rake = int(pot * LOTTERY_HOUSE_RAKE)
+            payout = pot - rake
+
+            token = ACTIVE_GUILD_ECONOMY.set({"guild_id": guild_id, "settings": cfg})
+            try:
+                winner_data = await self.get_user_economy_data(int(winner_id))
+                self._credit(
+                    winner_data, payout, "lottery",
+                    f"weekly draw winner ({total_tickets} tickets)",
+                )
+                winner_data["lottery_wins"] = int(winner_data.get("lottery_wins", 0)) + 1
+                unlocked = _check_achievements(winner_data)
+                await self.save_user_economy_data(int(winner_id))
+                for uid, _ in entrants:
+                    await self.bot.cxn.documents(GUILD_USERS).update(
+                        {"guild_id": guild_id, "user_id": int(uid)},
+                        {"$set": {"lottery_tickets": 0}},
+                    )
+                    cached = self.guild_economy_data.get((guild_id, str(uid)))
+                    if cached is not None:
+                        cached["lottery_tickets"] = 0
+            except Exception as exc:
+                log.error("Economy", f"Guild lottery draw failed for {guild_id}: {exc}")
+                continue
+            finally:
+                ACTIVE_GUILD_ECONOMY.reset(token)
+
+            state = {
+                "pot": max(LOTTERY_BASE_POT, rake),
+                "next_draw": now + LOTTERY_DRAW_INTERVAL,
+                "last_winner": winner_id,
+                "last_pot": payout,
+            }
+            await _save_lottery_to_db(self.bot, state, guild_id)
+            log.info("Economy", f"Guild {guild_id} lottery: paid {payout:,} to {winner_id}.")
+            await self._announce_guild_lottery(
+                channel, state,
+                winner_name=await self._winner_name(winner_id),
+                payout=payout,
+                tickets=total_tickets,
+                entrants=len(entrants),
+                unlocked=unlocked,
+                settings={**cfg, "guild_id": guild_id},
+            )
 
 
 async def setup(bot: commands.Bot):
