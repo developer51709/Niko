@@ -168,11 +168,17 @@ def _get_client() -> AsyncOpenAI:
         if not groq_key:
             raise AINotConfigured("GROQ_API_KEY is not set.")
 
+        # An env file from `niko env-regen` carries `GROQ_BASE_URL=` (blank).
+        # An empty string is not a URL: the SDK would build relative request
+        # URLs and every call would fail with a hidden UnsupportedProtocol
+        # error, shown only as "Connection error.". Treat blank as unset.
+        base_url = os.environ.get("GROQ_BASE_URL", "").strip() or GROQ_BASE_URL
+
         # max_retries=0 — we handle retries ourselves so the SDK never
         # silently resends a request that already hit a rate limit.
         client = AsyncOpenAI(
             api_key=groq_key,
-            base_url=os.environ.get("GROQ_BASE_URL", GROQ_BASE_URL),
+            base_url=base_url,
             max_retries=0,
             timeout=_REQUEST_TIMEOUT_SECS,
         )
@@ -913,7 +919,11 @@ async def generate_reply_openai(
             logging.warning("AI", f"Safety filter triggered for user {user_id}")
             return "ai_error:safety"
         _reset_client()
-        logging.error("AI", f"Provider error for guild {guild_id}: {error}")
+        # The SDK's own message is only "Connection error."; the real transport
+        # failure (DNS, TLS, protocol, timeout) is on the exception cause.
+        cause = error.__cause__
+        detail = f"{error}" if cause is None else f"{error} ({type(cause).__name__}: {cause})"
+        logging.error("AI", f"Provider error for guild {guild_id}: {detail}")
         return "ai_error:generic"
 
     except asyncio.CancelledError:

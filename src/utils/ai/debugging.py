@@ -51,9 +51,11 @@ _MAX_FILE_CHARS = 8000
 # OpenAI client — direct technical call (no personality layer)
 # ──────────────────────────────────────────────
 def _openai_client() -> OpenAI:
+    # Blank env values (from env.example / `niko env-regen`) mean "unset".
+    # Passing "" as api_key or base_url breaks every call.
     return OpenAI(
-        api_key=os.environ.get("AI_INTEGRATIONS_OPENAI_API_KEY"),
-        base_url=os.environ.get("AI_INTEGRATIONS_OPENAI_BASE_URL"),
+        api_key=os.environ.get("AI_INTEGRATIONS_OPENAI_API_KEY", "").strip() or None,
+        base_url=os.environ.get("AI_INTEGRATIONS_OPENAI_BASE_URL", "").strip() or None,
     )
 
 
