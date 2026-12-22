@@ -1153,7 +1153,8 @@
 .economy-preview-swatch { width: 26px; height: 26px; border: 2px solid var(--line); border-radius: 8px; }
 .economy-preview-card strong { font-size: 16px; letter-spacing: -.01em; }
 .economy-preview-card > span:last-child { color: var(--muted); font-size: 12px; }
-.backup-list { display: grid; gap: 15px; margin-top: 15px; }
+.backups-stack .backups-intro { max-width: none; margin: 0; }
+.backup-list { display: grid; gap: 15px; margin-top: 0; }
 .backup-summary { display: flex; flex-wrap: wrap; gap: 7px; margin: 14px 0; }
 .backup-summary span { padding: 5px 10px; background: var(--surface-muted); border: 1px solid var(--line-soft); border-radius: 9px; color: var(--muted); font-size: 11px; }
 .backup-summary strong { color: var(--ink); }

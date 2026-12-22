@@ -202,6 +202,7 @@ export function BackupsView({
     <>
       <DashHeading eyebrow={t("backups.eyebrow")} title={t("backups.title")} text={t("backups.text")} />
 
+      <div className="settings-stack backups-stack">
       <div className="settings-intro backups-intro">
         <span className="settings-intro-icon"><Icon name="shield" /></span>
         <div>
@@ -407,6 +408,7 @@ export function BackupsView({
           })}
         </div>
       )}
+      </div>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
