@@ -803,7 +803,7 @@
     z-index: 51;
     padding: 0;
     opacity: 0;
-    background: rgba(0, 0, 0, .55);
+    background: color-mix(in srgb, var(--theme-canvas) 38%, transparent);
     border: 0;
     visibility: hidden;
     pointer-events: none;
@@ -839,6 +839,12 @@
   .dashboard-layout .dash-sidebar { backdrop-filter: none; -webkit-backdrop-filter: none; }
   .ai-experiment-backdrop { background: rgba(4, 5, 6, .86); backdrop-filter: none; -webkit-backdrop-filter: none; }
   .ai-experiment-dialog { background: #101215; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  /* Without a blur, the mobile sidebar backdrop falls back to a solid dark wash. */
+  html:root .dashboard-layout .dashboard-sidebar-backdrop {
+    background: color-mix(in srgb, var(--theme-canvas) 86%, #000) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
 }
 
 /* ── Dashboard sidebar ─────────────────────────────────────────────────────
@@ -986,9 +992,9 @@
   }
   :root .dashboard-layout .dash-sidebar::after { display: none; }
   :root .dashboard-sidebar-backdrop {
-    background: rgba(3, 4, 6, .46);
-    -webkit-backdrop-filter: blur(3px);
-    backdrop-filter: blur(3px);
+    background: color-mix(in srgb, var(--theme-canvas) 38%, transparent) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(130%) !important;
+    backdrop-filter: blur(16px) saturate(130%) !important;
     transition: opacity .32s ease, visibility 0s linear .32s;
   }
   :root .dashboard-sidebar-backdrop.is-visible { transition-delay: 0s; }

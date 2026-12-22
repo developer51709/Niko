@@ -25,9 +25,9 @@ html:root body :is(
   .modal-backdrop,
   .command-dialog-backdrop
 ) {
-  background: color-mix(in srgb, var(--theme-canvas) 86%, #000) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  background: color-mix(in srgb, var(--theme-canvas) 38%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(130%) !important;
 }
 
 /* Every popup layer follows the visible viewport, including on phones whose
@@ -931,9 +931,9 @@ html:root .site-content .command-dialog .command-dialog-footer {
 /* ── Add blocked word popup ───────────────────────────────────────────────── */
 
 html:root .blocked-word-backdrop {
-  background: color-mix(in srgb, var(--theme-canvas) 86%, #000) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
+  background: color-mix(in srgb, var(--theme-canvas) 38%, transparent) !important;
+  backdrop-filter: blur(16px) saturate(130%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(130%) !important;
   height: 100vh;
   height: 100dvh;
   overflow-y: auto;
@@ -1086,5 +1086,23 @@ html:root .blocked-word-dialog-footer .button-muted:hover {
     .command-dialog
   ) {
     animation: none !important;
+  }
+}
+
+/* Without a blur, the popup backdrop falls back to a solid dark wash. */
+@media (prefers-reduced-transparency: reduce) {
+  html:root body :is(
+    .confirm-dialog-backdrop,
+    .ai-experiment-backdrop,
+    .profile-editor-backdrop,
+    .developer-form-backdrop,
+    .developer-policy-backdrop,
+    .modal-backdrop,
+    .command-dialog-backdrop,
+    .blocked-word-backdrop
+  ) {
+    background: color-mix(in srgb, var(--theme-canvas) 86%, #000) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
   }
 }
