@@ -124,13 +124,17 @@ export function App() {
   } else if (page === "not-found") pageContent = <NotFoundPage variant="page" />;
   else pageContent = <HomePage />;
 
+  // The owner devtools popup stays off the dashboard pages, where it sat over
+  // the sidebar and the workspace; the rest of the site keeps it.
+  const showsOwnerDevtools = !["dashboard", "developer", "partner-portal", "staff", "staff-email", "staff-email-reports"].includes(page);
+
   return (
     <>
       <div className="site-content">{pageContent}</div>
       <ContextMenuHost />
       <ToastHost />
       <UpdatePrompt />
-      <OwnerDevtools />
+      {showsOwnerDevtools && <OwnerDevtools />}
     </>
   );
 }
