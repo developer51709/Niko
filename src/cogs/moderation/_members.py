@@ -8,6 +8,7 @@ from discord.ext import commands
 from config.emojis import get_emoji
 from ._messages import ALLOWED_MENTIONS, msg, _cv2
 from ._warnings import WarningsView, can_view_warnings
+from .utils import _MAX_TIMEOUT_SECONDS, format_duration, parse_duration
 from utils.i18n import make_flat_msg
 from utils.locales import load_locales
 from utils.moderation.ratelimit import mass_role_limiter
@@ -656,14 +657,19 @@ class MembersMixin:
             return await ctx.send(msg(ctx, "no_member", action="tempmute"), allowed_mentions=ALLOWED_MENTIONS)
         if not duration:
             return await ctx.send(msg(ctx, "no_duration"), allowed_mentions=ALLOWED_MENTIONS)
+        seconds = parse_duration(duration)
+        if not seconds:
+            return await ctx.send(msg(ctx, "bad_duration"), allowed_mentions=ALLOWED_MENTIONS)
+        seconds = min(seconds, _MAX_TIMEOUT_SECONDS)
         if ctx.interaction and not ctx.interaction.response.is_done():
             await ctx.defer()
-        if not await utils.mute_member(ctx.guild, member, duration=int(duration), reason=reason,
+        if not await utils.mute_member(ctx.guild, member, duration=seconds, reason=reason,
                                        method="Command", actor=ctx.author):
             return await ctx.send(msg(ctx, "cannot_mute", member=member), allowed_mentions=ALLOWED_MENTIONS)
         view = discord.ui.LayoutView()
         view.add_item(discord.ui.Container(
-            discord.ui.TextDisplay(content=msg(ctx, "tempmuted", member=member, duration=duration, reason=reason))
+            discord.ui.TextDisplay(content=msg(ctx, "tempmuted", member=member,
+                                                 duration=format_duration(seconds), reason=reason))
         ))
         await ctx.send(view=view, allowed_mentions=ALLOWED_MENTIONS)
 

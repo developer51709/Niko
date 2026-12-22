@@ -20,17 +20,22 @@ A mute for Discord's longest timeout (28 days):
 ```
 
 ### Temporary Mute
-A mute that expires automatically (duration in seconds):
+A mute that expires automatically:
 
 ```
-.tempmute <user> <seconds> [reason]
+.tempmute <user> <duration> [reason]
 ```
+
+Use a number with a unit: `s` (seconds), `m` (minutes), `h` (hours), `d` (days) or `w` (weeks). You can join units, like `1h30m`.
 
 Duration examples:
-- `300` - 5 minutes
-- `1800` - 30 minutes
-- `3600` - 1 hour
-- `86400` - 1 day
+- `30s` - 30 seconds
+- `5m` - 5 minutes
+- `1h` - 1 hour
+- `1d` - 1 day
+- `1d12h` - 1 day and 12 hours
+
+The longest mute is 28 days, which is Discord's timeout limit.
 
 ## How Mutes Work
 
@@ -96,7 +101,7 @@ This clears the timeout, removes the Muted role, and restores the member's permi
 | Command | Description |
 |---------|-------------|
 | `mute` | Mute a member |
-| `tempmute` | Temporarily mute a member (seconds) |
+| `tempmute` | Temporarily mute a member (duration like `1d`, `1h`, `30m` or `30s`) |
 | `unmute` | Remove a mute |
 
 ## Mute Best Practices

@@ -57,10 +57,10 @@ Unban a user by their ID:
 ```
 
 ### Temporary Mutes
-Mute a member for a specific number of seconds:
+Mute a member for a set time. Use a number with a unit, like `1d`, `1h`, `30m` or `30s`:
 
 ```
-.tempmute <user> <seconds> [reason]
+.tempmute <user> <duration> [reason]
 ```
 
 ### Nickname Changes
@@ -87,7 +87,7 @@ All moderation actions are logged to your configured log channel. Logs include:
 | `clearwarnings` | Clear a member's warnings |
 | `mute` | Mute a member |
 | `unmute` | Unmute a member |
-| `tempmute` | Temporarily mute a member |
+| `tempmute` | Temporarily mute a member (duration like `1d`, `1h`, `30m` or `30s`) |
 | `kick` | Kick a member |
 | `ban` | Ban a member |
 | `unban` | Unban a user by ID |

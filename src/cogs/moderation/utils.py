@@ -44,6 +44,43 @@ MUTE_ROLE_NAME = "Muted"
 _OVERWRITE_WRITE_TTL = 6.0
 
 
+#: Duration units accepted by commands like ``tempmute``: ``1d``, ``1h``,
+#: ``30m``, ``30s``, and combinations such as ``1h30m``.
+_DURATION_UNITS = {"w": 604800, "d": 86400, "h": 3600, "m": 60, "s": 1}
+_DURATION_RE = re.compile(r"(\d+)([wdhms])")
+
+
+def parse_duration(value):
+    """Turn a duration like ``1d``, ``1h30m`` or ``30s`` into seconds.
+
+    A plain number is read as seconds so old commands keep working. Returns
+    ``None`` when the text is empty, zero, or has an unknown unit.
+    """
+    if value is None:
+        return None
+    text = str(value).strip().lower().replace(" ", "")
+    if not text:
+        return None
+    if text.isdigit():
+        return int(text) or None
+    matches = list(_DURATION_RE.finditer(text))
+    if not matches or "".join(m.group(0) for m in matches) != text:
+        return None
+    total = sum(int(m.group(1)) * _DURATION_UNITS[m.group(2)] for m in matches)
+    return total or None
+
+
+def format_duration(seconds) -> str:
+    """Show seconds as a short duration like ``1d 2h`` or ``30m``."""
+    seconds = max(0, int(seconds))
+    parts = []
+    for unit, size in (("d", 86400), ("h", 3600), ("m", 60), ("s", 1)):
+        amount, seconds = divmod(seconds, size)
+        if amount:
+            parts.append(f"{amount}{unit}")
+    return " ".join(parts) or "0s"
+
+
 def _parse_mute_until(value):
     """A stored mute expiry as an aware datetime, or ``None``."""
     if isinstance(value, datetime):
