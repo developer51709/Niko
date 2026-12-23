@@ -58,11 +58,13 @@ together in the recipient's mail client too.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import html
 import json
 import logging
+import mimetypes
 import os
 import re
 import secrets
@@ -70,7 +72,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from email.utils import parseaddr, parsedate_to_datetime
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import requests as req
 from bs4 import BeautifulSoup
@@ -826,6 +828,13 @@ def normalize_recipient(value: str) -> str:
 
 MAX_ATTACHMENTS = 5
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+MAX_INBOUND_ATTACHMENTS = 10
+
+# Raster pictures can be shown inside a mail body. SVG is left out on purpose:
+# it can carry markup and scripts, so it travels as a normal file instead.
+_RASTER_IMAGE_TYPES = frozenset({
+    "image/png", "image/jpeg", "image/jpg", "image/gif", "image/webp", "image/avif", "image/bmp", "image/x-ms-bmp",
+})
 
 # The editor sends HTML so the recipient gets real formatting, and received mail
 # arrives as HTML already. Only shapes a letter actually needs are kept: anything
@@ -834,7 +843,7 @@ MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
 ALLOWED_HTML_TAGS = frozenset({
     "p", "div", "br", "b", "strong", "i", "em", "u", "s", "strike", "ul", "ol", "li",
     "blockquote", "h1", "h2", "h3", "h4", "h5", "h6", "hr", "pre", "code", "a",
-    "span", "small", "sup", "sub", "dl", "dt", "dd", "img",
+    "span", "small", "sup", "sub", "dl", "dt", "dd", "img", "center", "font",
     "table", "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "colgroup", "col",
 })
 DROPPED_HTML_TAGS = (
@@ -857,9 +866,13 @@ _SAFE_STYLE_PROPERTIES = frozenset({
     "border", "border-top", "border-right", "border-bottom", "border-left",
     "border-color", "border-radius", "border-style", "border-width", "border-collapse",
     "width", "height", "max-width", "min-width", "max-height", "min-height",
-    "list-style", "list-style-type",
+    "list-style", "list-style-type", "box-sizing", "table-layout", "text-overflow",
+    "background-position", "background-repeat", "background-size", "overflow", "overflow-x",
+    "overflow-y", "opacity", "text-shadow",
 })
 _UNSAFE_STYLE_MARKERS = ("url(", "expression", "javascript:", "@import", "behavior", "\\", "<", "position")
+_COLOR_VALUE_RE = re.compile(r"^(?:#[0-9a-fA-F]{3,8}|[a-zA-Z]{3,20}|rgba?\([0-9.,%\s]+\))$")
+_ALIGN_VALUES = frozenset({"left", "center", "right", "justify"})
 
 # The composed body is wrapped in this so a plain-text draft still looks like a
 # letter rather than an unformatted stream of text.
@@ -910,9 +923,29 @@ def _sanitize_html(markup: str) -> str:
             tag.unwrap()
             continue
         attributes: dict[str, str] = {}
-        style = _safe_style(tag.get("style"))
+        style_parts: list[str] = []
+        if tag.name == "font":
+            # Old mail clients still write <font color="..." face="...">.
+            # Fold that into inline styling so the look survives the element.
+            color = str(tag.get("color") or "").strip()
+            if _COLOR_VALUE_RE.match(color):
+                style_parts.append(f"color:{color}")
+            face = str(tag.get("face") or "").strip()
+            if face and len(face) <= 120:
+                style_parts.append(f"font-family:{face}")
+        bgcolor = str(tag.get("bgcolor") or "").strip()
+        if bgcolor and _COLOR_VALUE_RE.match(bgcolor):
+            style_parts.append(f"background-color:{bgcolor}")
+        if tag.name in ("div", "p", "td", "th", "center"):
+            align = str(tag.get("align") or "").strip().lower()
+            if align in _ALIGN_VALUES:
+                style_parts.append(f"text-align:{align}")
+        style = _safe_style(";".join([*style_parts, str(tag.get("style") or "")]))
         if style:
             attributes["style"] = style
+        direction = str(tag.get("dir") or "").strip().lower()
+        if direction in ("ltr", "rtl", "auto"):
+            attributes["dir"] = direction
         if tag.name == "a":
             href = str(tag.get("href") or "").strip()
             if href.lower().startswith(_SAFE_LINK_PREFIXES):
@@ -935,6 +968,10 @@ def _sanitize_html(markup: str) -> str:
                 value = str(tag.get(name) or "").strip()[:40]
                 if value:
                     attributes[name] = value
+            if tag.name == "table":
+                role = str(tag.get("role") or "").strip().lower()
+                if role == "presentation":
+                    attributes["role"] = role
         elif tag.name == "ol":
             start = str(tag.get("start") or "").strip()
             if start.isdigit():
@@ -1087,10 +1124,18 @@ def _display_body(row: dict) -> tuple[str, str]:
     """
     markup = str(row.get("html") or "").strip()
     quoted = str(row.get("quoted") or "").strip()
-    if markup or quoted:
-        return markup, quoted
-    visible, history = _split_quoted_text(str(row.get("body") or ""))
-    return _text_body_html(visible), (_text_body_html(history) if history else "")
+    if not (markup or quoted):
+        visible, history = _split_quoted_text(str(row.get("body") or ""))
+        markup = _text_body_html(visible)
+        quoted = _text_body_html(history) if history else ""
+    attachments = _attachment_list(row.get("attachments"))
+    # Messages stored before attachments were embedded in the body still need
+    # to show their files inside the letter instead of beside it.
+    if attachments and "email-attachments" not in (markup + quoted).lower():
+        block = _attachment_block_html(attachments)
+        if block:
+            markup = (markup + block) if markup else block
+    return markup, quoted
 
 
 def _preview_text(body: str) -> str:
@@ -1272,9 +1317,198 @@ def _prepare_attachments(raw) -> list[dict]:
 
 def _attachment_metadata(attachments: list[dict]) -> str:
     return json.dumps([
-        {"name": item["name"], "size": len(item["content"]), "type": item["type"]}
+        {
+            "name": item["name"],
+            "size": int(item.get("size") or len(item.get("content") or b"")),
+            "type": item.get("type") or "",
+        }
         for item in attachments
     ])
+
+
+def _is_raster_image(item: dict) -> bool:
+    kind = str(item.get("type") or "").split(";")[0].strip().lower()
+    return kind in _RASTER_IMAGE_TYPES
+
+
+def _data_uri(item: dict) -> str:
+    kind = str(item.get("type") or "application/octet-stream").split(";")[0].strip().lower()
+    encoded = base64.b64encode(item.get("content") or b"").decode("ascii")
+    return f"data:{kind};base64,{encoded}"
+
+
+def _format_size(size: int) -> str:
+    if not size:
+        return ""
+    if size < 1024:
+        return f"{size} B"
+    if size < 1024 * 1024:
+        return f"{round(size / 1024)} KB"
+    return f"{size / (1024 * 1024):.1f} MB"
+
+
+def _attachment_block_html(items: list[dict], sources: dict[int, str] | None = None) -> str:
+    """The attachment list as markup inside the letter.
+
+    Raster pictures with a source are shown as pictures in place; every other
+    file gets a card with its name and size. ``sources`` maps an item index to
+    a ``cid:`` reference for a sent mail, or to a data URI for the stored copy
+    and for received mail, so the reader sees the same letter the recipient did.
+    """
+    if not items:
+        return ""
+    sources = sources or {}
+    font = "font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"
+    cards: list[str] = []
+    for index, item in enumerate(items):
+        name = html.escape(str(item.get("name") or "attachment"))
+        size = _format_size(int(item.get("size") or len(item.get("content") or b"")))
+        source = sources.get(index) or ""
+        if source and _is_raster_image(item):
+            caption = html.escape(" · ".join(part for part in (str(item.get("name") or "attachment"), size) if part))
+            cards.append(
+                '<div class="staff-email-attachment-image" style="margin:10px 0 0;">'
+                f'<img src="{html.escape(source, quote=True)}" alt="{name}" '
+                'style="display:block;max-width:100%;height:auto;border:0;border-radius:8px;">'
+                f'<div style="{font}margin:6px 0 0;font-size:11px;line-height:1.5;color:#5f7268;">{caption}</div>'
+                '</div>'
+            )
+            continue
+        extension = str(item.get("name") or "").rpartition(".")[2].upper()
+        kind = extension if re.fullmatch(r"[A-Z0-9]{1,6}", extension) else ""
+        meta = html.escape(" · ".join(part for part in (kind, size) if part))
+        cards.append(
+            '<div class="staff-email-attachment-card" style="margin:8px 0 0;padding:11px 13px;'
+            f'background:#ffffff;border:1px solid #dbe7e1;border-radius:10px;{font}">'
+            f'<div style="font-size:12.5px;font-weight:700;line-height:1.45;color:#16241d;overflow-wrap:anywhere;">{name}</div>'
+            + (f'<div style="margin:3px 0 0;font-size:10.5px;color:#7c8b83;">{meta}</div>' if meta else "")
+            + '</div>'
+        )
+    return (
+        '<div class="staff-email-attachments" data-email-attachments="1" '
+        'style="margin:20px 0 0;padding:14px;background:#f7fbf9;border:1px solid #e2ece6;border-radius:12px;">'
+        f'<div style="{font}margin:0 0 4px;font-size:10px;font-weight:700;letter-spacing:.08em;'
+        'text-transform:uppercase;color:#5f7268;">Attachments</div>'
+        + "".join(cards)
+        + "</div>"
+    )
+
+
+def _incoming_attachments(files) -> list[dict]:
+    """Read the files Mailgun posted with a delivery, within safe limits."""
+    if not files:
+        return []
+    pairs: list[tuple[str, object]] = []
+    if hasattr(files, "keys"):
+        getlist = getattr(files, "getlist", None)
+        for key in list(files.keys()):
+            values = getlist(key) if getlist else [files.get(key)]
+            for value in values:
+                pairs.append((str(key), value))
+    elif isinstance(files, dict):
+        pairs = [(str(key), value) for key, value in files.items()]
+    else:
+        pairs = [("", value) for value in files]
+
+    prepared: list[dict] = []
+    total = 0
+    for field_name, value in pairs:
+        if isinstance(value, dict):
+            name = str(value.get("filename") or value.get("name") or "")
+            content = value.get("content") or b""
+            content_type = str(value.get("content_type") or value.get("type") or "")
+        else:
+            name = str(getattr(value, "filename", "") or getattr(value, "name", "") or "")
+            remaining = max(0, MAX_ATTACHMENT_BYTES - total)
+            reader = getattr(value, "read", None)
+            content = reader(remaining + 1) if reader else b""
+            content_type = str(getattr(value, "mimetype", "") or getattr(value, "content_type", "") or "")
+        if isinstance(content, str):
+            content = content.encode("utf-8", "replace")
+        if not content:
+            continue
+        if len(prepared) >= MAX_INBOUND_ATTACHMENTS or total + len(content) > MAX_ATTACHMENT_BYTES:
+            log.warning("StaffEmail: inbound delivery has more attachments than can be kept; extra files were skipped")
+            break
+        total += len(content)
+        name = _safe_attachment_name(name)
+        content_type = content_type.split(";")[0].strip().lower()
+        if not content_type or "/" not in content_type:
+            content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
+        prepared.append({
+            "name": name,
+            "content": content,
+            "type": content_type[:120],
+            "field": field_name.lower(),
+        })
+    return prepared
+
+
+def _content_id_map(payload) -> dict[str, str]:
+    raw = _field(payload, "content-id-map")
+    if not raw:
+        return {}
+    try:
+        parsed = json.loads(raw)
+    except (TypeError, ValueError):
+        return {}
+    if not isinstance(parsed, dict):
+        return {}
+    return {
+        str(key).strip().strip("<>").lower(): str(value or "").strip()
+        for key, value in parsed.items()
+        if str(key).strip()
+    }
+
+
+def _resolve_cid_images(markup: str, attachments: list[dict], cid_map: dict[str, str]) -> tuple[str, set[int]]:
+    """Put inline pictures into received markup as data URIs.
+
+    A sender's client refers to an inline picture with ``cid:``. Mailgun posts
+    the bytes beside the body and maps the content id to the upload field, so
+    the picture is embedded where the sender placed it before the markup is
+    sanitized. Returns the rewritten markup and the indices placed inline.
+    """
+    if not markup or not attachments:
+        return markup, set()
+    by_field = {
+        str(item.get("field") or "").lower(): index
+        for index, item in enumerate(attachments)
+        if item.get("field")
+    }
+    by_name = {str(item.get("name") or "").lower(): index for index, item in enumerate(attachments)}
+    by_id: dict[str, int] = {}
+    for cid, target in cid_map.items():
+        target_key = target.strip().lstrip("-").lower()
+        index = by_field.get(target.strip().lower())
+        if index is None:
+            index = by_name.get(target_key)
+        if index is None:
+            match = re.fullmatch(r"attachment-(\d+)", target.strip().lower())
+            if match:
+                candidate = int(match.group(1)) - 1
+                if 0 <= candidate < len(attachments):
+                    index = candidate
+        if index is not None:
+            by_id[cid] = index
+
+    soup = BeautifulSoup(markup, "html.parser")
+    used: set[int] = set()
+    for image in soup.find_all("img"):
+        source = str(image.get("src") or "").strip()
+        if not source.lower().startswith("cid:"):
+            continue
+        key = unquote(source[4:].strip()).strip("<>").lower()
+        index = by_id.get(key)
+        if index is None:
+            index = by_name.get(key)
+        item = attachments[index] if index is not None else None
+        if item and _is_raster_image(item):
+            image["src"] = _data_uri(item)
+            used.add(index)
+        else:
+            image.decompose()
+    return str(soup), used
 
 
 async def _thread_tail(thread_id: str, limit: int = 1) -> list[dict]:
@@ -1344,13 +1578,49 @@ def send_message(
     report_link = report_url(report_token)
     footer_markup = _report_footer_html(report_link)
     plain = body + (("\n\n" + _signature_text(signature)) if signature else "")
+    if files:
+        attachment_lines = "\n".join(
+            f"- {item['name']}"
+            + (f" ({_format_size(len(item['content']))})" if item.get("content") else "")
+            for item in files
+        )
+        plain = f"{plain}\n\nAttachments:\n{attachment_lines}"
     plain = f"{plain}\n\n{_report_footer_text(report_link)}"
     # One piece of markup serves both ends: the recipient's client renders it,
     # and the copy kept in this mailbox shows the very same thing, signature and
     # footer all, instead of a plainer second rendering of the same mail.
+    # Pictures travel inline (cid: references for the recipient) while the
+    # stored copy carries the same pictures as data URIs, so both show the
+    # attachments inside the letter rather than as a separate list.
     letter = _sanitize_html(html_body) if html_body else _text_body_html(body)
     signature_markup = _signature_html(signature) if signature else ""
-    markup = f'<div style="{_BODY_STYLE}">{letter}</div>{signature_markup}{footer_markup}'
+    cid_sources = {
+        index: f"cid:{item['name']}"
+        for index, item in enumerate(files)
+        if _is_raster_image(item)
+    }
+    data_sources = {
+        index: _data_uri(item)
+        for index, item in enumerate(files)
+        if _is_raster_image(item)
+    }
+    provider_attachments = _attachment_block_html(files, cid_sources) if files else ""
+    stored_attachments = _attachment_block_html(files, data_sources) if files else ""
+    markup = (
+        f'<div style="{_BODY_STYLE}">{letter}{provider_attachments}</div>'
+        f"{signature_markup}{footer_markup}"
+    )
+    stored_markup = (
+        f'<div style="{_BODY_STYLE}">{letter}{stored_attachments}</div>'
+        f"{signature_markup}{footer_markup}"
+    )
+    provider_files = [
+        (
+            "inline" if _is_raster_image(item) else "attachment",
+            (item["name"], item["content"], item["type"]),
+        )
+        for item in files
+    ] or None
     data = {"from": sender, "to": to_address, "subject": subject, "text": plain, "html": markup}
     if parent:
         data["h:In-Reply-To"] = f"<{parent}>"
@@ -1360,7 +1630,7 @@ def send_message(
             f"{_api_base()}/v3/{domain}/messages",
             auth=("api", api_key),
             data=data,
-            files=[("attachment", (item["name"], item["content"], item["type"])) for item in files] or None,
+            files=provider_files,
             timeout=30,
         )
     except req.RequestException as exc:
@@ -1394,7 +1664,7 @@ def send_message(
         "recipient_address": to_address,
         "subject": subject,
         "body": body,
-        "html": letter + signature_markup + footer_markup,
+        "html": stored_markup,
         "quoted": None,
         "report_token": report_token,
         "provider_id": provider_id,
@@ -1746,13 +2016,13 @@ def _send_auto_reply(
 
 # ── Receiving a delivery ──────────────────────────────────────────────────────
 
-def receive_webhook(payload, domain: str | None = None) -> dict:
+def receive_webhook(payload, domain: str | None = None, files=None) -> dict:
     """Turn one route delivery into an inbox row. Returns what happened.
 
     A delivery to an address that can no longer receive mail is still kept (its
     conversation survives a suspension or a rehire), and the sender is answered
     automatically: the old address either points at the new one or sends them
-    to support.
+    to support. ``files`` carries the uploaded MIME attachments, if any.
     """
     domain = (domain or email_domain()).strip().lower()
     try:
@@ -1803,10 +2073,36 @@ def receive_webhook(payload, domain: str | None = None) -> dict:
     body = _message_body(payload)[:MAX_BODY_CHARS]
     key = _delivery_key(payload, sender_address, subject, body)
     headers = _headers(payload)
+    attachments = _incoming_attachments(files)
+    raw_html = _message_html(payload)[: MAX_BODY_CHARS * 4]
+    if attachments:
+        raw_html, inline_used = _resolve_cid_images(raw_html, attachments, _content_id_map(payload))
+    else:
+        inline_used = set()
     # The markup the sender's own client produced, minus everything that could
     # run or restyle the page, and minus the history they quoted back at us.
-    markup = _sanitize_html(_message_html(payload)[: MAX_BODY_CHARS * 4])
-    visible_html, quoted_html = _split_quoted_html(markup) if markup else ("", "")
+    markup = _sanitize_html(raw_html)
+    if markup:
+        visible_html, quoted_html = _split_quoted_html(markup)
+    elif attachments:
+        visible_text, quoted_text = _split_quoted_text(body)
+        visible_html = _text_body_html(visible_text) if visible_text else ""
+        quoted_html = _text_body_html(quoted_text) if quoted_text else ""
+    else:
+        visible_html, quoted_html = "", ""
+    if attachments:
+        remaining: list[dict] = []
+        remaining_sources: dict[int, str] = {}
+        for index, item in enumerate(attachments):
+            if index in inline_used:
+                continue
+            item_index = len(remaining)
+            remaining.append(item)
+            if _is_raster_image(item):
+                remaining_sources[item_index] = _data_uri(item)
+        attachment_block = _attachment_block_html(remaining, remaining_sources)
+        marker = "" if attachment_block else "<!--email-attachments-->"
+        visible_html = f"{visible_html}{attachment_block}{marker}"
 
     row = {
         "message_id": f"in-{key}",
@@ -1818,6 +2114,7 @@ def receive_webhook(payload, domain: str | None = None) -> dict:
         "recipient_address": address_for(addressed_local, domain),
         "subject": subject,
         "body": body,
+        "attachments": _attachment_metadata(attachments) if attachments else None,
         "html": visible_html,
         "quoted": quoted_html,
         "provider_id": key,

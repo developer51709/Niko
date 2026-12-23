@@ -89,6 +89,7 @@
   "item.to": "À {address}",
   "item.noPreview": "Aucun texte de message.",
   "item.addressConversation": "{address} · {count} messages",
+  "item.attachments": "Pièces jointes : {count}",
   "reader.aria": "Message",
   "reader.sent": "Envoyé",
   "reader.receivedOn": "Reçu sur {address}",

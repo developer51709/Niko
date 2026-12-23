@@ -89,6 +89,7 @@
   "item.to": "Кому: {address}",
   "item.noPreview": "Нет текста сообщения.",
   "item.addressConversation": "{address} · сообщений: {count}",
+  "item.attachments": "Вложения: {count}",
   "reader.aria": "Сообщение",
   "reader.sent": "Отправлено",
   "reader.receivedOn": "Получено на {address}",

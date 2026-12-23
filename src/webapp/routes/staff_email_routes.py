@@ -170,7 +170,7 @@ def api_staff_email_inbound():
     if not staff_email.webhook_authorized(payload):
         return jsonify({"error": "Invalid delivery signature."}), 403
     try:
-        result = staff_email.receive_webhook(payload)
+        result = staff_email.receive_webhook(payload, files=request.files or None)
     except staff_email.StaffEmailUnavailable as exc:
         # The provider retries, and the mail is not lost at its end.
         log.warning("StaffEmail: inbound delivery could not be stored: %s", exc)

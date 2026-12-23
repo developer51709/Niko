@@ -62,11 +62,35 @@ function AttachmentList({ files }: { files?: StaffEmailAttachment[] }) {
   if (!files || files.length === 0) return null;
   return <ul className="staff-email-attachment-list">
     {files.map((file) => <li key={`${file.name}-${file.size}`}>
-      <Icon name="file" />
+      <Icon name={file.type?.startsWith("image/") ? "image" : "file"} />
       <span>{file.name}</span>
       {file.size ? <small>{formatBytes(file.size)}</small> : null}
     </li>)}
   </ul>;
+}
+
+/** A composer attachment, with a local picture preview when the file is one. */
+function ComposeAttachment({ file, disabled, onRemove, label }: {
+  file: File;
+  disabled: boolean;
+  onRemove: () => void;
+  label: string;
+}) {
+  const [preview, setPreview] = useState("");
+  useEffect(() => {
+    if (!file.type.startsWith("image/")) return;
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+  return <li className={preview ? "has-preview" : ""}>
+    {preview ? <img className="staff-email-attach-preview" src={preview} alt="" /> : <Icon name="file" />}
+    <span>{file.name}</span>
+    <small>{formatBytes(file.size)}</small>
+    <button type="button" aria-label={label} onClick={onRemove} disabled={disabled}>
+      <Icon name="close" />
+    </button>
+  </li>;
 }
 
 function threadKey(message: StaffEmailMessage) {
@@ -549,7 +573,12 @@ export function StaffEmailPage() {
                 </span>
                 <span className="staff-email-item-subject">{message.subject}{message.direction === "outbound" && <em>{statusLabel(message, t)}</em>}</span>
                 <span className="staff-email-item-preview">{message.preview || t("item.noPreview")}</span>
-                <span className="staff-email-item-address">{conversation.messages.length > 1 ? t("item.addressConversation", { address: `${message.mailbox}@${inbox.domain}`, count: conversation.messages.length }) : `${message.mailbox}@${inbox.domain}`}</span>
+                <span className="staff-email-item-address">
+                  <span>{conversation.messages.length > 1 ? t("item.addressConversation", { address: `${message.mailbox}@${inbox.domain}`, count: conversation.messages.length }) : `${message.mailbox}@${inbox.domain}`}</span>
+                  {message.attachments && message.attachments.length > 0 && <span className="staff-email-item-attach" title={t("item.attachments", { count: message.attachments.length })}>
+                    <Icon name="attach" /> {message.attachments.length}
+                  </span>}
+                </span>
               </button>;
             })}
           </div>}
@@ -598,16 +627,13 @@ export function StaffEmailPage() {
               <span className="staff-email-attach-note">{t("compose.attachNote", { count: MAX_ATTACHMENTS })}</span>
             </div>
             {compose.attachments.length > 0 && <ul className="staff-email-attach-list">
-              {compose.attachments.map((file, index) => <li key={`${file.name}-${index}`}>
-                <Icon name="file" />
-                <span>{file.name}</span>
-                <small>{formatBytes(file.size)}</small>
-                <button
-                  type="button"
-                  aria-label={t("compose.removeFile", { name: file.name })}
-                  onClick={() => setCompose((current) => current ? { ...current, attachments: current.attachments.filter((_, item) => item !== index) } : current)}
-                ><Icon name="close" /></button>
-              </li>)}
+              {compose.attachments.map((file, index) => <ComposeAttachment
+                key={`${file.name}-${index}`}
+                file={file}
+                disabled={sending}
+                label={t("compose.removeFile", { name: file.name })}
+                onRemove={() => setCompose((current) => current ? { ...current, attachments: current.attachments.filter((_, item) => item !== index) } : current)}
+              />)}
             </ul>}
           </div>
           <div className="staff-panel-footer"><span>{t("compose.footer", { address: `${compose.mailbox}@${inbox.domain}` })}{compose.thread_id ? t("compose.footerReply") : ""}</span><button type="button" className="button button-primary" onClick={() => void submitCompose()} disabled={sending}>{sending ? t("compose.sending") : t("compose.send")}</button></div>
@@ -619,10 +645,10 @@ export function StaffEmailPage() {
                 <h2>{selected.subject || t("dialog.noSubject")}</h2>
                 <p className="staff-email-meta">
                   <strong>{selected.from_name ? `${selected.from_name} · ` : ""}{selected.from_address}</strong>
+                  <span>{t("item.to", { address: selected.to_address })}</span>
                   <span>{new Date(selected.created_at * 1000).toLocaleString()}</span>
                 </p>
                 {selected.direction === "outbound" && <Receipt message={selected} onOpen={(message) => void openStatus(message)} />}
-                <AttachmentList files={selected.attachments} />
               </div>
               <button type="button" className="button button-primary button-small" onClick={() => startCompose(selected)}><Icon name="arrow" /> {t("reader.reply")}</button>
             </div>
@@ -634,7 +660,6 @@ export function StaffEmailPage() {
                   <time dateTime={new Date(entry.created_at * 1000).toISOString()}>{new Date(entry.created_at * 1000).toLocaleString()}</time>
                 </header>
                 {entry.direction === "outbound" && <Receipt message={entry} onOpen={(message) => void openStatus(message)} />}
-                <AttachmentList files={entry.attachments} />
                 <EmailMessageBody message={entry} />
               </article>)}
             </div>

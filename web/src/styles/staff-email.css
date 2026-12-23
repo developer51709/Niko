@@ -68,7 +68,16 @@
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden; color: var(--dim); font-size: 10.5px; line-height: 1.6;
 }
-.dashboard-layout .staff-email-item-address { color: var(--dim); font: 9px "Space Mono", monospace; }
+.dashboard-layout .staff-email-item-address {
+  display: flex; align-items: center; gap: 7px;
+  color: var(--dim); font: 9px "Space Mono", monospace;
+}
+.dashboard-layout .staff-email-item-address > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dashboard-layout .staff-email-item-attach {
+  display: inline-flex; align-items: center; gap: 3px; flex: 0 0 auto;
+  color: var(--muted); font: 9px "Space Mono", monospace;
+}
+.dashboard-layout .staff-email-item-attach .icon { width: 10px; height: 10px; }
 .dashboard-layout .staff-email-empty-list { padding: 26px 10px; color: var(--dim); font-size: 11px; text-align: center; }
 
 .dashboard-layout .staff-email-reader {
@@ -136,36 +145,62 @@
   border: 1px solid var(--line-soft); border-radius: 8px;
   font-size: 11px; line-height: 1.65; overflow-wrap: anywhere;
 }
-/* The body is the sender's own markup, so the page supplies only the frame:
-   a paper-like panel, readable defaults, and a hard cap on anything that could
-   spill out of the reader. Inline styling from the mail wins where it exists. */
-.dashboard-layout .staff-email-html {
-  margin: 20px 0 0; padding: 18px 20px; max-height: 62vh; overflow: auto;
-  color: var(--muted); background: var(--callout); border: 1px solid var(--line-soft);
-  border-radius: 12px; font: 12.5px/1.8 var(--font-sans);
-  overflow-wrap: anywhere;
+/* The body is the sender's own markup, so the page supplies only a light
+   paper frame — the same white canvas a mail client shows — and leaves the
+   sender's own colours, fonts and tables in charge. Site-wide flat-theme
+   resets are kept out of this subtree in flat.css, and border-box sizing is
+   undone here because mail layout was authored for content-box tables. */
+.dashboard-layout .staff-email-message > .staff-email-reader-head {
+  padding-bottom: 14px; border-bottom: 1px solid var(--line-soft);
 }
+.dashboard-layout .staff-email-html {
+  margin: 18px 0 0; padding: 20px 22px; max-height: 68vh; overflow: auto;
+  color: #1f2d26; background: #ffffff; border: 1px solid #d9e2dd;
+  border-radius: 12px;
+  font: 14px/1.6 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  overflow-wrap: anywhere; color-scheme: light;
+}
+.dashboard-layout .staff-email-html,
+.dashboard-layout .staff-email-html *,
+.dashboard-layout .staff-email-html *::before,
+.dashboard-layout .staff-email-html *::after { box-sizing: content-box; }
+.dashboard-layout .staff-email-message > .staff-email-html { max-height: none; }
 .dashboard-layout .staff-email-html > :first-child { margin-top: 0; }
 .dashboard-layout .staff-email-html > :last-child { margin-bottom: 0; }
-.dashboard-layout .staff-email-html p { margin: 0 0 10px; }
+.dashboard-layout .staff-email-html p { margin: 0 0 12px; }
 .dashboard-layout .staff-email-html h1,
 .dashboard-layout .staff-email-html h2,
 .dashboard-layout .staff-email-html h3,
-.dashboard-layout .staff-email-html h4 {
-  margin: 16px 0 8px; color: var(--ink); font-size: 13.5px; line-height: 1.4; letter-spacing: -.01em;
+.dashboard-layout .staff-email-html h4,
+.dashboard-layout .staff-email-html h5,
+.dashboard-layout .staff-email-html h6 {
+  margin: 18px 0 8px; color: #16241d; line-height: 1.35; letter-spacing: -.01em;
 }
+.dashboard-layout .staff-email-html h1 { font-size: 21px; }
+.dashboard-layout .staff-email-html h2 { font-size: 18px; }
+.dashboard-layout .staff-email-html h3 { font-size: 16px; }
+.dashboard-layout .staff-email-html h4,
+.dashboard-layout .staff-email-html h5,
+.dashboard-layout .staff-email-html h6 { font-size: 14px; }
 .dashboard-layout .staff-email-html ul,
-.dashboard-layout .staff-email-html ol { margin: 8px 0; padding-left: 22px; }
+.dashboard-layout .staff-email-html ol { margin: 8px 0 12px; padding-left: 24px; }
+.dashboard-layout .staff-email-html li { margin: 3px 0; }
 .dashboard-layout .staff-email-html blockquote {
-  margin: 10px 0; padding-left: 12px; color: var(--dim); border-left: 2px solid var(--line);
+  margin: 12px 0; padding: 2px 0 2px 14px; color: #5f7268; border-left: 3px solid #d9e2dd;
 }
-.dashboard-layout .staff-email-html a { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 2px; }
+.dashboard-layout .staff-email-html a { color: #2563eb; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .dashboard-layout .staff-email-html img { max-width: 100%; height: auto; }
-.dashboard-layout .staff-email-html table { max-width: 100%; border-collapse: collapse; }
+.dashboard-layout .staff-email-html table { max-width: 100%; }
 .dashboard-layout .staff-email-html td,
-.dashboard-layout .staff-email-html th { word-break: break-word; }
-.dashboard-layout .staff-email-html pre { font: 11.5px/1.7 "Space Mono", monospace; white-space: pre-wrap; }
-.dashboard-layout .staff-email-html hr { margin: 14px 0; border: 0; border-top: 1px solid var(--line-soft); }
+.dashboard-layout .staff-email-html th { overflow-wrap: anywhere; }
+.dashboard-layout .staff-email-html pre {
+  padding: 10px 12px; color: #25332c; background: #f5f8f6; border-radius: 8px;
+  font: 12.5px/1.65 "Space Mono", monospace; white-space: pre-wrap; overflow-x: auto;
+}
+.dashboard-layout .staff-email-html code { font: 12.5px/1.65 "Space Mono", monospace; }
+.dashboard-layout .staff-email-html hr { margin: 16px 0; border: 0; border-top: 1px solid #d9e2dd; }
+.dashboard-layout .staff-email-html .staff-email-attachments { max-width: 100%; }
+.dashboard-layout .staff-email-attachments .staff-email-attachment-image img { max-width: 100%; }
 .dashboard-layout .staff-email-blank { margin: 18px 0 0; color: var(--dim); font-size: 11.5px; }
 
 /* The history a reply quotes back: kept, but folded away until asked for. */
@@ -182,8 +217,8 @@
 .dashboard-layout .staff-email-quote > summary:focus-visible { outline: 2px solid var(--filter-border); outline-offset: 2px; }
 .dashboard-layout .staff-email-quote[open] > summary::before { content: "−"; }
 .dashboard-layout .staff-email-html.is-quoted {
-  margin: 10px 0 0; padding: 12px 14px; max-height: 40vh;
-  color: var(--dim); background: var(--surface-muted); font-size: 11.5px;
+  margin: 10px 0 0; padding: 14px 16px; max-height: 40vh;
+  color: #46594e; background: #f5f8f6; border: 1px solid #e2ece6; font-size: 13px;
 }
 
 /* One conversation row in the list, and the thread inside the reader. */
@@ -209,12 +244,16 @@
 .dashboard-layout .staff-email-turn header strong { overflow: hidden; color: var(--ink); font-size: 11.5px; text-overflow: ellipsis; white-space: nowrap; }
 .dashboard-layout .staff-email-turn header time { flex: 0 0 auto; color: var(--dim); font: 9px "Space Mono", monospace; }
 .dashboard-layout .staff-email-turn .staff-email-receipt { margin: 0; }
-.dashboard-layout .staff-email-turn .staff-email-html { margin: 2px 0 0; padding: 0; max-height: 46vh; background: transparent; border: 0; }
+.dashboard-layout .staff-email-turn .staff-email-html {
+  margin: 2px 0 0; padding: 14px 16px; max-height: 52vh;
+  background: #ffffff; border: 1px solid #d9e2dd; border-radius: 10px;
+}
 .dashboard-layout .staff-email-turn .staff-email-quote { margin-top: 8px; }
-/* Inside a turn the body needs no frame, but the folded history still does. */
+/* Inside a turn the embedded letter keeps its paper edge; the folded history
+   sits a shade darker so it reads as the older mail underneath. */
 .dashboard-layout .staff-email-turn .staff-email-html.is-quoted {
   margin: 10px 0 0; padding: 12px 14px;
-  background: var(--surface-muted); border: 1px solid var(--line-soft);
+  background: #f5f8f6; border: 1px solid #e2ece6;
 }
 
 .dashboard-layout .staff-email-compose { display: grid; gap: 18px; }
@@ -283,6 +322,11 @@
 }
 .dashboard-layout .staff-email-attach-list button:hover { color: var(--ink); background: var(--surface-raised); }
 .dashboard-layout .staff-email-attach-list button .icon { width: 10px; height: 10px; color: inherit; }
+.dashboard-layout .staff-email-attach-list li.has-preview { padding-left: 5px; }
+.dashboard-layout .staff-email-attach-preview {
+  width: 22px; height: 22px; flex: 0 0 22px; object-fit: cover;
+  background: var(--surface-muted); border: 1px solid var(--line); border-radius: 5px;
+}
 
 .dashboard-layout .staff-email-head-side { display: grid; justify-items: end; gap: 10px; }
 

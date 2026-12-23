@@ -84,9 +84,9 @@ html:root .dashboard-layout .dash-content {
 
 /* Hide every border and shadow on UI chrome. Border width stays so layout does
    not jump; only the content dividers below restore a hairline colour. */
-html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *):not(.loading-ring),
-html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *)::before,
-html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *)::after {
+html:root body *:not(:is(.home-example, .vm-demo, .staff-email-html)):not(:is(.home-example, .vm-demo, .staff-email-html) *):not(.loading-ring),
+html:root body *:not(:is(.home-example, .vm-demo, .staff-email-html)):not(:is(.home-example, .vm-demo, .staff-email-html) *)::before,
+html:root body *:not(:is(.home-example, .vm-demo, .staff-email-html)):not(:is(.home-example, .vm-demo, .staff-email-html) *)::after {
   border-color: transparent !important;
   box-shadow: none !important;
   backdrop-filter: none !important;
@@ -95,12 +95,12 @@ html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-de
 
 /* Gradients are not used on any theme surface. Inline gradients that encode
    live data (role colours, chart rings) and uploaded images stay intact. */
-html:root body *:not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *):not([style*="gradient"]):not([style*="url("]):not(.discord-name-gradient):not(.discord-name-toon):not(.discord-name-pop):not(.discord-name-prism):not(.color-picker-canvas) {
+html:root body *:not(:is(.home-example, .vm-demo, .staff-email-html)):not(:is(.home-example, .vm-demo, .staff-email-html) *):not([style*="gradient"]):not([style*="url("]):not(.discord-name-gradient):not(.discord-name-toon):not(.discord-name-pop):not(.discord-name-prism):not(.color-picker-canvas) {
   background-image: none !important;
 }
 
-html:root body :not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *):not(.color-picker-canvas):not(.discord-name-toon):not(.discord-name-pop)::before,
-html:root body :not(:is(.home-example, .vm-demo)):not(:is(.home-example, .vm-demo) *):not(.color-picker-canvas)::after {
+html:root body :not(:is(.home-example, .vm-demo, .staff-email-html)):not(:is(.home-example, .vm-demo, .staff-email-html) *):not(.color-picker-canvas):not(.discord-name-toon):not(.discord-name-pop)::before,
+html:root body :not(:is(.home-example, .vm-demo, .staff-email-html)):not(:is(.home-example, .vm-demo, .staff-email-html) *):not(.color-picker-canvas)::after {
   background-image: none !important;
 }
 
@@ -646,9 +646,13 @@ html:root .setting-row input:checked + i {
 
 /* ── Content hairline dividers: the only edges inside a card ──────────────── */
 
+/* Table cells in normal pages keep the hairline; cells inside an email's own
+   HTML keep the borders and colours the sender wrote. */
+html:root body :is(td, th):not(.staff-email-html *) {
+  border-color: var(--theme-line) !important;
+}
+
 html:root body :is(
-  td,
-  th,
   .home-row,
   .support-faq-item + .support-faq-item,
   .doc-card-footer,

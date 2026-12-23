@@ -716,6 +716,81 @@ def test_a_delivery_that_is_only_quoted_history_keeps_it_behind_the_toggle(monke
     assert "forwarded line one" in listed["preview"]
 
 
+def test_received_attachments_are_embedded_in_the_body(monkeypatch, pool):
+    monkeypatch.setenv(staff_email.WEBHOOK_KEY_ENV, "signing-key")
+    payload = delivery(**{
+        "body-plain": "See the files",
+        "stripped-text": "",
+        "body-html": (
+            '<div style="font-family:Arial"><p>See <img src="cid:inline-1"></p>'
+            '<table bgcolor="#eef5f1" role="presentation" style="box-sizing:border-box"><tr>'
+            '<td bgcolor="#ffffff">Cell</td></tr></table></div>'
+        ),
+        "content-id-map": json.dumps({"<inline-1>": "attachment-1"}),
+    })
+    result = staff_email.receive_webhook(payload, files={
+        "attachment-1": {"filename": "photo.png", "content": b"\x89PNG\r\n", "content_type": "image/png"},
+        "attachment-2": {"filename": "brief.pdf", "content": b"%PDF-1.4", "content_type": "application/pdf"},
+    })
+
+    opened = staff_email.open_message("owner", result["stored"])
+    html = opened["html"]
+    # The cid picture is inlined where the sender placed it; the other file is
+    # named in the letter instead of sitting beside it.
+    assert 'src="data:image/png;base64,' in html
+    assert "cid:" not in html
+    assert "brief.pdf" in html and 'data-email-attachments="1"' in html
+    # HTML layout attributes from the sender still style the letter.
+    assert "background-color:#eef5f1" in html
+    assert "background-color:#ffffff" in html
+    assert 'role="presentation"' in html
+    assert "box-sizing:border-box" in html
+    assert opened["attachments"] == [
+        {"name": "photo.png", "size": 6, "type": "image/png"},
+        {"name": "brief.pdf", "size": 8, "type": "application/pdf"},
+    ]
+    assert json.loads(pool.stored[result["stored"]]["attachments"]) == opened["attachments"]
+
+
+def test_an_older_message_gets_its_attachment_cards_inside_the_letter(pool):
+    pool.stored["old-1"] = {
+        "message_id": "old-1",
+        "thread_id": "old-1",
+        "mailbox": "admin",
+        "direction": "outbound",
+        "sender_address": "admin@nikobot.cc",
+        "recipient_address": "partner@example.com",
+        "subject": "Files",
+        "body": "See attached",
+        "html": '<div style="font-family:Arial"><p>See attached</p></div>',
+        "attachments": json.dumps([{"name": "brief.pdf", "size": 8, "type": "application/pdf"}]),
+        "created_at": 1.0,
+        "read_at": 1.0,
+    }
+
+    opened = staff_email.open_message("owner", "old-1")
+    assert 'data-email-attachments="1"' in opened["html"]
+    assert "brief.pdf" in opened["html"]
+    assert opened["html"].index("See attached") < opened["html"].index("brief.pdf")
+
+
+def test_a_plain_text_delivery_with_a_file_keeps_both_in_the_letter(monkeypatch, pool):
+    monkeypatch.setenv(staff_email.WEBHOOK_KEY_ENV, "signing-key")
+    payload = delivery(**{
+        "body-plain": "Hello there\n\n> old line",
+        "stripped-text": "",
+        "body-html": "",
+    })
+    result = staff_email.receive_webhook(payload, files=[
+        {"filename": "notes.txt", "content": b"notes", "content_type": "text/plain"},
+    ])
+
+    opened = staff_email.open_message("owner", result["stored"])
+    assert "Hello there" in opened["html"]
+    assert "notes.txt" in opened["html"]
+    assert "old line" in opened["quoted_html"]
+
+
 def test_received_markup_is_reduced_to_what_a_letter_needs(monkeypatch, pool):
     monkeypatch.setenv(staff_email.WEBHOOK_KEY_ENV, "signing-key")
     payload = delivery(**{
@@ -1454,8 +1529,20 @@ def test_attachments_are_passed_through_and_recorded(monkeypatch, pool):
 
     assert calls[0]["files"] == [
         ("attachment", ("brief.pdf", b"%PDF-1.4", "application/pdf")),
-        ("attachment", ("image.png", b"\x89PNG", "image/png")),
+        ("inline", ("image.png", b"\x89PNG", "image/png")),
     ]
+    # Pictures are embedded in the sent HTML through their cid and travel as
+    # inline MIME parts; every file is named inside the letter as well.
+    provider_html = calls[0]["data"]["html"]
+    assert 'src="cid:image.png"' in provider_html
+    assert "brief.pdf" in provider_html and "image.png" in provider_html
+    assert 'data-email-attachments="1"' in provider_html
+    assert "Attachments:\n- brief.pdf" in calls[0]["data"]["text"]
+    # The stored copy has the same pictures embedded as data URIs, so the
+    # staff page renders the letter with its attachments in place.
+    assert 'src="data:image/png;base64,' in message["html"]
+    assert "cid:image.png" not in message["html"]
+    assert "brief.pdf" in message["html"]
     # Only the description of the files is kept, never their bytes.
     assert message["attachments"] == [
         {"name": "brief.pdf", "size": 8, "type": "application/pdf"},
