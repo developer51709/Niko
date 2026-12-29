@@ -906,6 +906,28 @@ async def _create_tables(bot):
         "ON staff_email_reports (message_id, created_at)"
     )
 
+    # The bytes of files received with a mail, one row per attachment. The
+    # message row keeps only names and sizes; this table keeps the file itself
+    # so a signed-in staff member can open or save it from the mailbox page.
+    # The bytes are base64 text, like broadcast images, so both database
+    # backends store the same row.
+    await bot.cxn.execute("""
+        CREATE TABLE IF NOT EXISTS staff_email_attachments (
+            attachment_id TEXT PRIMARY KEY,
+            message_id    TEXT NOT NULL,
+            position      INTEGER NOT NULL DEFAULT 0,
+            name          TEXT NOT NULL,
+            content_type  TEXT NOT NULL DEFAULT 'application/octet-stream',
+            size          INTEGER NOT NULL DEFAULT 0,
+            data          TEXT NOT NULL,
+            created_at    REAL NOT NULL
+        )
+    """)
+    await bot.cxn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_staff_email_attachments_message "
+        "ON staff_email_attachments (message_id, position)"
+    )
+
     # One row per webhook event. The provider's event id is the key because it
     # re-sends anything it could not hand over, and the message id links it to
     # the mail it describes. A provider configured account-wide also reports on

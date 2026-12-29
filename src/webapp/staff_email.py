@@ -72,7 +72,7 @@ import time
 import uuid
 from datetime import datetime, timezone
 from email.utils import parseaddr, parsedate_to_datetime
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 import requests as req
 from bs4 import BeautifulSoup
@@ -1347,23 +1347,42 @@ def _format_size(size: int) -> str:
     return f"{size / (1024 * 1024):.1f} MB"
 
 
-def _attachment_block_html(items: list[dict], sources: dict[int, str] | None = None) -> str:
+def _attachment_id(message_id: str, index: int) -> str:
+    """The stable, URL-safe id of one attachment on one message."""
+    digest = hashlib.sha256(str(message_id or "").encode("utf-8")).hexdigest()[:24]
+    return f"{digest}-{int(index)}"
+
+
+def _attachment_url(message_id: str, index: int) -> str:
+    """The authenticated download path of one received attachment."""
+    return f"/api/staff/email/attachments/{quote(_attachment_id(message_id, index), safe='')}"
+
+
+def _attachment_block_html(
+    items: list[dict],
+    sources: dict[int, str] | None = None,
+    links: dict[int, str] | None = None,
+) -> str:
     """The attachment list as markup inside the letter.
 
     Raster pictures with a source are shown as pictures in place; every other
     file gets a card with its name and size. ``sources`` maps an item index to
     a ``cid:`` reference for a sent mail, or to a data URI for the stored copy
     and for received mail, so the reader sees the same letter the recipient did.
+    ``links`` maps an item index to the authenticated download path of a
+    received file, turning its card into links that open or save it.
     """
     if not items:
         return ""
     sources = sources or {}
+    links = links or {}
     font = "font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;"
     cards: list[str] = []
     for index, item in enumerate(items):
         name = html.escape(str(item.get("name") or "attachment"))
         size = _format_size(int(item.get("size") or len(item.get("content") or b"")))
         source = sources.get(index) or ""
+        link = links.get(index) or ""
         if source and _is_raster_image(item):
             caption = html.escape(" · ".join(part for part in (str(item.get("name") or "attachment"), size) if part))
             cards.append(
@@ -1377,11 +1396,24 @@ def _attachment_block_html(items: list[dict], sources: dict[int, str] | None = N
         extension = str(item.get("name") or "").rpartition(".")[2].upper()
         kind = extension if re.fullmatch(r"[A-Z0-9]{1,6}", extension) else ""
         meta = html.escape(" · ".join(part for part in (kind, size) if part))
+        href = html.escape(link, quote=True)
+        title = (
+            f'<a class="staff-email-attachment-link" href="{href}" target="_blank" rel="noopener noreferrer" '
+            f'style="color:#16241d;text-decoration:underline;">{name}</a>'
+            if href else name
+        )
+        actions = (
+            '<div style="margin:7px 0 0;font-size:11px;line-height:1.5;">'
+            f'<a class="staff-email-attachment-download" href="{html.escape(link + "?download=1", quote=True)}" '
+            'style="color:#2f7d5c;text-decoration:underline;font-weight:700;">Download</a></div>'
+            if href else ""
+        )
         cards.append(
             '<div class="staff-email-attachment-card" style="margin:8px 0 0;padding:11px 13px;'
             f'background:#ffffff;border:1px solid #dbe7e1;border-radius:10px;{font}">'
-            f'<div style="font-size:12.5px;font-weight:700;line-height:1.45;color:#16241d;overflow-wrap:anywhere;">{name}</div>'
+            f'<div style="font-size:12.5px;font-weight:700;line-height:1.45;color:#16241d;overflow-wrap:anywhere;">{title}</div>'
             + (f'<div style="margin:3px 0 0;font-size:10.5px;color:#7c8b83;">{meta}</div>' if meta else "")
+            + actions
             + '</div>'
         )
     return (
@@ -1392,6 +1424,69 @@ def _attachment_block_html(items: list[dict], sources: dict[int, str] | None = N
         + "".join(cards)
         + "</div>"
     )
+
+
+async def _store_attachments(message_id: str, attachments: list[dict]) -> None:
+    """Keep the bytes of a received mail's files, one row per attachment."""
+    if not attachments:
+        return
+    store = _pool().documents("staff_email_attachments")
+    now = time.time()
+    for index, item in enumerate(attachments):
+        content = item.get("content") or b""
+        await store.write({
+            "attachment_id": _attachment_id(message_id, index),
+            "message_id": message_id,
+            "position": index,
+            "name": str(item.get("name") or "attachment"),
+            "content_type": str(item.get("type") or "application/octet-stream"),
+            "size": len(content),
+            "data": base64.b64encode(content).decode("ascii"),
+            "created_at": now,
+        })
+
+
+# Types safe to show inline in the browser. Anything else, including HTML and
+# SVG, is sent as a download so a received file can never run as this site.
+_INLINE_ATTACHMENT_TYPES = frozenset(_RASTER_IMAGE_TYPES | {"application/pdf", "text/plain"})
+
+
+def read_attachment(role: str | None, attachment_id: str, user_id: int | str | None = None) -> dict | None:
+    """One received attachment, if its message is in a mailbox this role reads."""
+    allowed = mailbox_locals(role, user_id)
+    if not allowed or not str(attachment_id or "").strip():
+        return None
+
+    async def read():
+        row = await _pool().documents("staff_email_attachments").read_one(
+            {"attachment_id": attachment_id}
+        )
+        if row is None:
+            return None
+        message = await _pool().documents("staff_emails").read_one(
+            {"message_id": row.get("message_id")}
+        )
+        if message is None or str(message.get("mailbox") or "") not in allowed:
+            return None
+        return row
+
+    stored = _run(read())
+    if not stored:
+        return None
+    try:
+        content = base64.b64decode(str(stored.get("data") or ""))
+    except Exception:
+        return None
+    content_type = str(stored.get("content_type") or "application/octet-stream").split(";")[0].strip().lower()
+    if not content_type or "/" not in content_type:
+        content_type = "application/octet-stream"
+    return {
+        "name": _safe_attachment_name(str(stored.get("name") or "attachment")),
+        "content_type": content_type,
+        "size": len(content),
+        "inline": content_type in _INLINE_ATTACHMENT_TYPES,
+        "content": content,
+    }
 
 
 def _incoming_attachments(files) -> list[dict]:
@@ -2073,6 +2168,7 @@ def receive_webhook(payload, domain: str | None = None, files=None) -> dict:
     body = _message_body(payload)[:MAX_BODY_CHARS]
     key = _delivery_key(payload, sender_address, subject, body)
     headers = _headers(payload)
+    message_id = f"in-{key}"
     attachments = _incoming_attachments(files)
     raw_html = _message_html(payload)[: MAX_BODY_CHARS * 4]
     if attachments:
@@ -2093,6 +2189,7 @@ def receive_webhook(payload, domain: str | None = None, files=None) -> dict:
     if attachments:
         remaining: list[dict] = []
         remaining_sources: dict[int, str] = {}
+        remaining_links: dict[int, str] = {}
         for index, item in enumerate(attachments):
             if index in inline_used:
                 continue
@@ -2100,12 +2197,14 @@ def receive_webhook(payload, domain: str | None = None, files=None) -> dict:
             remaining.append(item)
             if _is_raster_image(item):
                 remaining_sources[item_index] = _data_uri(item)
-        attachment_block = _attachment_block_html(remaining, remaining_sources)
+            else:
+                remaining_links[item_index] = _attachment_url(message_id, index)
+        attachment_block = _attachment_block_html(remaining, remaining_sources, remaining_links)
         marker = "" if attachment_block else "<!--email-attachments-->"
         visible_html = f"{visible_html}{attachment_block}{marker}"
 
     row = {
-        "message_id": f"in-{key}",
+        "message_id": message_id,
         "thread_id": None,
         "mailbox": mailbox,
         "direction": "inbound",
@@ -2133,6 +2232,8 @@ def receive_webhook(payload, domain: str | None = None, files=None) -> dict:
         row["thread_id"] = (
             await _thread_for(pool, headers, mailbox, sender_address, subject)
         ) or row["message_id"]
+        if attachments:
+            await _store_attachments(row["message_id"], attachments)
         await _insert(row)
         return True
 

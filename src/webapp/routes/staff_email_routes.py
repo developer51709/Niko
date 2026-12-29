@@ -13,10 +13,11 @@ staff member here, and the token in its URL is the whole credential. Reading
 the reports, and answering them, belongs to the bot owner alone.
 """
 
+import io
 import logging
 from functools import wraps
 
-from flask import jsonify, request, session
+from flask import jsonify, request, send_file, session
 
 from .. import server as _server
 from .. import staff_email
@@ -67,6 +68,39 @@ def api_staff_email_inbox():
         "support_address": staff_email.support_address(),
         "unread": sum(1 for message in messages if message["direction"] == "inbound" and not message["read"]),
     })
+
+
+@app.route("/api/staff/email/attachments/<attachment_id>")
+@require_auth
+def api_staff_email_attachment(attachment_id):
+    """Serve one received file to a signed-in staff member who reads its mailbox.
+
+    A file the browser can show safely opens inline (double-click a PDF card);
+    ``?download=1`` saves it instead. Other kinds, such as HTML or SVG, are
+    always saved so a received file can never run as this site.
+    """
+    role, user_id, error = _require_mailbox_role()
+    if error:
+        return error
+    try:
+        attachment = staff_email.read_attachment(role, attachment_id, user_id)
+    except staff_email.StaffEmailUnavailable as exc:
+        return jsonify({"error": str(exc)}), 503
+    except staff_email.StaffEmailError as exc:
+        return jsonify({"error": str(exc)}), 500
+    if attachment is None:
+        return jsonify({"error": "That attachment is not in your mailbox."}), 404
+    download = str(request.args.get("download") or "").strip().lower() in ("1", "true", "yes")
+    response = send_file(
+        io.BytesIO(attachment["content"]),
+        mimetype=attachment["content_type"],
+        as_attachment=download or not attachment["inline"],
+        download_name=attachment["name"],
+        max_age=0,
+        conditional=True,
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @app.route("/api/staff/email/<message_id>")

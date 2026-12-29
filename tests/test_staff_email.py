@@ -169,6 +169,29 @@ class _AddressDocuments:
         return {"matched_count": matched, "modified_count": matched}
 
 
+class _AttachmentDocuments:
+    """Received attachment bytes as documents over the pool's attachment rows."""
+
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def read(self, filter_doc=None, *, projection=None, sort=None, limit=None, skip=None):
+        rows = [
+            dict(row)
+            for row in self.pool.attachment_rows.values()
+            if _matches(row, filter_doc)
+        ]
+        return rows[: int(limit)] if limit is not None else rows
+
+    async def read_one(self, filter_doc, projection=None):
+        rows = await self.read(filter_doc, limit=1)
+        return rows[0] if rows else None
+
+    async def write(self, document, *, key=None):
+        self.pool.attachment_rows[document["attachment_id"]] = dict(document)
+        return {"id": document["attachment_id"], "created": True}
+
+
 class _ReportDocuments:
     """The report queue as documents over the pool's stored report rows."""
 
@@ -210,6 +233,7 @@ class FakePool:
         self.events = {}  # event_id -> event row
         self.reports = {}  # report_id -> report row
         self.addresses = {}  # local -> address book row
+        self.attachment_rows = {}  # attachment_id -> received file row
         self.staff = []  # staff_members rows
         self.statements = []
 
@@ -222,6 +246,8 @@ class FakePool:
             return _AddressDocuments(self)
         if name == "staff_email_reports":
             return _ReportDocuments(self)
+        if name == "staff_email_attachments":
+            return _AttachmentDocuments(self)
         assert name == "staff_email_events", name
         return _EventDocuments(self)
 
@@ -750,6 +776,88 @@ def test_received_attachments_are_embedded_in_the_body(monkeypatch, pool):
         {"name": "brief.pdf", "size": 8, "type": "application/pdf"},
     ]
     assert json.loads(pool.stored[result["stored"]]["attachments"]) == opened["attachments"]
+    # The PDF card links to an authenticated download; the inline picture does not.
+    pdf_url = staff_email._attachment_url(result["stored"], 1)
+    assert f'href="{pdf_url}"' in html
+    assert f'href="{pdf_url}?download=1"' in html
+    assert staff_email._attachment_url(result["stored"], 0) not in html
+
+
+def test_received_attachment_bytes_download_for_its_mailbox_only(monkeypatch, pool):
+    monkeypatch.setenv(staff_email.WEBHOOK_KEY_ENV, "signing-key")
+    payload = delivery(**{"body-plain": "See the file", "stripped-text": "", "body-html": ""})
+    result = staff_email.receive_webhook(payload, files={
+        "attachment-1": {"filename": "../brief.pdf", "content": b"%PDF-1.4", "content_type": "application/pdf"},
+    })
+
+    attachment_id = staff_email._attachment_id(result["stored"], 0)
+    stored = staff_email.read_attachment("owner", attachment_id)
+    assert stored == {
+        "name": "brief.pdf",
+        "content_type": "application/pdf",
+        "size": 8,
+        "inline": True,
+        "content": b"%PDF-1.4",
+    }
+    # A role with no claim on the admin mailbox cannot read the file, and an
+    # unknown id reads the same as one outside the mailbox.
+    assert staff_email.read_attachment("support", attachment_id) is None
+    assert staff_email.read_attachment("owner", "not-a-real-attachment") is None
+    assert staff_email.read_attachment("owner", staff_email._attachment_id(result["stored"], 1)) is None
+
+
+def test_the_attachment_route_opens_or_saves_for_the_right_mailbox(monkeypatch, pool):
+    from webapp import auth as webapp_auth
+    from webapp.routes import staff_email_routes
+
+    monkeypatch.setenv(staff_email.WEBHOOK_KEY_ENV, "signing-key")
+    payload = delivery(**{"body-plain": "See the file", "stripped-text": "", "body-html": ""})
+    result = staff_email.receive_webhook(payload, files={
+        "attachment-1": {"filename": "brief.pdf", "content": b"%PDF-1.4", "content_type": "application/pdf"},
+    })
+    attachment_id = staff_email._attachment_id(result["stored"], 0)
+    url = f"/api/staff/email/attachments/{attachment_id}"
+    client = staff_email_routes.app.test_client()
+
+    # No session, no file.
+    assert client.get(url).status_code == 401
+
+    monkeypatch.setattr(webapp_auth, "ensure_access_token", lambda: True)
+    monkeypatch.setattr(webapp_auth, "_current_user_blacklist_entry", lambda: None)
+    monkeypatch.setattr(staff_email_routes, "_current_staff_role", lambda: "owner")
+    with client.session_transaction() as session:
+        session["user"] = {"id": "1"}
+
+    opened = client.get(url)
+    assert opened.status_code == 200
+    assert opened.data == b"%PDF-1.4"
+    assert opened.mimetype == "application/pdf"
+    assert opened.headers["Content-Disposition"].startswith("inline")
+    assert opened.headers["X-Content-Type-Options"] == "nosniff"
+    assert "no-store" in opened.headers["Cache-Control"]
+
+    saved = client.get(url, query_string={"download": "1"})
+    assert saved.status_code == 200
+    assert saved.data == b"%PDF-1.4"
+    assert saved.headers["Content-Disposition"].startswith("attachment")
+    assert "brief.pdf" in saved.headers["Content-Disposition"]
+
+    # A signed-in role without the admin mailbox gets the same 404 as an
+    # unknown attachment, so the file's existence is not revealed.
+    monkeypatch.setattr(staff_email_routes, "_current_staff_role", lambda: "support")
+    assert client.get(url).status_code == 404
+
+
+def test_active_received_files_are_downloads_not_inline_pages(monkeypatch, pool):
+    monkeypatch.setenv(staff_email.WEBHOOK_KEY_ENV, "signing-key")
+    payload = delivery(**{"body-plain": "Here", "stripped-text": "", "body-html": ""})
+    result = staff_email.receive_webhook(payload, files={
+        "attachment-1": {"filename": "page.html", "content": b"<script>alert(1)</script>", "content_type": "text/html"},
+    })
+
+    attachment_id = staff_email._attachment_id(result["stored"], 0)
+    stored = staff_email.read_attachment("owner", attachment_id)
+    assert stored["content_type"] == "text/html" and stored["inline"] is False
 
 
 def test_an_older_message_gets_its_attachment_cards_inside_the_letter(pool):
@@ -772,6 +880,8 @@ def test_an_older_message_gets_its_attachment_cards_inside_the_letter(pool):
     assert 'data-email-attachments="1"' in opened["html"]
     assert "brief.pdf" in opened["html"]
     assert opened["html"].index("See attached") < opened["html"].index("brief.pdf")
+    # No bytes were ever kept for this older message, so its card is not a link.
+    assert "/api/staff/email/attachments/" not in opened["html"]
 
 
 def test_a_plain_text_delivery_with_a_file_keeps_both_in_the_letter(monkeypatch, pool):

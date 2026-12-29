@@ -78,6 +78,18 @@ SCHEMA = (
     )
     """,
     """
+    CREATE TABLE staff_email_attachments (
+        attachment_id TEXT PRIMARY KEY,
+        message_id    TEXT NOT NULL,
+        position      INTEGER NOT NULL DEFAULT 0,
+        name          TEXT NOT NULL,
+        content_type  TEXT NOT NULL DEFAULT 'application/octet-stream',
+        size          INTEGER NOT NULL DEFAULT 0,
+        data          TEXT NOT NULL,
+        created_at    REAL NOT NULL
+    )
+    """,
+    """
     CREATE TABLE staff_members (
         user_id      INTEGER PRIMARY KEY,
         role         TEXT,
@@ -182,6 +194,22 @@ def test_a_delivery_round_trips_through_the_store(mailbox):
     )["read_at"] is not None
     # The address book is empty, so the admin mailbox reaches an outsider nothing.
     assert staff_email.open_message("support", result["stored"]) is None
+
+
+def test_received_attachment_bytes_survive_a_real_store_round_trip(mailbox):
+    result = staff_email.receive_webhook(delivery(), files={
+        "attachment-1": {"filename": "brief.pdf", "content": b"%PDF-1.4", "content_type": "application/pdf"},
+    })
+
+    attachment_id = staff_email._attachment_id(result["stored"], 0)
+    stored = staff_email.read_attachment("owner", attachment_id)
+    assert stored["name"] == "brief.pdf"
+    assert stored["content"] == b"%PDF-1.4"
+    assert stored["content_type"] == "application/pdf"
+    assert asyncio.run(
+        mailbox.fetchval("SELECT COUNT(*) FROM staff_email_attachments WHERE message_id = $1", result["stored"])
+    ) == 1
+    assert staff_email.read_attachment("support", attachment_id) is None
 
 
 def test_a_retried_delivery_is_stored_once(mailbox):
