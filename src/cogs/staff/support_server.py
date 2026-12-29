@@ -31,6 +31,8 @@ ROLE_SPECS = {
     "events_ping": ("Events", 0x1ABC9C, False),
     "community_ping": ("Community", 0xE91E63, False),
     "polls_ping": ("Polls", 0x9B59B6, False),
+    "lottery_ping": ("Lottery", 0xF1C40F, False),
+    "giveaway_ping": ("Giveaways", 0xEB459E, False),
     # Cosmetic identity roles. They are opt-in from #roles, single-choice per
     # panel, and never mentionable so they cannot be used as pings.
     "pronouns_he_him": ("He/Him", 0, False),
@@ -225,7 +227,7 @@ CHANNEL_TOPICS = {
     "welcome": "Welcome new members and point them to the rules, roles, and support resources.",
     "rules": "Official Niko community rules and server information.",
     "announcements": "Official Niko updates. Notification roles are available in #roles.",
-    "roles": "Choose optional pings for announcements, events, community news, and polls.",
+    "roles": "Choose optional pings for announcements, events, community news, polls, giveaways, and the lottery.",
     "status": "Official Niko service status and incident updates.",
     "introductions": "Introduce yourself to the Niko community.",
     "general": "Community conversation about Niko and beyond.",
@@ -1200,6 +1202,8 @@ SUPPORT_ROLE_MENUS = {
             ("events_ping", "🎉"),
             ("community_ping", "💬"),
             ("polls_ping", "📊"),
+            ("giveaway_ping", "🎁"),
+            ("lottery_ping", "🎰"),
             ("partnerships_ping", "🤝"),
         ),
     },

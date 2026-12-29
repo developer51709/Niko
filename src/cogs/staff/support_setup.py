@@ -93,7 +93,7 @@ async def _configure_support_systems(bot, guild, roles, channels):
         "Welcome {user} to the official Niko server — glad you made it here!\n\n"
         "**Get set up**\n"
         f"- Read {channel_ref('rules', '#rules')} once; it takes a minute and covers everything.\n"
-        f"- Pick the pings you actually want in {channel_ref('roles', '#roles')} — announcements, events, polls and community news.\n"
+        f"- Pick the pings you actually want in {channel_ref('roles', '#roles')} — announcements, events, polls, community news, giveaways and lottery draws.\n"
         f"- Say hi in {channel_ref('introductions', '#introductions')} if you'd like to meet people.\n\n"
         "**Getting help with Niko**\n"
         f"- Setup questions, errors and feature ideas belong in the {channel_ref('help', '#community-help')} forum. "

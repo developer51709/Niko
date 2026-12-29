@@ -41,7 +41,7 @@ class DocumentStores:
 
 class SupportServerStructureTests(unittest.TestCase):
     def test_blueprint_contains_requested_channels_roles_and_descriptions(self):
-        self.assertTrue({"owner", "staff", "supporter", "member", "announcements_ping", "events_ping", "community_ping", "polls_ping"} <= ROLE_SPECS.keys())
+        self.assertTrue({"owner", "staff", "supporter", "member", "announcements_ping", "events_ping", "community_ping", "polls_ping", "lottery_ping", "giveaway_ping"} <= ROLE_SPECS.keys())
         self.assertEqual(ROLE_SPECS["owner"][0], "Niko Owner")
         self.assertTrue({"events", "event_chat", "polls", "help", "tickets", "logs", "automod_logs", "scam_review", "message_reports", "bot_commands"} <= CHANNEL_SPECS.keys())
         self.assertEqual(CHANNEL_SPECS["bot_commands"][:3], ("Community", "bot-commands", "text"))
@@ -296,7 +296,7 @@ class SupportServerStructureTests(unittest.TestCase):
             [option["role_id"] for option in notifications["options"]],
             [
                 roles[key]
-                for key in ("announcements_ping", "events_ping", "community_ping", "polls_ping", "partnerships_ping")
+                for key in ("announcements_ping", "events_ping", "community_ping", "polls_ping", "giveaway_ping", "lottery_ping", "partnerships_ping")
             ],
         )
         for menu_id, keys in (("support_pronouns", PRONOUN_ROLE_KEYS), ("support_age_groups", AGE_GROUP_ROLE_KEYS)):

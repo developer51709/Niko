@@ -256,7 +256,16 @@
     "announce_body": "**{winner}** a gagné **{payout}** 🪙 cette semaine.\n• Billets en jeu : **{tickets}**\n• Joueurs : **{entrants}**\n• La prochaine cagnotte démarre à **{pot}** 🪙\n\nProchain tirage dans **{time}** — achète des billets avec `/lottery buy`.",
     "announce_unlocked": "\n\n**Nouveaux succès** {items}",
     "announce_none_title": "🎰 Aucun gagnant cette semaine",
-    "announce_none_body": "Personne n'avait de billet au moment du tirage, la cagnotte est donc reportée.\n\nProchain tirage dans **{time}** — achète des billets avec `/lottery buy`."
+    "announce_none_body": "Personne n'avait de billet au moment du tirage, la cagnotte est donc reportée.\n\nProchain tirage dans **{time}** — achète des billets avec `/lottery buy`.",
+    "announce_kicker": "Les résultats de cette semaine sont là.",
+    "announce_winner_takes": "Remporte **{payout}** 🪙 cette semaine.",
+    "announce_tickets_label": "Billets en jeu",
+    "announce_players_label": "Joueurs",
+    "announce_next_pot_label": "Prochaine cagnotte",
+    "announce_next_draw": "Prochain tirage dans **{time}**",
+    "announce_buy_hint": "Achète des billets avec `/lottery buy`",
+    "announce_none_kicker": "Aucun gagnant cette semaine.",
+    "announce_none_explain": "Personne n'avait de billet au moment du tirage, la cagnotte est donc reportée."
   },
   "vote": {
     "cmd_title": "{icon} Vote pour Niko",

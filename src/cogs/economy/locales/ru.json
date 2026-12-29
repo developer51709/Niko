@@ -256,7 +256,16 @@
     "announce_body": "**{winner}** выиграл **{payout}** 🪙 на этой неделе.\n• Билетов в игре: **{tickets}**\n• Игроков: **{entrants}**\n• Следующий банк стартует с **{pot}** 🪙\n\nСледующий розыгрыш через **{time}** — покупайте билеты командой `/lottery buy`.",
     "announce_unlocked": "\n\n**Новые достижения** {items}",
     "announce_none_title": "🎰 На этой неделе победителя нет",
-    "announce_none_body": "К моменту розыгрыша ни у кого не было билета, поэтому банк переносится.\n\nСледующий розыгрыш через **{time}** — покупайте билеты командой `/lottery buy`."
+    "announce_none_body": "К моменту розыгрыша ни у кого не было билета, поэтому банк переносится.\n\nСледующий розыгрыш через **{time}** — покупайте билеты командой `/lottery buy`.",
+    "announce_kicker": "Результаты этой недели готовы.",
+    "announce_winner_takes": "Забирает **{payout}** 🪙 на этой неделе.",
+    "announce_tickets_label": "Билетов в игре",
+    "announce_players_label": "Игроков",
+    "announce_next_pot_label": "Следующий банк",
+    "announce_next_draw": "Следующий розыгрыш через **{time}**",
+    "announce_buy_hint": "Покупайте билеты командой `/lottery buy`",
+    "announce_none_kicker": "На этой неделе победителя нет.",
+    "announce_none_explain": "К моменту розыгрыша ни у кого не было билета, поэтому банк переносится."
   },
   "vote": {
     "cmd_title": "{icon} Голосуйте за Niko",

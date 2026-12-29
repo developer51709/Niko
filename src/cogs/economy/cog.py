@@ -1,3 +1,4 @@
+import json
 import time
 
 import discord
@@ -53,6 +54,75 @@ ACCOUNT_CACHE_MAX = 2048
 # How long an account has to be untouched before trimming may drop it. Longer
 # than any command keeps one: a casino view holds its account for the game.
 ACCOUNT_CACHE_IDLE_SECONDS = 120.0
+
+_LOTTERY_ACCENT = discord.Colour(0xF1C40F)
+_LOTTERY_EMPTY_ACCENT = discord.Colour(0x95A5A6)
+
+
+def _lottery_draw_view(
+    lang: str,
+    *,
+    winner_name: str | None,
+    winner_avatar: str | None,
+    payout: int,
+    tickets: int,
+    entrants: int,
+    pot: int,
+    time_left: str,
+    unlocked: list[str] | None = None,
+    ping_role_id: int | None = None,
+) -> discord.ui.LayoutView:
+    """The draw post: a gold highlight card with the winner, stats, and next draw."""
+    won = bool(winner_name)
+    title = _LOTTO_T(lang, "announce_title" if won else "announce_none_title")
+    kicker = _LOTTO_T(lang, "announce_kicker" if won else "announce_none_kicker")
+    container = discord.ui.Container(
+        accent_colour=_LOTTERY_ACCENT if won else _LOTTERY_EMPTY_ACCENT,
+    )
+    header_lines = [f"# {title}"]
+    if ping_role_id:
+        header_lines.append(f"<@&{int(ping_role_id)}>")
+    container.add_item(discord.ui.TextDisplay(content="\n".join(header_lines)))
+    container.add_item(discord.ui.TextDisplay(content=f"-# {kicker}"))
+    container.add_item(discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small))
+    if won:
+        highlight = (
+            f"## {get_emoji('trophy')} {winner_name}\n"
+            f"{_LOTTO_T(lang, 'announce_winner_takes', payout=f'{payout:,}')}"
+        )
+        if winner_avatar:
+            container.add_item(discord.ui.Section(
+                discord.ui.TextDisplay(content=highlight),
+                accessory=discord.ui.Thumbnail(discord.UnfurledMediaItem(url=winner_avatar)),
+            ))
+        else:
+            container.add_item(discord.ui.TextDisplay(content=highlight))
+        stats = (
+            f"> **{_LOTTO_T(lang, 'announce_tickets_label')}** · {tickets:,}\n"
+            f"> **{_LOTTO_T(lang, 'announce_players_label')}** · {entrants:,}\n"
+            f"> **{_LOTTO_T(lang, 'announce_next_pot_label')}** · {pot:,} 🪙"
+        )
+        container.add_item(discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small))
+        container.add_item(discord.ui.TextDisplay(content=stats))
+        if unlocked:
+            container.add_item(discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small))
+            container.add_item(discord.ui.TextDisplay(
+                content=_LOTTO_T(lang, "announce_unlocked", items=", ".join(unlocked)).strip(),
+            ))
+    else:
+        container.add_item(discord.ui.TextDisplay(content=(
+            f"{_LOTTO_T(lang, 'announce_none_explain')}\n\n"
+            f"**{_LOTTO_T(lang, 'announce_next_pot_label')}** · {pot:,} 🪙"
+        )))
+    container.add_item(discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small))
+    footer = (
+        f"{_LOTTO_T(lang, 'announce_next_draw', time=time_left)} · "
+        f"{_LOTTO_T(lang, 'announce_buy_hint')}"
+    )
+    container.add_item(discord.ui.TextDisplay(content=f"-# {footer}"))
+    view = discord.ui.LayoutView()
+    view.add_item(container)
+    return view
 
 
 class EconomyCog(
@@ -502,9 +572,34 @@ class EconomyCog(
         self._lottery_channel_cache = channel
         return channel
 
+    async def _lottery_ping_role_id(self) -> int | None:
+        """The support server's Lottery ping role, written by support setup."""
+        pool = getattr(self.bot, "cxn", None)
+        if pool is None:
+            return None
+        try:
+            row = await pool.documents("support_server_config").read_one(
+                {"guild_id": int(SUPPORT_GUILD)}
+            )
+        except Exception as exc:
+            log.error("Economy", f"Could not read the support server roles: {exc}")
+            return None
+        role_ids = row.get("role_ids") if row else None
+        if isinstance(role_ids, str):
+            try:
+                role_ids = json.loads(role_ids or "{}")
+            except (TypeError, ValueError):
+                role_ids = None
+        if not isinstance(role_ids, dict) or not role_ids.get("lottery_ping"):
+            return None
+        try:
+            return int(role_ids["lottery_ping"])
+        except (TypeError, ValueError):
+            return None
+
     async def _announce_lottery_draw(
         self, *, winner_name: str | None, payout: int, tickets: int, entrants: int,
-        unlocked: list[str] | None = None,
+        unlocked: list[str] | None = None, winner_id: str | None = None,
     ) -> None:
         """Post the weekly draw to #lottery. Best effort: never fail the draw."""
         try:
@@ -513,24 +608,29 @@ class EconomyCog(
                 return
             remaining = max(0, int(self.lottery.get("next_draw", 0)) - int(time.time()))
             lang = get_lang(getattr(channel, "guild", None))
-            if winner_name:
-                title = _LOTTO_T(lang, "announce_title")
-                body = _LOTTO_T(
-                    lang, "announce_body",
-                    winner=winner_name,
-                    payout=f"{payout:,}",
-                    tickets=f"{tickets:,}",
-                    entrants=f"{entrants:,}",
-                    pot=f"{int(self.lottery.get('pot', 0)):,}",
-                    time=_fmt_remaining(remaining),
+            ping_role_id = await self._lottery_ping_role_id()
+            winner_avatar = await self._winner_avatar(winner_id) if winner_name else None
+            view = _lottery_draw_view(
+                lang,
+                winner_name=winner_name,
+                winner_avatar=winner_avatar,
+                payout=payout,
+                tickets=tickets,
+                entrants=entrants,
+                pot=int(self.lottery.get("pot", 0)),
+                time_left=_fmt_remaining(remaining),
+                unlocked=unlocked,
+                ping_role_id=ping_role_id,
+            )
+            if ping_role_id:
+                await channel.send(
+                    view=view,
+                    allowed_mentions=discord.AllowedMentions(
+                        roles=[discord.Object(id=ping_role_id)], everyone=False, users=False,
+                    ),
                 )
-                if unlocked:
-                    body += _LOTTO_T(lang, "announce_unlocked", items=", ".join(unlocked))
             else:
-                title = _LOTTO_T(lang, "announce_none_title")
-                body = _LOTTO_T(
-                    lang, "announce_none_body", time=_fmt_remaining(remaining))
-            await channel.send(view=_info_view(title, body))
+                await channel.send(view=view)
         except Exception as exc:
             log.error("Economy", f"Could not announce the lottery draw: {exc}")
 
@@ -545,6 +645,23 @@ class EconomyCog(
             return getattr(user, "display_name", None) or getattr(user, "name", None)
         except Exception:
             return None
+
+    async def _winner_avatar(self, winner_id: str | None) -> str | None:
+        """The winner's avatar URL for the draw card, or None if unavailable."""
+        if not winner_id:
+            return None
+        try:
+            user = self.bot.get_user(int(winner_id))
+            if user is None:
+                fetch_user = getattr(self.bot, "fetch_user", None)
+                if fetch_user is None:
+                    return None
+                user = await fetch_user(int(winner_id))
+        except Exception:
+            return None
+        avatar = getattr(user, "display_avatar", None)
+        url = str(getattr(avatar, "url", "") or "")
+        return url if url.startswith("https://") else None
 
     # ── Background tick: bank interest + lottery draw ────────────────────────
     @tasks.loop(minutes=30)
@@ -728,6 +845,7 @@ class EconomyCog(
             tickets=total_tickets,
             entrants=len(entrants),
             unlocked=unlocked,
+            winner_id=winner_id,
         )
 
     # ── Background tick for premium server economies ─────────────────────────
@@ -823,7 +941,7 @@ class EconomyCog(
     async def _announce_guild_lottery(
         self, channel, state: dict, *, winner_name: str | None, payout: int,
         tickets: int, entrants: int, unlocked: list[str] | None = None,
-        settings: dict | None = None,
+        settings: dict | None = None, winner_id: str | None = None,
     ) -> None:
         """Post a server's custom lottery draw in its chosen channel."""
         if channel is None:
@@ -835,23 +953,20 @@ class EconomyCog(
         try:
             remaining = max(0, int(state.get("next_draw", 0)) - int(time.time()))
             lang = get_lang(getattr(channel, "guild", None))
-            if winner_name:
-                title = _LOTTO_T(lang, "announce_title")
-                body = _LOTTO_T(
-                    lang, "announce_body",
-                    winner=winner_name,
-                    payout=f"{payout:,}",
-                    tickets=f"{tickets:,}",
-                    entrants=f"{entrants:,}",
-                    pot=f"{int(state.get('pot', 0)):,}",
-                    time=_fmt_remaining(remaining),
-                )
-                if unlocked:
-                    body += _LOTTO_T(lang, "announce_unlocked", items=", ".join(unlocked))
-            else:
-                title = _LOTTO_T(lang, "announce_none_title")
-                body = _LOTTO_T(lang, "announce_none_body", time=_fmt_remaining(remaining))
-            await channel.send(view=_info_view(title, body))
+            winner_avatar = await self._winner_avatar(winner_id) if winner_name else None
+            view = _lottery_draw_view(
+                lang,
+                winner_name=winner_name,
+                winner_avatar=winner_avatar,
+                payout=payout,
+                tickets=tickets,
+                entrants=entrants,
+                pot=int(state.get("pot", 0)),
+                time_left=_fmt_remaining(remaining),
+                unlocked=unlocked,
+                ping_role_id=None,
+            )
+            await channel.send(view=view)
         except Exception as exc:
             log.error("Economy", f"Could not announce a custom lottery draw: {exc}")
         finally:
@@ -946,6 +1061,7 @@ class EconomyCog(
                 entrants=len(entrants),
                 unlocked=unlocked,
                 settings={**cfg, "guild_id": guild_id},
+                winner_id=winner_id,
             )
 
 

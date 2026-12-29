@@ -256,7 +256,16 @@
     "announce_body": "**{winner}** ganó **{payout}** 🪙 esta semana.\n• Boletos en juego: **{tickets}**\n• Participantes: **{entrants}**\n• El próximo bote empieza en **{pot}** 🪙\n\nPróximo sorteo en **{time}** — compra boletos con `/lottery buy`.",
     "announce_unlocked": "\n\n**Nuevos logros** {items}",
     "announce_none_title": "🎰 Sin ganador esta semana",
-    "announce_none_body": "Nadie tenía boleto cuando se hizo el sorteo, así que el bote continúa.\n\nPróximo sorteo en **{time}** — compra boletos con `/lottery buy`."
+    "announce_none_body": "Nadie tenía boleto cuando se hizo el sorteo, así que el bote continúa.\n\nPróximo sorteo en **{time}** — compra boletos con `/lottery buy`.",
+    "announce_kicker": "Ya están los resultados de esta semana.",
+    "announce_winner_takes": "Se lleva **{payout}** 🪙 esta semana.",
+    "announce_tickets_label": "Boletos en juego",
+    "announce_players_label": "Participantes",
+    "announce_next_pot_label": "Próximo bote",
+    "announce_next_draw": "Próximo sorteo en **{time}**",
+    "announce_buy_hint": "Compra boletos con `/lottery buy`",
+    "announce_none_kicker": "Sin ganador esta semana.",
+    "announce_none_explain": "Nadie tenía boleto cuando se hizo el sorteo, así que el bote continúa."
   },
   "vote": {
     "cmd_title": "{icon} Vota por Niko",

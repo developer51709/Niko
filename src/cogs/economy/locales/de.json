@@ -256,7 +256,16 @@
     "announce_body": "**{winner}** hat diese Woche **{payout}** 🪙 gewonnen.\n• Lose im Spiel: **{tickets}**\n• Mitspieler: **{entrants}**\n• Der nächste Topf startet bei **{pot}** 🪙\n\nNächste Ziehung in **{time}** — Lose kaufen mit `/lottery buy`.",
     "announce_unlocked": "\n\n**Neue Erfolge** {items}",
     "announce_none_title": "🎰 Diese Woche kein Lotteriegewinner",
-    "announce_none_body": "Niemand hatte ein Los, als gezogen wurde — der Topf bleibt bestehen.\n\nNächste Ziehung in **{time}** — Lose kaufen mit `/lottery buy`."
+    "announce_none_body": "Niemand hatte ein Los, als gezogen wurde — der Topf bleibt bestehen.\n\nNächste Ziehung in **{time}** — Lose kaufen mit `/lottery buy`.",
+    "announce_kicker": "Die Ergebnisse dieser Woche stehen fest.",
+    "announce_winner_takes": "Gewinnt diese Woche **{payout}** 🪙.",
+    "announce_tickets_label": "Lose im Spiel",
+    "announce_players_label": "Mitspieler",
+    "announce_next_pot_label": "Nächster Topf",
+    "announce_next_draw": "Nächste Ziehung in **{time}**",
+    "announce_buy_hint": "Lose kaufen mit `/lottery buy`",
+    "announce_none_kicker": "Diese Woche kein Gewinner.",
+    "announce_none_explain": "Niemand hatte ein Los, als gezogen wurde — der Topf bleibt bestehen."
   },
   "vote": {
     "cmd_title": "{icon} Stimme für Niko",

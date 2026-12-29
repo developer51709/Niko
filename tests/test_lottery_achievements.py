@@ -9,7 +9,9 @@ Run with:  .venv/bin/python -m pytest tests/test_lottery_achievements.py -v
 """
 
 import asyncio
+import json
 import sys
+import time
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -19,6 +21,7 @@ import aiosqlite
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from cogs.economy.cog import EconomyCog  # noqa: E402
+from config.ids import SUPPORT_GUILD  # noqa: E402
 from cogs.economy.data import (  # noqa: E402
     ACHIEVEMENTS,
     _default_user,
@@ -207,6 +210,39 @@ class LotteryBadgeTests(unittest.TestCase):
         self.assertTrue(sent)
         self.assertIn("tester", sent[0])
         self.assertIn("Lucky Winner", sent[0])
+        self.assertIn("Tickets in play", sent[0])
+        self.assertIn("Next draw in", sent[0])
+
+    def test_the_draw_announcement_pings_the_lottery_role(self):
+        asyncio.run(self.pool.execute(
+            "INSERT OR REPLACE INTO support_server_config (guild_id, role_ids, channel_ids) "
+            "VALUES ($1, $2, $3)",
+            int(SUPPORT_GUILD), json.dumps({"lottery_ping": 777}), "{}",
+        ))
+        sent = []
+
+        class Channel:
+            guild = SimpleNamespace(id=SUPPORT_GUILD, preferred_locale="en-US")
+
+            async def send(self, view=None, **kwargs):
+                sent.append((view_text(view), kwargs.get("allowed_mentions")))
+
+        async def channel():
+            return Channel()
+
+        self.cog._lottery_channel = channel
+        self.cog.lottery["next_draw"] = int(time.time()) + 3600
+        asyncio.run(EconomyCog._announce_lottery_draw(
+            self.cog, winner_name="tester", payout=9_000, tickets=3, entrants=1,
+        ))
+
+        self.assertTrue(sent)
+        text, allowed = sent[0]
+        self.assertIn("<@&777>", text)
+        self.assertEqual(allowed.to_dict()["roles"], [777])
+        # Nobody is pinged by the text besides the configured lottery role.
+        self.assertEqual(allowed.to_dict().get("parse", []), [])
+        self.assertNotIn("users", allowed.to_dict())
 
     # ── persistence ──────────────────────────────────────────
 

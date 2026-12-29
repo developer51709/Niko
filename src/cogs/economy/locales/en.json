@@ -256,7 +256,16 @@
     "announce_body": "**{winner}** won **{payout}** 🪙 this week.\n• Tickets in play: **{tickets}**\n• Players: **{entrants}**\n• Next pot starts at **{pot}** 🪙\n\nNext draw in **{time}** — buy tickets with `/lottery buy`.",
     "announce_unlocked": "\n\n**New achievements** {items}",
     "announce_none_title": "🎰 No lottery winner this week",
-    "announce_none_body": "Nobody held a ticket when the draw came up, so the pot rolls over.\n\nNext draw in **{time}** — buy tickets with `/lottery buy`."
+    "announce_none_body": "Nobody held a ticket when the draw came up, so the pot rolls over.\n\nNext draw in **{time}** — buy tickets with `/lottery buy`.",
+    "announce_kicker": "This week's results are in.",
+    "announce_winner_takes": "Takes home **{payout}** 🪙 this week.",
+    "announce_tickets_label": "Tickets in play",
+    "announce_players_label": "Players",
+    "announce_next_pot_label": "Next pot",
+    "announce_next_draw": "Next draw in **{time}**",
+    "announce_buy_hint": "Buy tickets with `/lottery buy`",
+    "announce_none_kicker": "No winner this week.",
+    "announce_none_explain": "Nobody held a ticket when the draw came up, so the pot rolls over."
   },
   "vote": {
     "cmd_title": "{icon} Vote for Niko",
