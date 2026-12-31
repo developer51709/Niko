@@ -24,7 +24,7 @@ OpenAI-kompatibler Chat mit Erinnerung pro Server und pro Nutzer, eigener Identi
 Melde dich mit Discord an, um Einstellungen zu verwalten, Aktivität und Moderations-Einblicke zu prüfen, das Live-Befehlsverzeichnis zu durchsuchen und Dokumentation sowie Changelog zu lesen, ohne das Dashboard zu verlassen.
 
 ## Spricht die Sprache deines Servers
-Jeder Befehl, jedes Panel und jede Hilfe-Karte gibt es auf Deutsch, Englisch, Spanisch und Französisch — immer in der Sprache, die das Mitglied gewählt hat.
+Jeder Befehl, jedes Panel und jede Hilfe-Karte gibt es in jeder unterstützten Sprache — immer in der Sprache, die das Mitglied gewählt hat.
 
 - **Niko hinzufügen:** https://discord.com/oauth2/authorize?client_id=1520558530472448170
 - **Dashboard:** https://nikobot.cc/dashboard

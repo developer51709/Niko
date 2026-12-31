@@ -24,7 +24,7 @@ OpenAI-compatible chat with per-server and per-user memory, a configurable ident
 Sign in with Discord to manage settings, review activity and moderation insights, browse the live command directory, and read the documentation and changelog without leaving the dashboard.
 
 ## Speaks your server's language
-Every command, panel, and help card ships in English, German, Spanish, and French, and follows the language each member picks.
+Every command, panel, and help card ships in every supported language, and follows the language each member picks.
 
 - **Add Niko:** https://discord.com/oauth2/authorize?client_id=1520558530472448170
 - **Dashboard:** https://nikobot.cc/dashboard

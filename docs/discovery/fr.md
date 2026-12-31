@@ -24,7 +24,7 @@ Chat compatible OpenAI avec mémoire par serveur et par utilisateur, identité e
 Connectez-vous avec Discord pour gérer les réglages, consulter l'activité et les statistiques de modération, parcourir le répertoire de commandes en direct et lire la documentation et le changelog sans quitter le tableau de bord.
 
 ## La langue de votre serveur
-Chaque commande, panneau et carte d'aide existe en français, anglais, allemand et espagnol, et suit la langue choisie par chaque membre.
+Chaque commande, panneau et carte d'aide existe dans toutes les langues prises en charge et suit la langue choisie par chaque membre.
 
 - **Ajouter Niko :** https://discord.com/oauth2/authorize?client_id=1520558530472448170
 - **Tableau de bord :** https://nikobot.cc/dashboard

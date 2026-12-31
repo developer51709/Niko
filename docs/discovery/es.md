@@ -24,7 +24,7 @@ Chat compatible con OpenAI con memoria por servidor y por usuario, identidad y t
 Inicia sesión con Discord para gestionar ajustes, revisar la actividad y los datos de moderación, explorar el directorio de comandos en vivo y leer la documentación y el changelog sin salir del panel.
 
 ## Habla el idioma de tu servidor
-Cada comando, panel y tarjeta de ayuda existe en español, inglés, alemán y francés, y sigue el idioma que elige cada miembro.
+Cada comando, panel y tarjeta de ayuda existe en todos los idiomas compatibles y sigue el idioma que elige cada miembro.
 
 - **Añadir Niko:** https://discord.com/oauth2/authorize?client_id=1520558530472448170
 - **Panel:** https://nikobot.cc/dashboard
