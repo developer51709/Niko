@@ -76,7 +76,8 @@
     "panel_colour_label": "Farbe (Hex)",
     "panel_image_label": "Bild-URL",
     "member_fallback": "Mitglied",
-    "member_option_description": "Ticket-Mitglied"
+    "member_option_description": "Ticket-Mitglied",
+    "partner_priority": "Prioritäts-Partner: {server}"
   },
   "commands": {
     "ticket.add.args.user": "Mitglied, das zu diesem Ticket hinzugefügt wird.",

@@ -1,0 +1,14 @@
+{
+  "applications.unavailable": "チーム応募ページは利用できません。",
+  "applications.changing": "その募集枠を変更しています…",
+  "applications.statusFailed": "募集枠の状態を変更できませんでした。",
+  "applications.revokeConfirm": "{name} の承認を取り消し、{role} ロールを削除しますか？",
+  "applications.teamRole": "チーム",
+  "applications.savingDecision": "その判断を保存しています…",
+  "applications.alreadyRecorded": "{name} にはすでにその判断が記録されています。再送または変更はありませんでした。",
+  "applications.approvedNoDm": "{name} を承認してチームロールを付与しましたが、判断の DM を届けられませんでした。",
+  "applications.approved": "{name} を承認し、チームロールを付与し、判断の DM を送信しました。",
+  "applications.declinedRoleRemoved": "{name} を却下し、以前に付与したチームロールを削除しました。",
+  "applications.declined": "{name} を却下しました。",
+  "applications.saveFailed": "応募の判断を保存できませんでした。"
+}

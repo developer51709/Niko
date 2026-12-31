@@ -1,0 +1,21 @@
+{
+  "roster.loadFailed": "スタッフ名簿を読み込めませんでした。",
+  "roster.updating": "スタッフアクセスを更新中…",
+  "roster.assignSuspended": "{name} には {role} ロールが保存されていますが、停止は続いています。調査が終わったら解除してください。",
+  "roster.assignDone": "{name} に {role} ロールが付与されました。保持されていた公開プロフィール設定は引き継がれました。",
+  "roster.suspended": "{name} を停止しました。Discord のスタッフロールとすべてのスタッフアクセスが削除されました。保存されたロールと公開プロフィールは保持されます。",
+  "roster.lifted": "{name} の停止を解除し、Discord のスタッフロールを復元しました。",
+  "roster.demoted": "{name} を降格しました。公開プロフィールは保持されますが、復帰した場合に備えて非表示になります。",
+  "roster.updateFailed": "スタッフ更新を完了できませんでした。",
+  "roster.chooseRole": "先にスタッフロールを選択してください。",
+  "roster.confirmAssign": "{name} に {role} ロールを付与しますか？",
+  "roster.suspendPrompt": "{name} を停止する理由は何ですか？\n\nこれはスタッフ名簿に記録されます。保存されたロールと公開プロフィールは保持されますが、停止を解除するまでスタッフアクセスはすべて削除されます。",
+  "roster.reasonTooShort": "停止の理由を短く入力してください。",
+  "roster.confirmSuspend": "{name} を停止し、スタッフアクセスを今すぐ削除しますか？",
+  "roster.confirmDemote": "{name} を降格しますか？公開プロフィールは保持されますが、復帰した場合に備えて非表示になります。",
+  "roster.demoteReason": "降格の理由（任意）",
+  "roster.confirmLift": "{name} の停止を解除し、スタッフロールを復元しますか？",
+  "roster.enterId": "Discord ユーザー ID を入力し、スタッフロールを選択してください。",
+  "roster.confirmAdd": "ユーザー {id} に {role} ロールを付与しますか？",
+  "roster.userName": "ユーザー {id}"
+}

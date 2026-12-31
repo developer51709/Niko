@@ -107,7 +107,7 @@
     "roulette_result": "**Resultado:** {number} ({color})",
     "roulette_outcome_win": "Has ganado **{amount}** monedas.",
     "roulette_outcome_lose": "Has perdido **{amount}** monedas.",
-    "roulette_bet_line": "**Apuesta:** {bet}",
+    "roulette_bet_summary": "**Apuesta:** {bet}",
     "roulette_color_green": "🟢 Verde",
     "roulette_color_red": "🔴 Rojo",
     "roulette_color_black": "⚫ Negro",

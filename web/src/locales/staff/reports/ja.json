@@ -1,0 +1,15 @@
+{
+  "reports.unavailable": "エラー通報は利用できません。",
+  "reports.statusSaved": "通報のステータスを更新しました。",
+  "reports.statusFailed": "通報のステータスを保存できませんでした。",
+  "reports.deleteTitle": "このエラー通報を削除しますか？",
+  "reports.deleteBody": "通報 {code} とそのトレースバックは完全に削除されます。元に戻せません。",
+  "reports.delete": "通報を削除",
+  "reports.cancel": "通報を残す",
+  "reports.deleted": "エラー通報を削除しました。",
+  "reports.deleteFailed": "通報を削除できませんでした。",
+  "reports.maintenanceUnavailable": "メンテナンス対象は利用できません。",
+  "reports.incidentSaved": "インシデント設定を保存しました。",
+  "reports.maintenanceEnabled": "メンテナンスを有効にし、インシデントを公開しました。",
+  "reports.incidentFailed": "インシデント設定を保存できませんでした。"
+}

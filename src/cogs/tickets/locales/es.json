@@ -76,7 +76,8 @@
     "panel_colour_label": "Color (hex)",
     "panel_image_label": "URL de la imagen",
     "member_fallback": "Miembro",
-    "member_option_description": "Miembro del ticket"
+    "member_option_description": "Miembro del ticket",
+    "partner_priority": "Socio prioritario: {server}"
   },
   "commands": {
     "ticket.add.args.user": "Miembro que añadir a este ticket.",

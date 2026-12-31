@@ -14,6 +14,7 @@
   "price.perMonth": "por servidor / mes",
   "price.forTerm": "por {months} meses",
   "price.was": "Precio normal {amount}.",
+  "price.partner": "Descuento oficial de socio: {percent}% en cada período.",
   "term.label": "Duración",
   "term.aria": "Duración de la suscripción",
   "term.one": "{count} mes",

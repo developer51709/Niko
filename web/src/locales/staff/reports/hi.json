@@ -1,0 +1,15 @@
+{
+  "reports.unavailable": "त्रुटि रिपोर्ट उपलब्ध नहीं हैं।",
+  "reports.statusSaved": "रिपोर्ट स्थिति अपडेट हो गई।",
+  "reports.statusFailed": "रिपोर्ट स्थिति सेव नहीं हो सकी।",
+  "reports.deleteTitle": "यह त्रुटि रिपोर्ट हटाएँ?",
+  "reports.deleteBody": "रिपोर्ट {code} और उसका ट्रेसबैक हमेशा के लिए हटा दिए जाएँगे। इसे वापस नहीं किया जा सकता।",
+  "reports.delete": "रिपोर्ट हटाएँ",
+  "reports.cancel": "रिपोर्ट रखें",
+  "reports.deleted": "त्रुटि रिपोर्ट हटा दी गई।",
+  "reports.deleteFailed": "रिपोर्ट हटाई नहीं जा सकी।",
+  "reports.maintenanceUnavailable": "रखरखाव लक्ष्य उपलब्ध नहीं हैं।",
+  "reports.incidentSaved": "घटना सेटिंग्स सेव हो गईं।",
+  "reports.maintenanceEnabled": "रखरखाव चालू और घटना प्रकाशित।",
+  "reports.incidentFailed": "घटना सेटिंग्स सेव नहीं हो सकीं।"
+}

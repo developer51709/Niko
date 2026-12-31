@@ -34,7 +34,7 @@
     "wl_role_added": "{tick} {target} zur AutoMod-Whitelist hinzugefügt.",
     "wl_role_removed": "{tick} {target} aus der AutoMod-Whitelist entfernt.",
     "wl_invalid_type": "Ungültiger Typ. Verwende `user` oder `role`.",
-    "wl_bad_target": "{cross} Gib die ID oder eine Erwähnung des Ziels an — zum Beispiel `.whitelist add role 123456789012345678`.",
+    "wl_bad_target": "{cross} Gib die ID oder eine Erwähnung für {kind} an — zum Beispiel `.whitelist add {kind} 123456789012345678`.",
     "wl_role_missing": "{cross} Keine Rolle auf diesem Server hat diese ID.",
     "wl_empty": "Keine Benutzer oder Rollen auf der Whitelist.",
     "wl_title": "### {unlock} AutoMod-Whitelist\n",

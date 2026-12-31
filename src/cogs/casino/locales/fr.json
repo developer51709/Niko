@@ -107,6 +107,7 @@
     "roulette_result": "**Résultat :** {number} ({color})",
     "roulette_outcome_win": "Tu as gagné **{amount}** pièces.",
     "roulette_outcome_lose": "Tu as perdu **{amount}** pièces.",
+    "roulette_bet_summary": "**Mise :** {bet}",
     "roulette_bet_line": "Sixain",
     "roulette_color_green": "🟢 Vert",
     "roulette_color_red": "🔴 Rouge",

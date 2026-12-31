@@ -14,6 +14,7 @@
   "price.perMonth": "每服务器 / 每月",
   "price.forTerm": "{months} 个月",
   "price.was": "标准价格 {amount}。",
+  "price.partner": "官方合作伙伴优惠：每个期限均减免 {percent}%。",
   "term.label": "订阅时长",
   "term.aria": "订阅时长",
   "term.one": "{count} 个月",

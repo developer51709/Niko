@@ -14,6 +14,7 @@
   "price.perMonth": "प्रति सर्वर / महीना",
   "price.forTerm": "{months} महीनों के लिए",
   "price.was": "सामान्य कीमत {amount}।",
+  "price.partner": "आधिकारिक पार्टनर छूट: हर अवधि पर {percent}% की छूट।",
   "term.label": "सब्सक्रिप्शन की अवधि",
   "term.aria": "सब्सक्रिप्शन की अवधि",
   "term.one": "{count} महीना",

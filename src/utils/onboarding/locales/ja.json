@@ -1,0 +1,11 @@
+{
+  "messages": {
+    "rules_title": "### サーバールール",
+    "rules_hint": "-# 下のボタンをクリックしてルールに同意してください。",
+    "rules_default": "ルールはまだ設定されていません。",
+    "goodbye_default_title": "さようなら！",
+    "goodbye_default_body": "メンバーがサーバーを退出しました。",
+    "welcome_default_title": "ようこそ！",
+    "welcome_default_body": "サーバーへようこそ！"
+  }
+}

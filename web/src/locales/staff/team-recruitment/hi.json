@@ -1,0 +1,14 @@
+{
+  "applications.unavailable": "टीम आवेदन पेज उपलब्ध नहीं है।",
+  "applications.changing": "ओपनिंग की स्थिति बदली जा रही है…",
+  "applications.statusFailed": "ओपनिंग की स्थिति नहीं बदली जा सकी।",
+  "applications.revokeConfirm": "{name} की मंज़ूरी वापस लें और {role} भूमिका हटाएँ?",
+  "applications.teamRole": "टीम",
+  "applications.savingDecision": "वह निर्णय सेव हो रहा है…",
+  "applications.alreadyRecorded": "{name} का वह निर्णय पहले से दर्ज है। कुछ दोबारा नहीं भेजा या बदला गया।",
+  "applications.approvedNoDm": "{name} मंज़ूर हुआ और टीम भूमिका दी गई, लेकिन निर्णय का DM नहीं भेजा जा सका।",
+  "applications.approved": "{name} मंज़ूर हुआ, टीम भूमिका दी गई, और निर्णय का DM भेजा गया।",
+  "applications.declinedRoleRemoved": "{name} अस्वीकृत हुआ और पहले दी गई टीम भूमिका हटा दी गई।",
+  "applications.declined": "{name} अस्वीकृत हुआ।",
+  "applications.saveFailed": "आवेदन का निर्णय सेव नहीं हो सका।"
+}

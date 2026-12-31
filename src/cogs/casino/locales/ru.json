@@ -107,7 +107,7 @@
     "roulette_result": "**Результат:** {number} ({color})",
     "roulette_outcome_win": "Вы выиграли **{amount}** монет.",
     "roulette_outcome_lose": "Вы проиграли **{amount}** монет.",
-    "roulette_bet_line": "**Ставка:** {bet}",
+    "roulette_bet_summary": "**Ставка:** {bet}",
     "roulette_color_green": "🟢 Зелёный",
     "roulette_color_red": "🔴 Красный",
     "roulette_color_black": "⚫ Чёрный",

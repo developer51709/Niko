@@ -1,0 +1,11 @@
+{
+  "messages": {
+    "paused": "当你的服务器被 Niko 列入黑名单时，此功能会暂停。",
+    "blacklist_title": "# 服务器已被列入黑名单",
+    "blacklist_from": "**Niko 管理团队** · 正式服务器通知",
+    "blacklist_reason_title": "### 原因",
+    "blacklist_no_reason": "未提供原因。",
+    "blacklist_body": "Niko 的功能已为此服务器关闭。已保存的设置、投票、抽奖和星标板都会保留：如果申诉获批，它们会恢复原样，但社交通知器除外，服务器需在控制台自行重新开启。",
+    "blacklist_appeal": "请前往 {url} 提交申诉，或联系 Niko 支持团队了解详情。"
+  }
+}

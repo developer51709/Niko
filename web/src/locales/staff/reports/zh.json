@@ -1,0 +1,15 @@
+{
+  "reports.unavailable": "错误报告不可用。",
+  "reports.statusSaved": "报告状态已更新。",
+  "reports.statusFailed": "无法保存报告状态。",
+  "reports.deleteTitle": "删除此错误报告？",
+  "reports.deleteBody": "报告 {code} 及其回溯信息将被永久删除。此操作无法撤销。",
+  "reports.delete": "删除报告",
+  "reports.cancel": "保留报告",
+  "reports.deleted": "错误报告已删除。",
+  "reports.deleteFailed": "无法删除报告。",
+  "reports.maintenanceUnavailable": "维护目标不可用。",
+  "reports.incidentSaved": "事件设置已保存。",
+  "reports.maintenanceEnabled": "维护已启用，事件已发布。",
+  "reports.incidentFailed": "无法保存事件设置。"
+}

@@ -34,7 +34,7 @@
     "wl_role_added": "{tick} {target} añadido a la lista blanca de automod.",
     "wl_role_removed": "{tick} {target} eliminado de la lista blanca de automod.",
     "wl_invalid_type": "Tipo inválido. Usa `user` o `role`.",
-    "wl_bad_target": "{cross} Indica el ID o una mención del destino — por ejemplo `.whitelist add role 123456789012345678`.",
+    "wl_bad_target": "{cross} Indica el ID o una mención de {kind} — por ejemplo `.whitelist add {kind} 123456789012345678`.",
     "wl_role_missing": "{cross} Ningún rol de este servidor tiene ese ID.",
     "wl_empty": "No hay usuarios ni roles en la lista blanca.",
     "wl_title": "### {unlock} Lista Blanca de AutoMod\n",

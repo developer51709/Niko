@@ -1,0 +1,11 @@
+{
+  "messages": {
+    "rules_title": "### सर्वर नियम",
+    "rules_hint": "-# नियमों को स्वीकार करने के लिए नीचे बटन पर क्लिक करें।",
+    "rules_default": "अभी कोई नियम सेट नहीं किए गए हैं।",
+    "goodbye_default_title": "अलविदा!",
+    "goodbye_default_body": "एक सदस्य सर्वर छोड़ गया है।",
+    "welcome_default_title": "स्वागत है!",
+    "welcome_default_body": "सर्वर में आपका स्वागत है!"
+  }
+}

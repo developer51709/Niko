@@ -1,0 +1,10 @@
+{
+  "gate": {
+    "title": "### {warning} メンテナンス中",
+    "body": "{target} はメンテナンスモードのため、現在使用できません。",
+    "cog_target": "**{name}** コグ",
+    "command_target": "**{command}**",
+    "reason": "**理由:** {reason}",
+    "cta": "後でもう一度確認してください。"
+  }
+}

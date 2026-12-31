@@ -1,0 +1,14 @@
+{
+  "applications.unavailable": "团队申请页面不可用。",
+  "applications.changing": "正在更改该职位…",
+  "applications.statusFailed": "无法更改职位状态。",
+  "applications.revokeConfirm": "要撤销对 {name} 的批准并移除 {role} 角色吗？",
+  "applications.teamRole": "团队",
+  "applications.savingDecision": "正在保存该决定…",
+  "applications.alreadyRecorded": "已记录 {name} 的该决定。没有重新发送或更改任何内容。",
+  "applications.approvedNoDm": "{name} 已批准并已分配团队角色，但无法送达决定私信。",
+  "applications.approved": "{name} 已批准，已分配团队角色，并已发送决定私信。",
+  "applications.declinedRoleRemoved": "{name} 已被拒绝，之前授予的团队角色已被移除。",
+  "applications.declined": "{name} 已被拒绝。",
+  "applications.saveFailed": "无法保存申请决定。"
+}

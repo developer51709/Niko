@@ -76,7 +76,8 @@
     "panel_colour_label": "Цвет (hex)",
     "panel_image_label": "URL изображения",
     "member_fallback": "Участник",
-    "member_option_description": "Участник тикета"
+    "member_option_description": "Участник тикета",
+    "partner_priority": "Приоритетный партнёр: {server}"
   },
   "commands": {
     "ticket.add.args.user": "Участник, которого нужно добавить в этот тикет.",

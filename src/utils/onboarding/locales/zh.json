@@ -1,0 +1,11 @@
+{
+  "messages": {
+    "rules_title": "### 服务器规则",
+    "rules_hint": "-# 点击下方按钮以确认规则。",
+    "rules_default": "尚未设置任何规则。",
+    "goodbye_default_title": "再见！",
+    "goodbye_default_body": "有成员离开了服务器。",
+    "welcome_default_title": "欢迎！",
+    "welcome_default_body": "欢迎来到服务器！"
+  }
+}

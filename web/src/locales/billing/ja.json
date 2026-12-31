@@ -14,6 +14,7 @@
   "price.perMonth": "サーバーごと / 月",
   "price.forTerm": "{months} か月分",
   "price.was": "通常価格 {amount}。",
+  "price.partner": "公式パートナー割引：すべての期間で {percent}% オフ。",
   "term.label": "サブスクリプション期間",
   "term.aria": "サブスクリプション期間",
   "term.one": "{count} か月",

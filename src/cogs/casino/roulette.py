@@ -459,7 +459,7 @@ def build_result_view(ctx, win: bool, result: int, color_str: str, bet_type: str
         discord.ui.TextDisplay(
             content=(
                 f"{result_line}\n{outcome_line}\n"
-                + msg(ctx, "roulette_bet_line", bet=bet_label)
+                + msg(ctx, "roulette_bet_summary", bet=bet_label)
             )
         ),
         discord.ui.Separator(visible=True, spacing=discord.SeparatorSpacing.small),

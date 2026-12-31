@@ -14,6 +14,7 @@
   "price.perMonth": "за сервер / месяц",
   "price.forTerm": "на {months} мес.",
   "price.was": "Обычная цена {amount}.",
+  "price.partner": "Официальная скидка партнёра: {percent}% на весь срок.",
   "term.label": "Срок подписки",
   "term.aria": "Срок подписки",
   "term.one": "{count} мес.",

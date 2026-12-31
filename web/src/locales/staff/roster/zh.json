@@ -1,0 +1,21 @@
+{
+  "roster.loadFailed": "无法加载工作人员名单。",
+  "roster.updating": "正在更新工作人员权限…",
+  "roster.assignSuspended": "{name} 已保存了 {role} 角色，但其停职仍处于生效状态。请在调查结束后解除停职。",
+  "roster.assignDone": "{name} 现在拥有 {role} 角色。其保留的公开资料设置已保留。",
+  "roster.suspended": "{name} 已被停职。其 Discord 工作人员角色和所有工作人员权限均已移除；已保存的角色和公开资料会保留。",
+  "roster.lifted": "已解除 {name} 的停职，并恢复其 Discord 工作人员角色。",
+  "roster.demoted": "{name} 已被降级。其公开资料会保留但隐藏，以防其日后返回。",
+  "roster.updateFailed": "无法完成工作人员更新。",
+  "roster.chooseRole": "请先选择一个工作人员角色。",
+  "roster.confirmAssign": "将 {role} 角色授予 {name}？",
+  "roster.suspendPrompt": "为什么要停职 {name}？\n\n此原因会记录在工作人员名单中。其已保存的角色和公开资料会保留，但在你解除停职之前，所有工作人员权限都会被移除。",
+  "roster.reasonTooShort": "请填写停职的简短原因。",
+  "roster.confirmSuspend": "现在停职 {name} 并移除其工作人员权限？",
+  "roster.confirmDemote": "降级 {name}？其公开资料会保留但隐藏，以防其日后返回。",
+  "roster.demoteReason": "降级原因（可选）",
+  "roster.confirmLift": "解除 {name} 的停职并恢复其工作人员角色？",
+  "roster.enterId": "输入 Discord 用户 ID 并选择工作人员角色。",
+  "roster.confirmAdd": "将 {role} 角色授予用户 {id}？",
+  "roster.userName": "用户 {id}"
+}
