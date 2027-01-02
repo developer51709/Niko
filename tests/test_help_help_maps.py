@@ -15,11 +15,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from cogs.help.views import get_command_help  # noqa: E402
 from utils.command_locales import command_texts, help_mapping  # noqa: E402
-from utils.locales import available_namespaces, load_locales  # noqa: E402
+from utils.locales import SUPPORTED_LANGUAGES, available_namespaces, load_locales  # noqa: E402
 
 SRC = Path(__file__).resolve().parents[1] / "src"
 ECONOMY = "cogs.economy"
-LOCALES = ("en", "de", "es", "fr")
+LOCALES = tuple(SUPPORTED_LANGUAGES)
 
 
 def guild(preferred_locale: str):

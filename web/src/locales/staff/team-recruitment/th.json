@@ -1,0 +1,14 @@
+{
+  "applications.unavailable": "หน้าแอปพลิเคชันทีมไม่พร้อมใช้งาน",
+  "applications.changing": "การเปลี่ยนการเปิด…",
+  "applications.statusFailed": "ไม่สามารถเปลี่ยนสถานะการเปิดได้",
+  "applications.revokeConfirm": "ย้อนกลับการอนุมัติของ {name} และลบบทบาท {role} ออกหรือไม่",
+  "applications.teamRole": "ทีม",
+  "applications.savingDecision": "บันทึกการตัดสินใจนั้น…",
+  "applications.alreadyRecorded": "{name} ได้บันทึกการตัดสินใจนั้นไว้แล้ว ไม่มีอะไรถูกส่งใหม่หรือเปลี่ยนแปลง",
+  "applications.approvedNoDm": "{name} ได้รับการอนุมัติและมอบหมายบทบาทของทีมแล้ว แต่ไม่สามารถส่งการตัดสินใจ DM ได้",
+  "applications.approved": "{name} ได้รับการอนุมัติ มอบหมายบทบาทของทีม และส่งการตัดสินใจ DM แล้ว",
+  "applications.declinedRoleRemoved": "{name} ถูกปฏิเสธ และบทบาททีมที่ได้รับก่อนหน้านี้ถูกลบออก",
+  "applications.declined": "{name} ถูกปฏิเสธ",
+  "applications.saveFailed": "ไม่สามารถบันทึกการตัดสินใจของการสมัครได้"
+}

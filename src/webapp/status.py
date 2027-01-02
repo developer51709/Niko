@@ -61,6 +61,7 @@ LANGUAGE_LABELS = {
     "ja": "日本語",
     "zh": "中文",
     "hi": "हिन्दी",
+    "th": "ไทย",
 }
 
 #: The website's own per-page catalogues (``web/src/locales/<page>/<lang>.json``,

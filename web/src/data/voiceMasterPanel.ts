@@ -15,7 +15,7 @@
 // tests/test_voicemaster_panel.py checks that every string here still matches
 // the bot's locale files.
 
-export type PanelLanguage = "en" | "de" | "es" | "fr" | "ru" | "ja" | "zh" | "hi";
+export type PanelLanguage = "en" | "de" | "es" | "fr" | "ru" | "ja" | "zh" | "hi" | "th";
 
 /** One button on the panel, in the panel's own order. */
 export type PanelAction =
@@ -62,6 +62,7 @@ export const PANEL_LANGUAGES: { value: PanelLanguage; label: string; code: strin
   { value: "ja", label: "日本語", code: "JA" },
   { value: "zh", label: "中文", code: "ZH" },
   { value: "hi", label: "हिन्दी", code: "HI" },
+  { value: "th", label: "ไทย", code: "TH" },
 ];
 
 /** The bot's emoji keys for each button, with the ids from src/config/emojis.py. */
@@ -495,6 +496,58 @@ export const PANEL_STRINGS: Record<PanelLanguage, PanelStrings> = {
       placeholder: "डिस्कनेक्ट करने के लिए सदस्य चुनें...",
       option: "{user} को डिस्कनेक्ट करें",
       done: "डिस्कनेक्ट किए गए: {users}",
+    },
+  },
+  th: {
+    title: "อินเทอร์เฟซ VoiceMaster",
+    commands: {
+      lock: "ล็อก",
+      unlock: "ปลดล็อก",
+      hide: "ซ่อน",
+      reveal: "แสดง",
+      claim: "ครอบครอง",
+      disconnect: "ตัดการเชื่อมต่อ",
+      view: "ดู",
+      increase: "เพิ่ม",
+      decrease: "ลด",
+    },
+    legend: {
+      lock: "ช่องเสียง",
+      unlock: "ช่องเสียง",
+      hide: "ช่องเสียง",
+      reveal: "ช่องเสียง",
+      claim: "ช่องเสียง",
+      disconnect: "สมาชิก",
+      view: "ข้อมูลช่อง",
+      increase: "ขีดจำกัดผู้ใช้",
+      decrease: "ขีดจำกัดผู้ใช้",
+    },
+    actions: {
+      lock: "ล็อกช่องเสียงแล้ว",
+      unlock: "ปลดล็อกช่องเสียงแล้ว",
+      hide: "ซ่อนช่องเสียงแล้ว",
+      reveal: "แสดงช่องเสียงแล้ว",
+      claim: "ครอบครองช่องเสียงแล้ว",
+      increase: "เพิ่มขีดจำกัดผู้ใช้แล้ว",
+      decrease: "ลดขีดจำกัดผู้ใช้แล้ว",
+    },
+    info: {
+      owner: "เจ้าของ",
+      members: "สมาชิก",
+      limit: "ขีดจำกัด",
+      bitrate: "บิตเรต",
+      region: "ภูมิภาค",
+      status: "สถานะ",
+      noLimit: "ไม่มีขีดจำกัด",
+      automatic: "อัตโนมัติ",
+      open: "เปิด",
+      locked: "ล็อคแล้ว",
+      hidden: "ซ่อนอยู่",
+    },
+    disconnect: {
+      placeholder: "เลือกสมาชิกที่จะตัดการเชื่อมต่อ...",
+      option: "ตัดการเชื่อมต่อ {user}",
+      done: "ตัดการเชื่อมต่อ: {users}",
     },
   },
 };

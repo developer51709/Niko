@@ -1,0 +1,11 @@
+{
+  "messages": {
+    "rules_title": "กฎของเซิร์ฟเวอร์ ### ",
+    "rules_hint": "-# คลิกปุ่มด้านล่างเพื่อรับทราบกฎ",
+    "rules_default": "ยังไม่มีการกำหนดกฎเกณฑ์",
+    "goodbye_default_title": "ลาก่อน!",
+    "goodbye_default_body": "สมาชิกได้ออกจากเซิร์ฟเวอร์แล้ว",
+    "welcome_default_title": "ยินดีต้อนรับ!",
+    "welcome_default_body": "ยินดีต้อนรับสู่เซิร์ฟเวอร์!"
+  }
+}

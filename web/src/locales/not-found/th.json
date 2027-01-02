@@ -1,0 +1,19 @@
+{
+  "title": "ไม่พบหน้า — Niko",
+  "page.eyebrow": "404 · ไม่พบหน้า",
+  "page.title": "ไม่พบหน้านี้",
+  "page.body": "ที่อยู่อาจพิมพ์ผิด หรือลิงก์ชี้ไปยังหน้าที่ถูกย้ายไปแล้ว",
+  "page.hint": "ไม่มีบริการที่ {path} หน้าทั้งหมดของเว็บไซต์อยู่ในเมนูด้านบน",
+  "api.eyebrow": "Niko Developer API",
+  "api.title": "ที่อยู่นี้ให้บริการ Developer API ไม่ใช่หน้าเว็บไซต์",
+  "api.body": "คำขอที่นี่ตอบกลับด้วย Developer API ของ Niko ภายใต้ /v1 หน้าเว็บไซต์อยู่ที่ nikobot.cc",
+  "api.keyRequired": "ต้องใช้คีย์ API",
+  "subdomain.eyebrow": "404 · โดเมนย่อยที่ไม่รู้จัก",
+  "subdomain.title": "โดเมนย่อยนี้ไม่ได้เป็นส่วนหนึ่งของ Niko",
+  "subdomain.body": "เว็บไซต์ตอบเฉพาะที่อยู่ที่ใช้งานจริง และที่อยู่นี้ไม่ใช่หนึ่งในนั้น",
+  "subdomain.hint": "คุณขอ {host} เว็บไซต์อาศัยอยู่ที่ {site}",
+  "action.home": "กลับไปหน้าแรก",
+  "action.api": "การอ้างอิง API",
+  "action.site": "ไปที่เว็บไซต์",
+  "action.support": "รับการสนับสนุน"
+}

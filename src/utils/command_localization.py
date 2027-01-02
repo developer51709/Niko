@@ -39,6 +39,7 @@ DISCORD_LOCALES: dict[str, tuple[str, ...]] = {
     # The catalogues are Simplified Chinese, so they fill ``zh-CN`` only.
     "zh": (Locale.chinese.value,),
     "hi": (Locale.hindi.value,),
+    "th": (Locale.thai.value,),
 }
 
 #: Discord rejects the whole payload when a localization is too long, so a text

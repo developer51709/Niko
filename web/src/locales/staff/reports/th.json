@@ -1,0 +1,15 @@
+{
+  "reports.unavailable": "รายงานข้อผิดพลาดไม่พร้อมใช้งาน",
+  "reports.statusSaved": "อัปเดตสถานะรายงานแล้ว",
+  "reports.statusFailed": "ไม่สามารถบันทึกสถานะรายงานได้",
+  "reports.deleteTitle": "ลบรายงานข้อผิดพลาดนี้ใช่ไหม",
+  "reports.deleteBody": "รายงาน {code} และการย้อนกลับจะถูกลบออกตลอดไป สิ่งนี้ไม่สามารถยกเลิกได้",
+  "reports.delete": "ลบรายงาน",
+  "reports.cancel": "เก็บรายงานไว้",
+  "reports.deleted": "ลบรายงานข้อผิดพลาดแล้ว",
+  "reports.deleteFailed": "ไม่สามารถลบรายงานได้",
+  "reports.maintenanceUnavailable": "เป้าหมายการบำรุงรักษาไม่พร้อมใช้งาน",
+  "reports.incidentSaved": "บันทึกการตั้งค่าเหตุการณ์แล้ว",
+  "reports.maintenanceEnabled": "เปิดใช้งานการบำรุงรักษาและเผยแพร่เหตุการณ์แล้ว",
+  "reports.incidentFailed": "ไม่สามารถบันทึกการตั้งค่าเหตุการณ์ได้"
+}

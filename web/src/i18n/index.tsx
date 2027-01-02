@@ -60,6 +60,7 @@ export const LANGUAGES: LanguageOption[] = [
   { code: "ja", label: "日本語" },
   { code: "zh", label: "中文" },
   { code: "hi", label: "हिन्दी" },
+  { code: "th", label: "ไทย" },
 ];
 
 /** Where the devtools override lives; only this browser sees it. */
