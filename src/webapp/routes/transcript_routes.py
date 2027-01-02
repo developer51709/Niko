@@ -41,6 +41,30 @@ def _resolve_transcript_mentions(guild_id, messages):
     return resolve_discord_text_mentions(guild_id, text)
 
 
+def _resolve_transcript_profiles(guild_id, messages):
+    """Resolve the same author and mention profiles the HTML export embeds."""
+    if not isinstance(messages, list):
+        return {}, []
+    author_ids = [
+        str(message.get("author_id")) for message in messages
+        if isinstance(message, dict) and message.get("author_id")
+    ]
+    mention_text = json.dumps(messages, ensure_ascii=False)
+    resolved = resolve_discord_user_profiles(guild_id, mention_text, author_ids)
+    profiles = {
+        str(user_id): profile for user_id, profile in (resolved or {}).items()
+        if isinstance(profile, dict)
+    } if isinstance(resolved, dict) else {}
+    for message in messages:
+        if not isinstance(message, dict):
+            continue
+        author_id = str(message.get("author_id") or "")
+        if author_id and author_id not in profiles:
+            author = str(message.get("author") or "Unknown")
+            profiles[author_id] = {"id": author_id, "display_name": author, "username": author}
+    return profiles, author_ids
+
+
 @app.route("/api/transcript/<transcript_id>")
 @portal.first_party_only
 def api_get_transcript(transcript_id):
@@ -66,15 +90,15 @@ def api_get_transcript(transcript_id):
     result["mention_names"] = _resolve_transcript_mentions(
         result.get("guild_id"), result.get("messages", [])
     )
-    # The web transcript draws the same author row as the HTML export, so the
-    # page gets avatars and display names for every message author up front.
-    author_ids = [
-        message.get("author_id") for message in result.get("messages", [])
-        if isinstance(message, dict) and message.get("author_id")
-    ]
-    result["author_profiles"] = resolve_discord_user_profiles(
-        result.get("guild_id"), "", author_ids
+    # The web transcript draws the same author row and popups as the HTML
+    # export, so the page gets every profile the download embeds.
+    profiles, author_ids = _resolve_transcript_profiles(
+        result.get("guild_id"), result.get("messages", [])
     )
+    result["author_profiles"] = {
+        user_id: profiles[user_id] for user_id in set(author_ids) if user_id in profiles
+    }
+    result["user_profiles"] = profiles
     return jsonify(result)
 
 @app.route("/api/transcript/<transcript_id>/download")
@@ -124,14 +148,9 @@ def api_download_transcript(transcript_id):
     elif fmt == "html":
         from utils.tickets.transcripts import export_html
         metadata.update(_guild_identity(result.get("guild_id")))
-        mention_text = json.dumps(messages, ensure_ascii=False)
         mention_names = _resolve_transcript_mentions(result.get("guild_id"), messages)
-        author_ids = [
-            message.get("author_id") for message in messages
-            if isinstance(message, dict) and message.get("author_id")
-        ]
-        user_profiles = resolve_discord_user_profiles(
-            result.get("guild_id"), mention_text, author_ids
+        user_profiles, _author_ids = _resolve_transcript_profiles(
+            result.get("guild_id"), messages
         )
         content = export_html(messages, metadata, mention_names, user_profiles)
         return Response(

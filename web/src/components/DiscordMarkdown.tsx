@@ -420,7 +420,7 @@ export type DiscordProfileActivity = {
   duration_seconds: number | null;
 };
 
-type TranscriptProfile = {
+export type TranscriptProfile = {
   id: string; username: string; display_name: string; avatar_url: string | null;
   banner_url: string | null;  banner_color: string | null; bio: string | null;
   guild_nick: string | null; guild_tag: string | null; guild_badge_url: string | null;
@@ -467,10 +467,24 @@ function profileStatusLabel(status: string | null | undefined, t: (key: string) 
 /** Marks a failed profile fetch so the caller can localize the message. */
 const PROFILE_LOAD_ERROR = "niko:profile-load-failed";
 
+// A transcript carries the profiles it rendered with, so popups can open from
+// that data at once and stay useful when the live Discord lookup is unavailable.
+let profileSnapshots: Record<string, Partial<TranscriptProfile>> = {};
+
+export function setDiscordProfileSnapshots(profiles?: Record<string, Partial<TranscriptProfile>> | null) {
+  profileSnapshots = profiles ? { ...profiles } : {};
+}
+
 async function fetchDiscordProfile(userId: string): Promise<TranscriptProfile> {
-  const response = await fetch(`/api/discord/users/${encodeURIComponent(userId)}`);
-  if (!response.ok) throw new Error(PROFILE_LOAD_ERROR);
-  return await response.json() as TranscriptProfile;
+  try {
+    const response = await fetch(`/api/discord/users/${encodeURIComponent(userId)}`);
+    if (!response.ok) throw new Error(PROFILE_LOAD_ERROR);
+    return await response.json() as TranscriptProfile;
+  } catch (error) {
+    const snapshot = profileSnapshots[userId];
+    if (snapshot) return snapshot as TranscriptProfile;
+    throw error;
+  }
 }
 
 function statusEmoji(status: DiscordCustomStatus) {
@@ -669,14 +683,15 @@ export function useDiscordProfile(enabled = true) {
     const requestId = ++requestRef.current;
     profileTriggerRef.current = trigger;
     setProfilePosition({ left: 12, top: 12 });
-    setProfile(null);
+    const snapshot = profileSnapshots[userId] as TranscriptProfile | undefined;
+    setProfile(snapshot || null);
     setProfileError("");
-    setProfileLoading(true);
+    setProfileLoading(!snapshot);
     try {
       const result = await fetchDiscordProfile(userId);
       if (requestRef.current === requestId) setProfile(result);
     } catch (error) {
-      if (requestRef.current === requestId) {
+      if (requestRef.current === requestId && !snapshot) {
         setProfileError(error instanceof Error && error.message !== PROFILE_LOAD_ERROR ? error.message : t("profile.loadFailed"));
       }
     } finally {

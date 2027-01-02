@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import type { CSSProperties, MouseEvent } from "react";
-import { DiscordEmojiProvider, DiscordMarkdown, useDiscordProfile, type DiscordMentionNames } from "../components/DiscordMarkdown";
+import { DiscordEmojiProvider, DiscordMarkdown, setDiscordProfileSnapshots, useDiscordProfile, type DiscordMentionNames, type TranscriptProfile } from "../components/DiscordMarkdown";
 import { useStrings } from "../i18n";
 
 // ── Types mirroring the stored transcript message payloads ────────────────
@@ -72,14 +72,7 @@ type TranscriptSticker = {
   url?: string;
 };
 
-type TranscriptAuthorProfile = {
-  id?: string;
-  username?: string;
-  display_name?: string;
-  avatar_url?: string | null;
-  guild_tag?: string | null;
-  guild_badge_url?: string | null;
-};
+type TranscriptAuthorProfile = Partial<TranscriptProfile>;
 
 type TranscriptData = {
   transcript_id: string;
@@ -96,6 +89,7 @@ type TranscriptData = {
   created_at: string;
   mention_names?: DiscordMentionNames;
   author_profiles?: Record<string, TranscriptAuthorProfile>;
+  user_profiles?: Record<string, TranscriptAuthorProfile>;
 };
 
 const FORMATS = [
@@ -723,6 +717,14 @@ export function TranscriptPage({ transcriptId }: { transcriptId: string }) {
       });
   }, [transcriptId]);
 
+  // Mention and author popups read the profiles this transcript already shipped
+  // with, exactly like the downloaded HTML file does.
+  useEffect(() => {
+    if (!data) return;
+    setDiscordProfileSnapshots({ ...(data.author_profiles || {}), ...(data.user_profiles || {}) });
+    return () => setDiscordProfileSnapshots(null);
+  }, [data]);
+
   const download = (format: string) => {
     window.open(`/api/transcript/${transcriptId}/download?format=${format}`, "_blank");
   };
@@ -811,7 +813,7 @@ export function TranscriptPage({ transcriptId }: { transcriptId: string }) {
                   msg={row.message}
                   mentionNames={data.mention_names}
                   grouped={row.grouped}
-                  author={data.author_profiles?.[String(row.message.author_id)]}
+                  author={data.author_profiles?.[String(row.message.author_id)] || data.user_profiles?.[String(row.message.author_id)]}
                   onOpenProfile={profile.openProfile}
                 />)}
             {rows.length === 0 && (

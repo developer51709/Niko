@@ -1621,9 +1621,9 @@ html:root .discord-markdown :is(
   color: var(--theme-accent) !important;
 }
 
-/* Discord user mentions keep Discord's own mention colour instead of the theme
-   accent, on every surface. */
-html:root .discord-markdown .discord-md-mention.discord-md-mention-user {
+/* Discord user, role and channel mentions keep Discord's own mention colour
+   instead of the theme accent, on every surface. */
+html:root .discord-markdown .discord-md-mention:is(.discord-md-mention-user, .discord-md-mention-role, .discord-md-mention-channel) {
   color: #dce4ff !important;
   background: rgba(88, 101, 242, .3) !important;
   border: 0 !important;

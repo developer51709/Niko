@@ -1,6 +1,7 @@
 """Tests for shared Discord text mention resolution API."""
 
 import asyncio
+import json
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -169,8 +170,9 @@ def test_transcript_endpoint_resolves_message_author_profiles(monkeypatch):
     response = site_client().get("/api/transcript/test")
 
     assert response.status_code == 200
-    assert calls == {"guild_id": 1, "text": "", "author_ids": [101, 101]}
+    assert calls == {"guild_id": 1, "text": json.dumps(messages), "author_ids": ["101", "101"]}
     assert response.get_json()["author_profiles"]["101"]["display_name"] == "Soren"
+    assert response.get_json()["user_profiles"]["101"]["display_name"] == "Soren"
 
 
 def test_discord_text_endpoint_rejects_invalid_or_oversized_requests():

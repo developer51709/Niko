@@ -16,6 +16,28 @@ class Tickets(commands.Cog):
     def __init__(self, bot):
         self.bot = bot
 
+    @commands.Cog.listener()
+    async def on_guild_channel_delete(self, channel):
+        """Forget a ticket when someone deletes its channel by hand."""
+        guild = getattr(channel, "guild", None)
+        if guild is None:
+            return
+        try:
+            cfg = get_ticket_config(guild.id)
+            ticket = any(
+                isinstance(t, dict) and str(t.get("channel_id")) == str(channel.id)
+                for t in cfg.open_tickets
+            )
+            if not ticket:
+                return
+            cfg.open_tickets = [
+                t for t in cfg.open_tickets
+                if isinstance(t, dict) and str(t.get("channel_id")) != str(channel.id)
+            ]
+            await async_update_ticket_config(guild.id, cfg)
+        except Exception:
+            pass
+
     # ───── group root ──────────────────────────────
 
     @commands.hybrid_group(

@@ -33,6 +33,10 @@ def _serialize_ticket_config(cfg) -> dict:
             continue
         channel_id = str(ticket.get("channel_id", ""))
         channel = runtime._discord_bot.get_channel(int(channel_id)) if runtime._discord_bot is not None and channel_id.isdigit() else None
+        # A ticket whose channel no longer exists in Discord is gone. Hide it
+        # from the dashboard queue so it cannot offer a Reopen button.
+        if guild is not None and channel is None:
+            continue
         opener_id = str(ticket.get("opener_id", ""))
         opener = guild.get_member(int(opener_id)) if guild is not None and opener_id.isdigit() else None
         tickets.append({
