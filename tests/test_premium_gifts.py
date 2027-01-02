@@ -156,6 +156,27 @@ def test_claiming_a_gift_applies_premium_once_to_a_member_server(monkeypatch):
     assert len(pool.collections["premium_subscriptions"].documents) == 1
 
 
+def test_a_public_read_does_not_reissue_the_session_cookie():
+    """A read-only response must not race the CSRF token out of the cookie.
+
+    The gift page loads a public gift GET beside the auth check. A permanent
+    session used to be re-saved on every response, so the slower GET copied the
+    session from before /auth/status stored its CSRF token and overwrote the
+    newer cookie in the browser. Claim then answered 403 "Invalid request token".
+    """
+    client = premium_routes.app.test_client()
+    with client.session_transaction() as session:
+        session["user"] = {"id": "7", "username": "Winner"}
+        session["csrf_token"] = "csrf-token"
+        session.permanent = True
+
+    client.get("/api/premium/plans")  # settles the once-a-day expiry refresh
+    response = client.get("/api/premium/plans")
+
+    assert response.status_code == 200
+    assert not response.headers.getlist("Set-Cookie")
+
+
 def test_claiming_needs_server_membership(monkeypatch):
     pool = FakePool()
     _prepare(monkeypatch, pool, member=False)

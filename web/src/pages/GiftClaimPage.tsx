@@ -134,8 +134,9 @@ export function GiftClaimPage() {
   }, [authenticated, guildId, t]);
 
   useEffect(() => {
-    void loadGift();
-    void loadAuth();
+    // Read the CSRF token before the public gift request starts, so the two
+    // responses cannot race on the session cookie.
+    void loadAuth().then(() => loadGift());
   }, [loadGift, loadAuth]);
 
   useEffect(() => {

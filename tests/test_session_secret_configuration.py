@@ -73,6 +73,9 @@ def test_a_configured_secret_keeps_the_completed_sign_in(monkeypatch):
     with client.session_transaction() as session:
         assert session["user"]["id"] == "42"
         assert session["access_token"] == "access-token"
+        # The sign-in already carries the CSRF token, so the first page load
+        # never has to mint it while other requests are in flight.
+        assert session["csrf_token"]
 
 
 def test_a_signed_out_visitor_still_gets_the_site(monkeypatch):

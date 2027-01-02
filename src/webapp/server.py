@@ -33,6 +33,7 @@ import time
 from datetime import timedelta
 
 from flask import Flask, jsonify, request, send_from_directory
+from flask.sessions import SecureCookieSessionInterface
 
 from utils import logging as app_logging
 
@@ -116,12 +117,34 @@ app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_DOMAIN"] = config.session_cookie_domain() or None
 # A sign-in has to survive a closed browser. Without a permanent session Flask
 # emits a browser-session cookie, which the browser drops when it quits, so every
-# visit started the whole Discord round trip again. The lifetime is renewed on
-# each request (``SESSION_REFRESH_EACH_REQUEST``), so the window slides and a
-# browser that keeps coming back stays signed in; the sign-in route is what
-# marks a real user's session permanent, leaving the short-lived test links as
-# browser-session cookies.
+# visit started the whole Discord round trip again. The window slides, but the
+# session is saved only when a request changed it: reissuing the cookie on every
+# read lets parallel responses race, and the slower read carries the session as
+# it was before an earlier response stored a new value (such as the CSRF token).
+# ``_RefreshingSessionInterface`` slides the expiry once a day instead; the
+# sign-in route is what marks a real user's session permanent, leaving the
+# short-lived test links as browser-session cookies.
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=30)
+app.config["SESSION_REFRESH_EACH_REQUEST"] = False
+
+
+class _RefreshingSessionInterface(SecureCookieSessionInterface):
+    """Save a permanent session only when it changed or its day has passed."""
+
+    _REFRESH_INTERVAL = 86400
+
+    def open_session(self, app, request):
+        session = super().open_session(app, request)
+        if session is None or not session.permanent:
+            return session
+        now = int(time.time())
+        refreshed = session.get("_cookie_refreshed")
+        if not isinstance(refreshed, (int, float)) or now - refreshed >= self._REFRESH_INTERVAL:
+            session["_cookie_refreshed"] = now
+        return session
+
+
+app.session_interface = _RefreshingSessionInterface()
 
 # ── Instance state ────────────────────────────────────────────────────────────
 

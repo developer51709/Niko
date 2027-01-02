@@ -1,5 +1,7 @@
 """Flask routes for auth."""
 
+import secrets
+
 from utils import logging
 
 from .. import server as _server
@@ -264,6 +266,8 @@ def auth_callback():
         return _server.session_configuration_response()
 
     session["user"]         = user
+    session["csrf_token"]   = session.get("csrf_token") or secrets.token_urlsafe(24)
+    session["_cookie_refreshed"] = int(time.time())
     session["access_token"] = access_token
     session["refresh_token"] = token_data.get("refresh_token")
     session["token_exp"]    = time.time() + token_data.get("expires_in", 604800)
