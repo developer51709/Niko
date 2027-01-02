@@ -178,6 +178,11 @@ _NODE_RESCAN_INTERVAL = 3600.0  # full pool: hourly top-up
 _NODE_PARTIAL_INTERVAL = 600.0  # some capacity, but below the target
 _NODE_RETRY_MIN       = 30.0    # empty pool: retry fast, then back off
 _NODE_RETRY_MAX       = 300.0
+# A node whose handshake fails (including one that opens a websocket but never
+# reports ready) waits before another attempt. This stops a broken node from
+# being retried every few seconds and flooding the logs.
+_NODE_FAILURE_COOLDOWN     = 300.0   # first retry delay (seconds)
+_NODE_FAILURE_COOLDOWN_MAX = 3600.0  # longest retry delay (seconds)
 
 # /play resolution bounds. A playlist URL can expand to hundreds of tracks and
 # every one of them costs a Lavalink search, so both the count and the total
@@ -654,6 +659,11 @@ class MusicSystem(commands.Cog):
         # noticed while public nodes are still connected.
         self._pool_target = int(_MAX_CONNECT_NODES)
         self._rescan_task: asyncio.Task | None = None
+        # Failed node handshakes by identifier: (retry_after monotonic, count).
+        self._node_failures: dict[str, tuple[float, int]] = {}
+        # Candidates being closed after a failed handshake. Their close events
+        # must not count as losing a pool node or schedule a top-up.
+        self._discarding_nodes: set[str] = set()
 
         # { guild_id: { loop, autoplay, history, np_message, last_track } }
         self._guild_states: dict[int, dict] = {}
@@ -1946,6 +1956,7 @@ class MusicSystem(commands.Cog):
             responsive = [
                 node for node in responsive
                 if f"{node['host']}:{node['port']}" not in occupied_ids
+                and not self._node_in_cooldown(f"{node['host']}:{node['port']}")
             ]
             targets = []
             for node_info in responsive[:capacity]:
@@ -2063,14 +2074,54 @@ class MusicSystem(commands.Cog):
             "labels": list(self._node_labels),
         }
 
+    def _node_in_cooldown(self, identifier: str) -> bool:
+        """True while a recently failed node must not be tried again."""
+        failures = getattr(self, "_node_failures", None)
+        if not failures:
+            return False
+        entry = failures.get(identifier)
+        if entry is None:
+            return False
+        expires, _ = entry
+        if _time.monotonic() >= expires:
+            failures.pop(identifier, None)
+            return False
+        return True
+
+    def _remember_node_failure(self, identifier: str) -> None:
+        """Put a failed node into an exponentially growing cooldown."""
+        failures = getattr(self, "_node_failures", None)
+        if failures is None:
+            failures = {}
+            self._node_failures = failures
+        entry = failures.get(identifier)
+        count = (entry[1] if entry else 0) + 1
+        delay = min(
+            _NODE_FAILURE_COOLDOWN * (2 ** (count - 1)),
+            _NODE_FAILURE_COOLDOWN_MAX,
+        )
+        failures[identifier] = (_time.monotonic() + delay, count)
+
+    def _clear_node_failure(self, identifier: str) -> None:
+        failures = getattr(self, "_node_failures", None)
+        if failures:
+            failures.pop(identifier, None)
+
     async def _discard_candidate(self, node) -> None:
         """Close a failed candidate so it does not stay stuck in the pool."""
+        discarding = getattr(self, "_discarding_nodes", None)
+        if discarding is None:
+            discarding = set()
+            self._discarding_nodes = discarding
+        discarding.add(node.identifier)
         try:
             await close_node(node)
         except Exception as exc:
             log.debug(
                 "Lavalink", f"Could not close failed candidate {node.identifier}: {exc!r}"
             )
+        finally:
+            discarding.discard(node.identifier)
 
     async def _connect_candidate(self, node) -> bool:
         """Connect a single candidate, bounded and isolated from the others.
@@ -2097,10 +2148,12 @@ class MusicSystem(commands.Cog):
                 f"Node top-up: {node.identifier} did not finish its handshake "
                 f"within {_CONNECT_TIMEOUT:.0f}s — left out of the pool.",
             )
+            self._remember_node_failure(node.identifier)
             await self._discard_candidate(node)
             return False
         except Exception as exc:
             log.warning("Lavalink", f"Node top-up: {node.identifier} failed: {exc!r}")
+            self._remember_node_failure(node.identifier)
             await self._discard_candidate(node)
             return False
         if not connected:
@@ -2109,8 +2162,10 @@ class MusicSystem(commands.Cog):
                 f"Node top-up: {node.identifier} opened its websocket but never "
                 "reported ready — left out of the pool.",
             )
+            self._remember_node_failure(node.identifier)
             await self._discard_candidate(node)
             return False
+        self._clear_node_failure(node.identifier)
         log.debug("Lavalink", f"Node top-up: {node.identifier} connected.")
         return True
 
@@ -2155,6 +2210,7 @@ class MusicSystem(commands.Cog):
     @commands.Cog.listener()
     async def on_wavelink_node_ready(self, payload: wavelink.NodeReadyEventPayload):
         node_id = payload.node.identifier
+        self._clear_node_failure(node_id)
         log.debug("Lavalink", f"Node '{node_id}' ready (resumed={payload.resumed})")
 
         # Ready events can land after startup_connect's decision window (the
@@ -2174,6 +2230,15 @@ class MusicSystem(commands.Cog):
         node = getattr(payload, "node", None)
         if node is None or node.status is not wavelink.NodeStatus.DISCONNECTED:
             return
+        if node.identifier in getattr(self, "_discarding_nodes", ()):
+            return
+        if self._node_in_cooldown(node.identifier):
+            log.debug(
+                "Lavalink",
+                f"Node '{node.identifier}' disconnected while in cooldown; "
+                "waiting before retry.",
+            )
+            return
         log.warning(
             "Lavalink",
             f"Node '{node.identifier}' disconnected — reconnecting in 5s…",
@@ -2185,6 +2250,18 @@ class MusicSystem(commands.Cog):
         """Handle node loss: keep playing while other nodes remain; only
         re-run the full connect cycle when every node is gone."""
         if self._closing:
+            return
+        if node.identifier in getattr(self, "_discarding_nodes", ()):
+            log.debug(
+                "Lavalink",
+                f"Node '{node.identifier}' closed after a failed handshake.",
+            )
+            return
+        if self._node_in_cooldown(node.identifier):
+            log.debug(
+                "Lavalink",
+                f"Node '{node.identifier}' closed while in cooldown; waiting before retry.",
+            )
             return
         try:
             remaining = [

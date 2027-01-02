@@ -388,6 +388,71 @@ class ConnectCandidateTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Pool.connect(nodes=targets", COG_SOURCE)
 
 
+class NodeFailureCooldownTests(unittest.IsolatedAsyncioTestCase):
+    """A failed handshake must wait before another attempt, not loop."""
+
+    async def test_a_candidate_that_never_reports_ready_enters_cooldown(self):
+        cog = object.__new__(music_cog.MusicSystem)
+        cog.bot = object()
+        node = mock.Mock(identifier="quiet.example:2333")
+
+        async def fake_connect(*, nodes, client=None):
+            return {}
+
+        async def fake_wait(identifiers, timeout=8.0):
+            return []
+
+        async def fake_close(node):
+            pass
+
+        cog._wait_for_connected_nodes = fake_wait
+        with mock.patch.object(music_cog.wavelink.Pool, "connect", fake_connect), \
+                mock.patch.object(music_cog, "close_node", fake_close):
+            self.assertFalse(await cog._connect_candidate(node))
+        self.assertTrue(cog._node_in_cooldown("quiet.example:2333"))
+
+    def test_cooldown_expires_and_allows_a_retry(self):
+        cog = object.__new__(music_cog.MusicSystem)
+        with mock.patch.object(music_cog._time, "monotonic", return_value=1000.0):
+            cog._remember_node_failure("quiet.example:2333")
+            self.assertTrue(cog._node_in_cooldown("quiet.example:2333"))
+        with mock.patch.object(
+            music_cog._time, "monotonic",
+            return_value=1000.0 + music_cog._NODE_FAILURE_COOLDOWN + 1,
+        ):
+            self.assertFalse(cog._node_in_cooldown("quiet.example:2333"))
+        self.assertNotIn("quiet.example:2333", cog._node_failures)
+
+    async def test_failed_candidate_events_do_not_schedule_another_top_up(self):
+        cog = object.__new__(music_cog.MusicSystem)
+        cog._closing = False
+        cog._connecting = False
+        cog._discarding_nodes = {"quiet.example:2333"}
+        cog._node_failures = {}
+        cog.bot = mock.Mock()
+        node = mock.Mock(identifier="quiet.example:2333")
+        node.status = music_cog.wavelink.NodeStatus.DISCONNECTED
+
+        await cog.on_wavelink_node_closed(node, [])
+        await cog.on_wavelink_node_disconnected(mock.Mock(node=node))
+
+        self.assertFalse(cog.bot.loop.create_task.called)
+
+    async def test_a_cooled_down_node_disconnect_does_not_reconnect(self):
+        cog = object.__new__(music_cog.MusicSystem)
+        cog._closing = False
+        cog._connecting = False
+        cog._discarding_nodes = set()
+        cog._node_failures = {"quiet.example:2333": (1e18, 1)}
+        cog.bot = mock.Mock()
+        node = mock.Mock(identifier="quiet.example:2333")
+        node.status = music_cog.wavelink.NodeStatus.DISCONNECTED
+
+        await cog.on_wavelink_node_disconnected(mock.Mock(node=node))
+
+        self.assertFalse(cog.bot.loop.create_task.called)
+
+
 class WavelinkApiTests(unittest.TestCase):
     """Guards against drifting back onto wavelink 2 API names."""
 
