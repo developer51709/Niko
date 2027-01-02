@@ -87,6 +87,14 @@ def api_get_transcript(transcript_id):
         except (json.JSONDecodeError, TypeError):
             result["messages"] = []
     result.update(_guild_identity(result.get("guild_id")))
+    # Discord snowflakes do not fit a JavaScript number. Keep author IDs as
+    # strings so the page can match profile keys and popups exactly.
+    result["messages"] = [
+        {**message, "author_id": str(message["author_id"])}
+        if isinstance(message, dict) and message.get("author_id") is not None
+        else message
+        for message in result.get("messages", [])
+    ]
     result["mention_names"] = _resolve_transcript_mentions(
         result.get("guild_id"), result.get("messages", [])
     )

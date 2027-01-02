@@ -170,9 +170,12 @@ def test_transcript_endpoint_resolves_message_author_profiles(monkeypatch):
     response = site_client().get("/api/transcript/test")
 
     assert response.status_code == 200
-    assert calls == {"guild_id": 1, "text": json.dumps(messages), "author_ids": ["101", "101"]}
+    assert calls["guild_id"] == 1
+    assert json.loads(calls["text"]) == [{**message, "author_id": "101"} for message in messages]
+    assert calls["author_ids"] == ["101", "101"]
     assert response.get_json()["author_profiles"]["101"]["display_name"] == "Soren"
     assert response.get_json()["user_profiles"]["101"]["display_name"] == "Soren"
+    assert [message["author_id"] for message in response.get_json()["messages"]] == ["101", "101"]
 
 
 def test_discord_text_endpoint_rejects_invalid_or_oversized_requests():
